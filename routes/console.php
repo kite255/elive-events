@@ -219,3 +219,20 @@ Schedule::command('certificates:prune-download-tokens --apply')
     ->dailyAt('04:30')
     ->timezone(config('app.timezone'))
     ->withoutOverlapping();
+
+
+Artisan::command('certificates:inspect-orphan-pdfs {event : Event ID}', function () {
+    $eventId = filter_var($this->argument('event'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    if (! $eventId || ! \App\Models\Event::query()->whereKey($eventId)->exists()) {
+        $this->error('A valid event ID is required.');
+
+        return 1;
+    }
+
+    $result = app(\App\Services\EventCertificateOrphanInspection::class)->inspect($eventId);
+    $this->info('Read-only inspection. No files or database records changed.');
+    $this->table(['Metric', 'Count'], collect($result)->map(fn ($count, $key) => [$key, $count])->values()->all());
+    $this->warn('Orphan candidates require manual investigation. Do not delete referenced PDFs.');
+
+    return 0;
+})->purpose('Inspect aged unreferenced certificate PDFs for one event');
