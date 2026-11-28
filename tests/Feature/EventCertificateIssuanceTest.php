@@ -600,6 +600,55 @@ class EventCertificateIssuanceTest extends TestCase
         $this->assertStringStartsWith('%PDF-', \Illuminate\Support\Facades\Storage::disk('local')->get($issued->pdf_path));
     }
 
+    public function test_orphan_inspection_preserves_issued_and_revoked_pdfs_and_classifies_event_files(): void
+    {
+        $disk = \Illuminate\Support\Facades\Storage::fake('local');
+        [$user, $event, $attendee, $template] = $this->fixture();
+        $second = Attendee::create(['event_id' => $event->id, 'full_name' => 'Second attendee', 'status' => 'checked_in']);
+        $otherEvent = Event::create(['organization_id' => $event->organization_id, 'name' => 'Other certificate event '.\Illuminate\Support\Str::uuid(), 'status' => Event::STATUS_ACTIVE]);
+        $issuance = app(EventCertificateIssuance::class);
+        $finalization = app(\App\Services\EventCertificateFinalization::class);
+        $first = $issuance->prepare($user, $event->id, $attendee->id, $template->id);
+        $issued = $finalization->finalize($user, $event->id, $first->id);
+        $secondRecord = $issuance->prepare($user, $event->id, $second->id, $template->id);
+        $revoked = $finalization->finalize($user, $event->id, $secondRecord->id);
+        app(\App\Services\EventCertificateRevocation::class)->revoke($user, $event->id, $revoked->id, 'Synthetic revocation for orphan inspection.');
+        $prefix = 'certificates/event-'.$event->id.'/certificate-'.$issued->id.'/';
+        $old = $prefix.\Illuminate\Support\Str::uuid().'.pdf';
+        $recent = $prefix.\Illuminate\Support\Str::uuid().'.pdf';
+        $unknown = $prefix.'unknown.txt';
+        $foreign = 'certificates/event-'.$otherEvent->id.'/certificate-999/'.\Illuminate\Support\Str::uuid().'.pdf';
+        foreach ([$old, $recent, $unknown, $foreign] as $path) {
+            $this->assertTrue($disk->put($path, 'Synthetic diagnostic file'));
+        }
+        foreach ([$old, $issued->pdf_path, $revoked->pdf_path, $foreign] as $path) {
+            $this->assertTrue(touch($disk->path($path), now()->subDays(2)->timestamp));
+        }
+        clearstatcache();
+        $files = $disk->allFiles('certificates');
+        $before = [];
+        foreach ($files as $path) {
+            $before[$path] = hash('sha256', $disk->get($path));
+        }
+        $result = app(\App\Services\EventCertificateOrphanInspection::class)->inspect($event->id);
+        $this->assertSame([
+            'examined' => 5, 'referenced' => 2, 'recent' => 1,
+            'orphan_candidates' => 1, 'unrecognized' => 1,
+        ], $result);
+        $this->assertSame($files, $disk->allFiles('certificates'));
+        foreach ($before as $path => $hash) {
+            $this->assertSame($hash, hash('sha256', $disk->get($path)));
+        }
+        $this->assertSame(EventCertificate::STATUS_ISSUED, $issued->fresh()->status);
+        $this->assertSame(EventCertificate::STATUS_REVOKED, $revoked->fresh()->status);
+        $this->assertSame(1, app(\App\Services\EventCertificateOrphanInspection::class)->inspect($otherEvent->id)['orphan_candidates']);
+    }
+
+    public function test_orphan_inspection_command_rejects_unknown_event(): void
+    {
+        $this->artisan('certificates:inspect-orphan-pdfs', ['event' => 'invalid'])->assertExitCode(1);
+    }
+
     public function test_duplicate_preparation_is_rejected(): void
     {
         [$user, $event, $attendee, $template] = $this->fixture();
