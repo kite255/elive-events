@@ -13,6 +13,12 @@ class ListEvents extends ListRecords
 
     protected Width | string | null $maxContentWidth = Width::Full;
 
+    public function getTableColumnsSessionKey(): string
+    {
+        // Start with the redesigned defaults once, then retain user selections.
+        return parent::getTableColumnsSessionKey() . '.compact-v1';
+    }
+
     public function getSubheading(): ?string
     {
         return 'Manage your events in one place.';
