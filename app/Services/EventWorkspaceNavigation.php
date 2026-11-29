@@ -7,6 +7,7 @@ use App\Filament\Resources\Events\Pages\EventWorkspace;
 use App\Models\Event;
 use App\Models\User;
 use Filament\Navigation\NavigationBuilder;
+use Filament\Navigation\NavigationGroup;
 use Filament\Navigation\NavigationItem;
 
 class EventWorkspaceNavigation
@@ -40,12 +41,12 @@ class EventWorkspaceNavigation
         }
 
         $builder = new NavigationBuilder();
-        $builder->items([
+        $builder->group(NavigationGroup::make('Event workspace')->collapsible(false)->items([
             NavigationItem::make('All events')->icon('heroicon-o-arrow-left')->url(EventResource::getUrl('index')),
             NavigationItem::make('Overview')->icon('heroicon-o-squares-2x2')
                 ->url(EventResource::getUrl('workspace', ['record' => $event->id]))
                 ->isActiveWhen(fn (): bool => $name === 'filament.admin.resources.events.workspace'),
-        ]);
+        ]));
 
         $otherEvents = EventWorkspace::authorizedEvents($user)
             ->where('events.id', '!=', $event->id)
@@ -53,7 +54,7 @@ class EventWorkspaceNavigation
             ->limit(8)->get(['events.id', 'events.name']);
 
         if ($otherEvents->isNotEmpty()) {
-            $builder->group(\Filament\Navigation\NavigationGroup::make('Switch event')
+            $builder->group(NavigationGroup::make('Switch event')->icon('heroicon-o-arrows-right-left')
                 ->items($otherEvents->map(
                     fn (Event $other): NavigationItem => NavigationItem::make($other->name)
                         ->icon('heroicon-o-calendar')
@@ -63,6 +64,16 @@ class EventWorkspaceNavigation
         }
 
         $links = collect(EventWorkspace::linksFor($event))->keyBy('label');
+        $groupIcons = [
+            'Event management' => 'heroicon-o-users',
+            'Ticketing' => 'heroicon-o-ticket',
+            'Operations' => 'heroicon-o-qr-code',
+            'Merchandise' => 'heroicon-o-shopping-bag',
+            'Finance' => 'heroicon-o-banknotes',
+            'Reports' => 'heroicon-o-chart-bar',
+            'Configuration' => 'heroicon-o-cog-6-tooth',
+        ];
+
         foreach ([
             'Event management' => ['Registration', 'Attendees', 'Programme'],
             'Ticketing' => ['Ticket types', 'Ticket templates', 'Ticket orders'],
@@ -82,7 +93,13 @@ class EventWorkspaceNavigation
                 }
             }
             if ($items !== []) {
-                $builder->group($heading, $items);
+                $active = collect($items)->contains(fn (NavigationItem $item): bool => $item->isActive());
+
+                $builder->group(NavigationGroup::make($heading)
+                    ->icon($groupIcons[$heading])
+                    ->items($items)
+                    ->collapsed(! $active)
+                    ->collapsible());
             }
         }
 
