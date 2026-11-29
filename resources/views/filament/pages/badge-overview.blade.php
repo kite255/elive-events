@@ -3,7 +3,7 @@
         <div class="flex-1 min-w-0">
             <label for="badge-event" class="block text-sm font-medium mb-2">Event</label>
             <x-filament::input.wrapper>
-                <x-filament::input.select id="badge-event" wire:model.live="eventId">
+                <x-filament::input.select id="badge-event" wire:model.live="eventId" :disabled="$workspaceEventId !== null">
                     @if ($events->isEmpty())
                         <option value="">No accessible events</option>
                     @endif
