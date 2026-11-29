@@ -10,6 +10,8 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Queue\Middleware\WithoutOverlapping;
+use App\Services\RegistrationCommunicationEligibility;
 use Throwable;
 
 class GenerateEventBadgesJob implements ShouldQueue
@@ -28,6 +30,11 @@ class GenerateEventBadgesJob implements ShouldQueue
         public bool $onlyMissing = false,
     ) {}
 
+    public function middleware(): array
+    {
+        return [(new WithoutOverlapping('event-badges:'.$this->eventId))->dontRelease()->expireAfter(600)];
+    }
+
     public function handle(BadgeGenerationService $badgeGenerationService): void
     {
         $event = Event::query()->find($this->eventId);
@@ -40,18 +47,16 @@ class GenerateEventBadgesJob implements ShouldQueue
             ->with(['event', 'category', 'badgeType', 'qrToken'])
             ->orderBy('id');
 
-        if ($this->onlyMissing) {
-            $query->where(function ($query) {
-                $query
-                    ->whereNull('badge_path')
-                    ->orWhere('badge_path', '')
-                    ->orWhere('badge_status', '!=', 'generated')
-                    ->orWhereNull('badge_status');
-            });
-        }
-
         $query->chunkById(50, function ($attendees) use ($badgeGenerationService) {
             foreach ($attendees as $attendee) {
+                if (! app(RegistrationCommunicationEligibility::class)->allows($attendee)) {
+                    continue;
+                }
+
+                if ($this->onlyMissing && $attendee->badgeSvgExists()) {
+                    continue;
+                }
+
                 try {
                     $badgeGenerationService->generateForAttendee($attendee);
                 } catch (Throwable $e) {
