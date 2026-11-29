@@ -56,7 +56,7 @@ final class EventCertificateDistributionSettings
                 || $settings->distribution_email !== $email
                 || $settings->distribution_sms !== $sms
                 || $settings->distribution_scheduled_at?->toDateTimeString() !== $scheduled?->toDateTimeString()
-                || ($mode !== 'manual' && ! $settings->distribution_enabled_at);
+                || ($mode !== 'manual' && (! $settings->distribution_enabled_at || ! $settings->distribution_version));
             if ($changed && $scheduled && $scheduled->lte(now())) {
                 throw ValidationException::withMessages(['distributionScheduledAt' => 'Choose a future distribution date and time.']);
             }
@@ -67,6 +67,7 @@ final class EventCertificateDistributionSettings
                 'distribution_sms' => $sms,
                 'distribution_scheduled_at' => $scheduled,
                 'distribution_enabled_at' => $mode === 'manual' ? null : ($changed ? now() : $settings->distribution_enabled_at),
+                'distribution_version' => $mode === 'manual' ? null : ($changed ? (string) \Illuminate\Support\Str::uuid() : $settings->distribution_version),
                 'distribution_actor_id' => $mode === 'manual' ? null : ($changed ? $actor->id : $settings->distribution_actor_id),
             ])->save();
 
