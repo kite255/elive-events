@@ -10,11 +10,11 @@ use Throwable;
 
 final class EventCertificateDeliveryQueue
 {
-    public function queue(User $user, int $eventId, int $certificateId, string $channel): int
+    public function queue(User $user, int $eventId, int $certificateId, string $channel, ?string $activation = null): int
     {
         abort_unless(in_array(config('queue.connections.'.config('queue.default').'.driver'), ['database', 'redis'], true), 503, 'An asynchronous queue is required.');
         abort_if(DB::transactionLevel() > 0 && ! app()->runningUnitTests(), 422);
-        $id = app(EventCertificateDelivery::class)->reserve($user, $eventId, $certificateId, $channel);
+        $id = app(EventCertificateDelivery::class)->reserve($user, $eventId, $certificateId, $channel, $activation);
         try {
             Bus::dispatch(new DeliverEventCertificate($id));
         } catch (Throwable $exception) {
