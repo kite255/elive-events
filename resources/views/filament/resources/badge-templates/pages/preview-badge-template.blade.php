@@ -37,9 +37,9 @@
 
         $backgroundUrl = $template->backgroundImageUrl();
 
-        $templateSize = ((int) ($template->width ?? data_get($config, 'canvas.width', 420)))
+        $templateSize = ((int) data_get($config, 'canvas.width', $template->width ?? 420))
             . 'px × '
-            . ((int) ($template->height ?? data_get($config, 'canvas.height', 620)))
+            . ((int) data_get($config, 'canvas.height', $template->height ?? 620))
             . 'px';
 
         $eventName = $template->event?->name
@@ -471,7 +471,7 @@
                             <div class="elive-info-box">
                                 <div class="elive-label">Sample Attendee</div>
                                 <div class="elive-value {{ $sampleAttendee ? '' : 'elive-muted-value' }}">
-                                    {{ $sampleAttendee?->full_name ?? 'No attendee found' }}
+                                    {{ $sampleAttendee?->full_name ?? 'Sample Attendee (fictional)' }}
                                 </div>
                             </div>
 
@@ -483,6 +483,25 @@
                             </div>
                         </div>
 
+                        <div class="mt-4 space-y-3">
+                            <p class="text-sm text-gray-600 dark:text-gray-400">Preview only. No badge is issued, no message is sent, and the sample QR cannot be used for check-in.</p>
+                            @if ($template->event_id)
+                                <label for="preview-attendee-search" class="text-sm font-medium">Find an attendee</label>
+                                <x-filament::input.wrapper>
+                                    <x-filament::input id="preview-attendee-search" type="search" wire:model.live.debounce.600ms="attendeeSearch" placeholder="Search attendee name" />
+                                </x-filament::input.wrapper>
+                                <x-filament::input.wrapper>
+                                    <x-filament::input.select wire:model.live="sampleAttendeeId" aria-label="Sample attendee">
+                                        <option value="">Fictional sample</option>
+                                        @foreach ($options as $option)
+                                            <option value="{{ $option->id }}">{{ $option->full_name }}</option>
+                                        @endforeach
+                                    </x-filament::input.select>
+                                </x-filament::input.wrapper>
+                                <p class="text-xs text-gray-500">Up to 100 matching attendees from this template's event, category and badge type.</p>
+                            @endif
+                            <span wire:loading class="text-sm text-gray-500">Rendering preview...</span>
+                        </div>
                         <div class="elive-element-list">
                             <h3 class="elive-section-title">
                                 Visible Elements
@@ -505,15 +524,7 @@
                         </div>
 
                         <div class="elive-actions">
-                            @if ($badgePreviewUrl)
-                                <a href="{{ $badgePreviewUrl }}" target="_blank" class="elive-btn elive-btn-primary">
-                                    Open Preview Badge
-                                </a>
-                            @endif
-
-                            <button type="button" onclick="window.print()" class="elive-btn elive-btn-dark">
-                                Print Preview
-                            </button>
+                            <x-filament::button color="gray" icon="heroicon-o-arrow-path" wire:click="$refresh" wire:loading.attr="disabled">Refresh preview</x-filament::button>
 
                             <a href="{{ \App\Filament\Resources\BadgeTemplates\BadgeTemplateResource::getUrl('design', ['record' => $template]) }}" class="elive-btn elive-btn-light">
                                 Open Designer
@@ -527,7 +538,7 @@
 
                     <div class="elive-badge-preview-box">
                         <div class="elive-badge-preview-title">
-                            <strong>Generated Badge</strong>
+                            <strong>Rendered preview (not valid for entry)</strong>
                             <span class="elive-size-pill">{{ $templateSize }}</span>
                         </div>
 
@@ -536,7 +547,7 @@
                                 <img src="{{ $badgePreviewUrl }}" alt="Badge Template Preview">
                             @else
                                 <div class="elive-empty">
-                                    No attendee found for preview.
+                                    {{ $previewError ?? 'Preview unavailable.' }}
                                 </div>
                             @endif
                         </div>
