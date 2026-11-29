@@ -260,6 +260,46 @@ class EventCertificateManager extends Page
             ->body('Public verification now identifies this certificate as revoked.')->success()->send();
     }
 
+    public function distributionOverview(): array
+    {
+        $event = $this->event();
+        $settings = $event->certificateSettings()->first();
+        $result = ['channels' => [], 'blocked' => [], 'reasons' => []];
+        if (! $settings?->distribution_enabled_at || $settings->distribution_mode === 'manual') {
+            return $result;
+        }
+
+        foreach (['email', 'sms'] as $channel) {
+            if (! $settings->{'distribution_'.$channel}) {
+                continue;
+            }
+            $base = \Illuminate\Support\Facades\DB::table('event_certificates as c')
+                ->where('c.event_id', $event->id)->where('c.status', 'issued')->whereNull('c.revoked_at')
+                ->where('c.issued_at', '>=', $settings->distribution_enabled_at);
+            $deliveries = (clone $base)->join('event_certificate_deliveries as d', function ($join) use ($channel) {
+                $join->on('d.event_certificate_id', '=', 'c.id')->where('d.channel', '=', $channel);
+            })->selectRaw('d.status, count(*) as total')->groupBy('d.status')->pluck('total', 'd.status')->all();
+            $blocked = (clone $base)->join('event_certificate_distribution_attempts as a', function ($join) use ($channel, $settings) {
+                $join->on('a.event_certificate_id', '=', 'c.id')->where('a.channel', '=', $channel)
+                    ->where('a.activation', '=', $settings->distribution_enabled_at)->where('a.status', '=', 'blocked');
+            })->whereNotExists(fn ($q) => $q->selectRaw('1')->from('event_certificate_deliveries as d')
+                ->whereColumn('d.event_certificate_id', 'c.id')->where('d.channel', $channel));
+            $reasons = (clone $blocked)->selectRaw('a.reason_code, count(*) as total')->groupBy('a.reason_code')->get();
+            $blockedCount = (int) $reasons->sum('total');
+            $result['channels'][$channel] = $deliveries + [
+                'blocked' => $blockedCount,
+                'awaiting' => max(0, (clone $base)->count() - array_sum($deliveries) - $blockedCount),
+            ];
+            foreach ($reasons as $reason) {
+                $result['reasons'][] = ['channel' => $channel, 'reason' => $reason->reason_code ?? 'unknown', 'total' => (int) $reason->total];
+            }
+            $result['blocked'][$channel] = (clone $blocked)->orderByDesc('a.checked_at')->orderBy('c.id')->limit(10)
+                ->get(['c.certificate_number', 'a.reason_code', 'a.checked_at'])->all();
+        }
+
+        return $result;
+    }
+
     public function deliveryStatuses(array $ids): array
     {
         $event = $this->event();
