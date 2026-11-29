@@ -28,6 +28,7 @@ class GenerateEventBadgesJob implements ShouldQueue
     public function __construct(
         public int $eventId,
         public bool $onlyMissing = false,
+        public ?array $attendeeIds = null,
     ) {}
 
     public function middleware(): array
@@ -46,6 +47,10 @@ class GenerateEventBadgesJob implements ShouldQueue
         $query = $event->attendees()
             ->with(['event', 'category', 'badgeType', 'qrToken'])
             ->orderBy('id');
+
+        if ($this->attendeeIds !== null) {
+            $query->whereIn('attendees.id', $this->attendeeIds);
+        }
 
         $query->chunkById(50, function ($attendees) use ($badgeGenerationService) {
             foreach ($attendees as $attendee) {
