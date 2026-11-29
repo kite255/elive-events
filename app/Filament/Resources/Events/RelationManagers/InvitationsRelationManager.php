@@ -5,6 +5,9 @@ namespace App\Filament\Resources\Events\RelationManagers;
 use App\Models\Event;
 use App\Models\EventInvitation;
 use App\Services\EventInvitationService;
+use App\Services\RegistrationPricingService;
+use Filament\Forms\Components\Placeholder;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Select;
@@ -35,6 +38,12 @@ class InvitationsRelationManager extends RelationManager
             ->columns([
                 TextColumn::make('full_name')->label('Invitee')->searchable()->weight('medium'),
                 TextColumn::make('category.name')->label('Participant type')->searchable(),
+                TextColumn::make('registration_fee_snapshot')
+                    ->label('Registration fee')
+                    ->formatStateUsing(fn ($state, EventInvitation $record): string =>
+                        (float) $state === 0.0 ? 'Complimentary'
+                            : $record->registration_currency_snapshot.' '.number_format((float) $state, 2))
+                    ->placeholder('Not recorded'),
                 TextColumn::make('email')->searchable()->placeholder('—'),
                 TextColumn::make('phone')->searchable()->placeholder('—'),
                 TextColumn::make('invitation_status')
@@ -66,7 +75,28 @@ class InvitationsRelationManager extends RelationManager
                             ->label('Participant type')
                             ->options(fn (): array => $this->getOwnerRecord()->attendeeCategories()
                                 ->where('is_active', true)->orderBy('name')->pluck('name', 'id')->all())
-                            ->required()->searchable(),
+                            ->required()->searchable()->live(),
+                        Placeholder::make('registration_fee_preview')
+                            ->label('Registration fee')
+                            ->content(function (Get $get): string {
+                                $category = $this->getOwnerRecord()->attendeeCategories()
+                                    ->where('is_active', true)->find($get('category_id'));
+                                if (! $category) {
+                                    return 'Select a participant type.';
+                                }
+                                try {
+                                    $quote = app(RegistrationPricingService::class)->quote(
+                                        $this->getOwnerRecord()->fresh(), $category
+                                    );
+                                    return $quote['amount'] === '0.00'
+                                        ? 'Complimentary — no payment required'
+                                        : $quote['currency'].' '.number_format((float) $quote['amount'], 2);
+                                } catch (\DomainException $exception) {
+                                    return 'Registration pricing is not configured correctly.';
+                                }
+                            })
+                            ->helperText('The server calculates and locks the applicable fee when the invitation is created.')
+                            ->dehydrated(false),
                         TextInput::make('email')->email()->maxLength(255)->requiredWithout('phone'),
                         TextInput::make('phone')->tel()->maxLength(40)->requiredWithout('email'),
                         DateTimePicker::make('expires_at')->label('Expires at')->seconds(false)
