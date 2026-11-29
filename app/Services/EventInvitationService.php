@@ -39,6 +39,9 @@ final class EventInvitationService
                 throw ValidationException::withMessages(['category_id' => 'Choose an active participant type for this event.']);
             }
 
+            $locked->setRelation('paymentSetting', $locked->paymentSetting()->lockForUpdate()->first());
+            $quote = app(RegistrationPricingService::class)->quote($locked, $category);
+
             $token = bin2hex(random_bytes(32));
             $invitation = new EventInvitation;
             $invitation->forceFill([
@@ -50,6 +53,9 @@ final class EventInvitationService
                 'phone' => $data['phone'] ?? null,
                 'token_hash' => hash('sha256', $token),
                 'expires_at' => $data['expires_at'],
+                'registration_fee_snapshot' => $quote['amount'],
+                'registration_currency_snapshot' => $quote['currency'],
+                'registration_price_locked_at' => now(),
             ])->save();
 
             return ['invitation' => $invitation, 'token' => $token];
