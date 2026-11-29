@@ -439,7 +439,7 @@
                         </h2>
 
 
-                        @if ($attendee->hasBadge())
+                        @if (app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee) && ($attendee->badgePngExists() || $attendee->badgeSvgExists()))
 
                             <div style="
                                 border:1px solid #e2e8f0;
@@ -450,7 +450,7 @@
                             ">
 
                                 <img
-                                    src="{{ $attendee->badgeUrl() }}"
+                                    src="{{ route('public.attendees.badge', ['token' => $attendee->public_token]) }}"
                                     alt="Event Badge"
                                     style="
                                         display:block;
@@ -466,7 +466,7 @@
 
 
                             <a
-                                href="{{ $attendee->badgeUrl() }}"
+                                href="{{ route('public.attendees.badge', ['token' => $attendee->public_token]) }}"
                                 target="_blank"
                                 download
                                 style="
