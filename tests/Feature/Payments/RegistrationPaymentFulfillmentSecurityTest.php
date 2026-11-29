@@ -122,9 +122,11 @@ class RegistrationPaymentFulfillmentSecurityTest extends TestCase
     public function test_existing_badge_is_reused_after_interrupted_fulfillment(): void
     {
         Storage::fake('public');
+        Storage::fake('badges');
         $payment = $this->approvedPayment(true);
-        Storage::disk('public')->put('test-registration-badge.png', 'existing badge');
-        $payment->attendee->forceFill(['badge_path' => 'test-registration-badge.png'])->save();
+        $path = 'events/'.$payment->event_id.'/badges/png/attendee-'.$payment->attendee_id.'-registration.png';
+        Storage::disk('public')->put($path, 'existing badge');
+        $payment->attendee->forceFill(['badge_path' => $path])->save();
 
         $this->mock(BadgeGenerationService::class)->shouldNotReceive('generateForAttendee');
         $communications = $this->mock(AutomaticCommunicationService::class);
