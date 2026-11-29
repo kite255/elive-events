@@ -936,10 +936,9 @@ class Attendee extends Model
             return null;
         }
 
-        return asset(
-            'storage/'
-            . $path
-        );
+        return filled($this->public_token) ? route('public.attendees.badge', [
+            'token' => $this->public_token, 'format' => 'original',
+        ]) : null;
     }
 
     /*
@@ -1022,10 +1021,9 @@ class Attendee extends Model
             return null;
         }
 
-        return asset(
-            'storage/'
-            . $path
-        );
+        return filled($this->public_token) ? route('public.attendees.badge', [
+            'token' => $this->public_token, 'format' => 'png',
+        ]) : null;
     }
 
     /*
@@ -1108,10 +1106,9 @@ class Attendee extends Model
             return null;
         }
 
-        return asset(
-            'storage/'
-            . $path
-        );
+        return filled($this->public_token) ? route('public.attendees.badge', [
+            'token' => $this->public_token, 'format' => 'pdf',
+        ]) : null;
     }
 
     /*
@@ -1134,83 +1131,7 @@ class Attendee extends Model
 
     public function badgeUrl(): ?string
     {
-        /*
-        |--------------------------------------------------------------------------
-        | Preferred: PNG
-        |--------------------------------------------------------------------------
-        */
-
-        $pngUrl =
-            $this->badgePngUrl();
-
-        if (
-            filled(
-                $pngUrl
-            )
-        ) {
-            return $pngUrl;
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Legacy / Master Fallback
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            blank(
-                $this->badge_path
-            )
-        ) {
-            return null;
-        }
-
-        $path =
-            ltrim(
-                (string) $this->badge_path,
-                '/'
-            );
-
-        /*
-        |--------------------------------------------------------------------------
-        | Absolute Legacy URL
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            str_starts_with(
-                $path,
-                'http://'
-            )
-            || str_starts_with(
-                $path,
-                'https://'
-            )
-        ) {
-            return $path;
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Already storage-prefixed
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            str_starts_with(
-                $path,
-                'storage/'
-            )
-        ) {
-            return asset(
-                $path
-            );
-        }
-
-        return asset(
-            'storage/'
-            . $path
-        );
+        return $this->badgePngUrl() ?? $this->badgeSvgUrl();
     }
 
     /*
