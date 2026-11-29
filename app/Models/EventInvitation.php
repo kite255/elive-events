@@ -12,11 +12,22 @@ class EventInvitation extends Model
     protected function casts(): array
     {
         return [
+            'registration_fee_snapshot' => 'decimal:2',
+            'registration_price_locked_at' => 'datetime',
             'expires_at' => 'datetime',
             'revoked_at' => 'datetime',
             'accepted_at' => 'datetime',
             'declined_at' => 'datetime',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(function (self $invitation): void {
+            if ($invitation->isDirty(['registration_fee_snapshot', 'registration_currency_snapshot', 'registration_price_locked_at', 'event_id', 'attendee_category_id'])) {
+                throw new \LogicException('Invitation pricing and category are immutable.');
+            }
+        });
     }
 
     public function event(): BelongsTo
