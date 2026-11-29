@@ -56,7 +56,7 @@ final class DeliverEventCertificate implements ShouldQueue
             $bytes = $disk->get($path);
             abort_unless(is_string($bytes) && hash_equals($audit?->metadata['pdf_sha256'] ?? '', hash('sha256', $bytes)), 422);
             if ($delivery->distribution_activation !== null) {
-                abort_unless(app(\App\Services\EventCertificateDistributionPolicy::class)->allows($event, $certificate, $actor, $delivery->channel, (string) $delivery->distribution_activation), 422);
+                abort_unless(app(\App\Services\EventCertificateDistributionPolicy::class)->allows($event, $certificate, $actor, $delivery->channel, (string) $delivery->distribution_activation, $delivery->distribution_version), 422);
             }
             $links = app(EventCertificateDownloadLink::class);
             $downloadUrl = $delivery->channel === 'sms' ? $links->short($certificate) : $links->generate($certificate);
