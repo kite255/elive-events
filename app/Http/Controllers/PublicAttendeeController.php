@@ -45,7 +45,6 @@ class PublicAttendeeController extends Controller
         $attendee = Attendee::query()->where('public_token', $token)->firstOrFail();
         abort_unless(app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee), 403);
 
-        $disk = \Illuminate\Support\Facades\Storage::disk('public');
         $format = $request->query('format', 'preview');
         $path = match ($format) {
             'png' => $attendee->badgePngPath(),
@@ -56,7 +55,8 @@ class PublicAttendeeController extends Controller
         };
 
         abort_unless($path && str_starts_with($path, 'events/'.$attendee->event_id.'/badges/')
-            && ! str_contains($path, '..') && $disk->exists($path), 404);
+            && ! str_contains($path, '..') && \App\Services\BadgeStorage::exists($path), 404);
+        $disk = \App\Services\BadgeStorage::diskFor($path);
 
         $mime = match (strtolower(pathinfo($path, PATHINFO_EXTENSION))) {
             'png' => 'image/png',
