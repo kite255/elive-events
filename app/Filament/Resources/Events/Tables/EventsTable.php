@@ -20,7 +20,7 @@ class EventsTable
         return $table
             ->columns([
                 TextColumn::make('name')
-                    ->label('Event')
+                    ->label('Event / Organization')
                     ->searchable()
                     ->sortable()
                     ->weight('medium')
