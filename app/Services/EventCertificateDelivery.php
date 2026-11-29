@@ -43,7 +43,7 @@ final class EventCertificateDelivery
                 throw ValidationException::withMessages(['channel' => 'A delivery record already exists for this certificate and channel. Review its status before sending again.']);
             }
 
-            return DB::table('event_certificate_deliveries')->insertGetId([
+            $id = DB::table('event_certificate_deliveries')->insertGetId([
                 'event_certificate_id' => $certificateId,
                 'actor_id' => $user->id,
                 'channel' => $channel,
@@ -54,6 +54,16 @@ final class EventCertificateDelivery
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+            if ($activation !== null) {
+                $audit = new \App\Models\EventCertificateAudit;
+                $audit->forceFill([
+                    'event_certificate_id' => $certificateId, 'actor_id' => $user->id,
+                    'action' => 'distribution_reserved',
+                    'metadata' => ['channel' => $channel, 'activation' => $activation, 'delivery_id' => $id],
+                ])->save();
+            }
+
+            return $id;
         });
     }
 }
