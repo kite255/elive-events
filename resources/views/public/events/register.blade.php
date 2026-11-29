@@ -1,10 +1,6 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    @if (isset($invitation))
-        <meta name="robots" content="noindex, nofollow">
-        <meta name="referrer" content="no-referrer">
-    @endif
     <meta charset="UTF-8">
 
     @php
@@ -1168,21 +1164,7 @@
                             <strong>{{ $isFull && $waitlistEnabled ? 'Waitlist registration' : 'Registration form' }}</strong>
                             <span>Fields marked * are required.</span>
                         </div>
-                        @if (isset($invitation))
-                            <div class="elive-form-intro" style="margin-top:20px">
-                                <strong>Personal invitation for {{ $invitation->full_name }}</strong>
-                                <span>{{ $invitation->category->name }} · {{ $invitation->registration_fee_snapshot === '0.00' ? 'Complimentary' : $invitation->registration_currency_snapshot.' '.number_format((float) $invitation->registration_fee_snapshot, 2) }}</span>
-                                <span>Complete the form to accept your invitation. Payment, if required, follows registration and approval.</span>
-                            </div>
-                            <form method="POST" action="{{ route('public.invitation.decline', ['event' => $event->slug, 'token' => $invitationToken]) }}" style="margin-top:12px">
-                                @csrf
-                                <button type="submit" style="padding:10px 16px;border:1px solid #cbd5e1;border-radius:10px;background:transparent">Decline invitation</button>
-                            </form>
-                            @error('invitation')
-                                <p role="alert">{{ $message }}</p>
-                            @enderror
-                        @endif
-                        <form method="POST" action="{{ isset($invitation) ? route('public.invitation.store', ['event' => $event->slug, 'token' => $invitationToken]) : route('public.registration.store', $event) }}" data-registration-form style="margin-top: 28px;">
+                        <form method="POST" action="{{ route('public.registration.store', $event) }}" data-registration-form style="margin-top: 28px;">
                             @csrf
                             <p class="elive-form-notice" data-form-notice role="alert" tabindex="-1" hidden></p>
                             @if (filled($event->registration_access_code_hash))
@@ -1252,14 +1234,11 @@
                                     ?? $event->registrationSectionLabels();
 
                                 $availableCategories = collect($categories ?? []);
-                                $categoryPricing = ! isset($invitation) && config('registration.category_pricing_enabled')
+                                $categoryPricing = config('registration.category_pricing_enabled')
                                     && $event->paymentsAreEnabled()
                                     && $event->paymentSetting?->registration_pricing_mode === 'category';
                                 if ($categoryPricing) {
                                     $standardFields['category'] = ['show' => true, 'required' => true];
-                                }
-                                if (isset($invitation)) {
-                                    $standardFields['category'] = ['show' => false, 'required' => false];
                                 }
                                 $availableBadgeTypes = collect($badgeTypes ?? []);
 
@@ -1308,8 +1287,7 @@
                                         <input
                                             id="registration-full-name" aria-invalid="{{ $errors->has('full_name') ? 'true' : 'false' }}"
                                             name="full_name"
-                                            value="{{ $invitation->full_name ?? old('full_name') }}"
-                                            @readonly(isset($invitation) && filled($invitation->full_name))
+                                            value="{{ old('full_name') }}"
                                             required
                                             autocomplete="name"
                                             style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:14px;padding:12px;font-size:15px;"
@@ -1333,8 +1311,7 @@
                                                 type="tel"
                                                 id="registration-phone" aria-invalid="{{ $errors->has('phone') ? 'true' : 'false' }}"
                                             name="phone"
-                                                value="{{ $invitation->phone ?? old('phone') }}"
-                                            @readonly(isset($invitation) && filled($invitation->phone))
+                                                value="{{ old('phone') }}"
                                                 placeholder="255712345678"
                                                 inputmode="tel"
                                                 autocomplete="tel"
@@ -1361,8 +1338,7 @@
                                                 type="email"
                                                 id="registration-email" aria-invalid="{{ $errors->has('email') ? 'true' : 'false' }}"
                                             name="email"
-                                                value="{{ $invitation->email ?? old('email') }}"
-                                            @readonly(isset($invitation) && filled($invitation->email))
+                                                value="{{ old('email') }}"
                                                 autocomplete="email"
                                                 @required($standardFields['email']['required'])
                                                 style="width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:14px;padding:12px;font-size:15px;"
@@ -2697,7 +2673,7 @@
                                 </script>
                             @endif
 
-                            @if (! isset($invitation) && $event->paymentsAreEnabled() && ($event->paymentSetting?->registration_pricing_mode ?? 'fixed') === 'fixed' && (float) $event->registrationFee() > 0)
+                            @if ($event->paymentsAreEnabled() && ($event->paymentSetting?->registration_pricing_mode ?? 'fixed') === 'fixed' && (float) $event->registrationFee() > 0)
                                 <div style="margin-top:22px;padding:16px;border:1px solid #dbe4ec;border-radius:14px;background:#f8fafc;">
                                     <div style="font-weight:800;">Registration fee</div>
                                     <div style="font-size:22px;font-weight:900;color:var(--elive-primary);margin-top:4px;">
