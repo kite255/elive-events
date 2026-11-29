@@ -2133,7 +2133,18 @@ class EventForm
                 Step::make('Appearance and communication')
                     ->description('Customize the public experience')
                     ->schema([$sections[1], $sections[15], $sections[9], $sections[10]]),
-            ])->extraAttributes(['class' => 'elive-event-creation-wizard'])->columnSpanFull(),
+            ])
+                ->nextAction(fn (\Filament\Actions\Action $action) => $action->color('info'))
+                ->cancelAction(new \Illuminate\Support\HtmlString(
+                    \Illuminate\Support\Facades\Blade::render('<x-filament::button tag="a" color="gray" :href="$url">Cancel</x-filament::button>', [
+                        'url' => \App\Filament\Resources\Events\EventResource::getUrl('index'),
+                    ])
+                ))
+                ->submitAction(new \Illuminate\Support\HtmlString(
+                    \Illuminate\Support\Facades\Blade::render('<x-filament::button type="submit" color="info" wire:loading.attr="disabled" wire:target="create">Create draft event</x-filament::button>')
+                ))
+                ->extraAttributes(['class' => 'elive-event-creation-wizard'])
+                ->columnSpanFull(),
         ]);
     }
 }
