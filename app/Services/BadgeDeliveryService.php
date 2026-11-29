@@ -50,7 +50,7 @@ class BadgeDeliveryService
             throw new RuntimeException('Registration payment must be completed before badge delivery.');
         }
 
-        if (blank($attendee->badge_path)) {
+        if (! $attendee->badgeSvgExists()) {
             $this->badgeGenerationService->generateForAttendee(
                 $attendee
             );
@@ -63,7 +63,7 @@ class BadgeDeliveryService
             ]);
         }
 
-        if (blank($attendee->badge_path)) {
+        if (! $attendee->badgeSvgExists()) {
             throw new RuntimeException(
                 'The attendee badge could not be generated.'
             );
