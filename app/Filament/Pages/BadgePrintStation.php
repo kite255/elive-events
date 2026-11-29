@@ -541,8 +541,7 @@ class BadgePrintStation extends Page
 
     public function badgeExists(Attendee $attendee): bool
     {
-        return filled($attendee->badge_path)
-            && Storage::disk('public')->exists($attendee->badge_path);
+        return $attendee->badgeSvgExists();
     }
 
     public function badgeUrl(Attendee $attendee): ?string
