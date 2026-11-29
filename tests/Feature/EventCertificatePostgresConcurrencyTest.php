@@ -61,7 +61,7 @@ if (\Illuminate\Support\Facades\DB::getDriverName() !== 'pgsql'
     || ! $app->environment('testing') || $app->configurationIsCached()) {
     exit(2);
 }
-config(['filesystems.disks.local.root' => $argv[6], 'app.url' => 'https://example.test', 'queue.default' => 'database', 'cache.default' => 'array', 'mail.default' => 'array']);
+config(['filesystems.disks.local.root' => $argv[6], 'app.url' => 'https://example.test', 'queue.default' => 'database', 'cache.default' => 'array', 'mail.default' => 'array', 'queue.certificate_distribution_enabled' => true]);
 \Illuminate\Support\Facades\Storage::forgetDisk('local');
 \Illuminate\Support\Facades\Bus::fake();
 \Illuminate\Support\Facades\DB::statement("SET lock_timeout = '15s'");
@@ -80,6 +80,12 @@ try {
         'prepare' => app(\App\Services\EventCertificateIssuance::class)->prepare($user, $eventId, $id, $templateId),
         'bulk' => app(\App\Services\EventCertificateBulkIssuance::class)->queue($user, $eventId, $templateId, [$id]),
         'finalize' => app(\App\Services\EventCertificateFinalization::class)->finalize($user, $eventId, $id),
+        'reserve_delivery' => (function () use ($user, $eventId, $id) {
+            $settings = \App\Models\EventCertificateSetting::query()->where('event_id', $eventId)->firstOrFail();
+            return app(\App\Services\EventCertificateDelivery::class)->reserve(
+                $user, $eventId, $id, 'email', $settings->distribution_enabled_at->toDateTimeString(), $settings->distribution_version
+            );
+        })(),
     };
     echo 'accepted';
 } catch (\Illuminate\Validation\ValidationException $e) {
@@ -139,6 +145,17 @@ PHP;
             $race('finalize', $other->id, $secondCertificate->id, ['accepted', 'accepted']);
             $this->assertSame(3, $event->certificates()->where('status', 'issued')->count());
             $this->assertCount(3, Storage::disk('local')->allFiles('certificates'));
+
+            // Independent PostgreSQL sessions race for the same automatic delivery reservation.
+            $first->update(['email' => 'concurrency@example.test']);
+            $settings = app(\App\Services\EventCertificateDistributionSettings::class)->configure(
+                $user, $event->id, true, 'checked_in', 'automatic', true, false, null
+            );
+            // Explicitly establish a valid activation preceding the synthetic issued fixture.
+            $settings->forceFill(['distribution_enabled_at' => $issued->issued_at->copy()->subSecond()])->save();
+            $race('reserve_delivery', $issued->id, $issued->id, ['accepted', 'rejected']);
+            $this->assertSame(1, DB::table('event_certificate_deliveries')->where('event_certificate_id', $issued->id)->where('channel', 'email')->count());
+            $this->assertSame(1, $issued->audits()->where('action', 'distribution_reserved')->count());
         } finally {
             foreach ($processes as $process) {
                 if ($process->isRunning()) {
