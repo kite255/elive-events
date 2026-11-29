@@ -165,6 +165,14 @@ class EventWorkspace extends Page
         if (\App\Filament\Pages\BadgePrintStation::authorizedBadgeEvents($user)->whereKey($event->id)->exists()
             && ($event->registration_auto_generate_badge || $event->badgeTypes()->exists()
                 || $event->badgeTemplates()->exists() || $event->attendees()->whereNotNull('badge_path')->exists())) {
+            if ($event->canManageBadgesBy($user)) {
+                $links[] = [
+                    'label' => 'Badge Management',
+                    'icon' => 'heroicon-o-identification',
+                    'url' => \App\Filament\Pages\BadgeOverview::getUrl(['event_id' => $event->id]),
+                ];
+            }
+
             $links[] = [
                 'label' => 'Badge printing',
                 'icon' => 'heroicon-o-printer',
