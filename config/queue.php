@@ -16,6 +16,7 @@ return [
     'default' => env('QUEUE_CONNECTION', 'database'),
 
     'certificate_queue' => env('CERTIFICATE_QUEUE', 'default'),
+    'certificate_distribution_enabled' => env('CERTIFICATE_DISTRIBUTION_ENABLED', false),
 
     /*
     |--------------------------------------------------------------------------
