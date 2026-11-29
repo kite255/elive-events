@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Events\Tables;
 
 use App\Services\EventPresetService;
 
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -24,11 +25,10 @@ class EventsTable
                     ->sortable()
                     ->weight('medium')
                     ->wrap()
+                    ->extraAttributes(['class' => 'elive-event-name-cell'])
                     ->description(
                         fn ($record): ?string =>
-                            filled($record->event_code)
-                                ? 'Code: ' . $record->event_code
-                                : null
+                            collect([$record->organization?->name, filled($record->event_code) ? 'Code: ' . $record->event_code : null])->filter()->implode(' · ') ?: null
                     ),
 
                 TextColumn::make('organization.name')
@@ -36,7 +36,7 @@ class EventsTable
                     ->wrap()
                     ->searchable()
                     ->sortable()
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('event_type')
                     ->label('Type')
@@ -51,7 +51,8 @@ class EventsTable
                             )
                     )
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('schedule_mode')
                     ->label('Structure')
@@ -92,7 +93,8 @@ class EventsTable
                     ->counts('attendees')
                     ->numeric()
                     ->alignCenter()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('capacity')
                     ->label('Capacity')
@@ -233,14 +235,16 @@ class EventsTable
                     ->visible(fn ($record): bool => auth()->user() instanceof \App\Models\User
                         && \App\Filament\Resources\Events\Pages\EventWorkspace::authorizedEvents(auth()->user())->whereKey($record->getKey())->exists())
                     ->url(fn ($record): string => \App\Filament\Resources\Events\EventResource::getUrl('workspace', ['record' => $record->getKey()])),
-                EditAction::make()
-                    ->label('Edit'),
+                ActionGroup::make([
+                    EditAction::make()->label('Edit'),
+                ])->icon('heroicon-m-ellipsis-vertical')->tooltip('More actions'),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
                 ]),
             ])
+            ->searchPlaceholder('Search events')
             ->defaultSort('starts_at', 'desc');
     }
 }
