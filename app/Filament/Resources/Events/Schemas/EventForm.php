@@ -928,7 +928,7 @@ class EventForm
 
                 Section::make('Event Finance Settings')
                     ->description(
-                        'Configure eLive commission and payment gateway charges for this event. Changes apply only to future paid orders.'
+                        'Platform-admin settings for financial reporting and settlement. These rates do not automatically increase the registration checkout price.'
                     )
                     ->relationship('paymentSetting')
                     ->schema([
@@ -953,7 +953,7 @@ class EventForm
                             'gateway_fee_rate'
                         )
                             ->label(
-                                'Gateway Fee Rate'
+                                'Estimated gateway fee'
                             )
                             ->suffix('%')
                             ->numeric()
@@ -963,14 +963,14 @@ class EventForm
                             ->default(0)
                             ->required()
                             ->helperText(
-                                'Payment gateway fee percentage used for finance reporting.'
+                                'Enter the rate from your merchant agreement. Actual provider charges may differ.'
                             ),
 
                         Select::make(
                             'gateway_fee_bearer'
                         )
                             ->label(
-                                'Gateway Fee Bearer'
+                                'Gateway fee allocation'
                             )
                             ->options([
                                 'organizer' => 'Organizer',
@@ -981,17 +981,17 @@ class EventForm
                             ->required()
                             ->native(false)
                             ->helperText(
-                                'Organizer: fee reduces organizer net payable. eLive or Customer: fee is tracked but does not reduce organizer net.'
+                                'Organizer: reduces organizer net where fee accounting is supported. eLive or Customer: does not reduce organizer net. Customer allocation does not itself add a checkout surcharge.'
                             ),
 
                         Placeholder::make(
                             'finance_snapshot_information'
                         )
                             ->label(
-                                'Historical Financial Protection'
+                                'Rate changes'
                             )
                             ->content(
-                                'When an order is successfully paid, eLive freezes the commission rate, gateway fee, total charges, and organizer net amount on that order. Later rate changes affect future paid orders only.'
+                                'Existing frozen order amounts are not recalculated. Registration payment fee accounting must be verified separately.'
                             )
                             ->columnSpanFull(),
                     ])
@@ -999,7 +999,9 @@ class EventForm
                     ->visible(
                         fn (Get $get): bool =>
                             auth()->user()?->isSuperAdmin() === true
-                            && (self::showTicketing($get) || self::showRegistration($get))
+                            && ($schema->getOperation() === 'create'
+                                ? in_array($get('admission_mode'), ['paid_registration', 'tickets', 'combined', 'paid_combined'], true)
+                                : (self::showTicketing($get) || self::showRegistration($get)))
                     )
                     ->collapsible(),
 
@@ -1774,12 +1776,12 @@ class EventForm
                             ->rules(['in:fixed,category'])
                             ->native(false)
                             ->visible(fn (Get $get): bool => config('registration.category_pricing_enabled') && (bool) $get('payments_enabled'))
-                            ->helperText('Configure individual fees under Participant Types after saving the event.'),
+                            ->helperText('Set individual category fees after creating the event. Categories without an override use the default fee.'),
 
                         TextInput::make(
                             'registration_fee'
                         )
-                            ->label('Default Registration Fee')
+                            ->label(fn (Get $get): string => $get('registration_pricing_mode') === 'category' ? 'Default registration fee' : 'Registration fee')
                             ->helperText('The default fee applies to fixed pricing and categories without an override.')
                             ->prefix(
                                 fn (Get $get): string =>
@@ -2079,7 +2081,7 @@ class EventForm
         }
 
         // Optional presentation settings remain available without overwhelming draft creation.
-        foreach ([1, 9, 10, 11, 13, 15] as $optionalSection) {
+        foreach ([1, 5, 6, 9, 10, 11, 13, 15] as $optionalSection) {
             $sections[$optionalSection]->collapsible()->collapsed();
         }
         $registrationMessages->collapsed();
@@ -2157,7 +2159,7 @@ class EventForm
                     ->schema([$sections[0], $schedule, $venue]),
                 Step::make('Admission and features')
                     ->description('Configure registration and ticketing')
-                    ->schema([$admission, $sections[4], self::advancedFeaturesToggle(), $sections[7], $sections[8], $sections[5], $sections[3], $sections[11], $sections[12], $sections[6], $sections[13]]),
+                    ->schema([$admission, $sections[12], $sections[4], $sections[8], $sections[7], self::advancedFeaturesToggle(), $sections[5], $sections[11], $sections[6], $sections[3], $sections[13]]),
                 Step::make('Appearance and communication')
                     ->description('Customize the public experience')
                     ->schema([$sections[14], $sections[1], $registrationMessages, $sections[15], $sections[9], $sections[10], $draftNotice]),
