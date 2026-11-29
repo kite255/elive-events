@@ -109,6 +109,7 @@ class DaysRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('event'))
             ->recordTitleAttribute('name')
             ->defaultSort('event_date')
             ->columns([
@@ -134,9 +135,10 @@ class DaysRelationManager extends RelationManager
                     ->placeholder('—'),
 
                 TextColumn::make('venue_name')
+                    ->getStateUsing(fn (EventDay $record): ?string => $record->effectiveVenue())
                     ->label('Venue')
                     ->searchable()
-                    ->placeholder('Main event venue')
+                    ->placeholder('Not specified')
                     ->toggleable(),
 
                 TextColumn::make('expected_attendees')
