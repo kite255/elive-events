@@ -18,6 +18,7 @@ class AttendeeCategory extends Model
         'badge_type_id',
         'description',
         'sort_order',
+        'registration_fee_override',
     ];
 
     protected function casts(): array
