@@ -724,23 +724,23 @@ class AttendeesRelationManager extends RelationManager
                         ->label('View Badge')
                         ->icon('heroicon-o-eye')
                         ->color('info')
-                        ->visible(fn ($record): bool => filled($record->badge_path))
-                        ->url(fn ($record): string => asset('storage/' . $record->badge_path))
+                        ->visible(fn ($record): bool => app(\App\Services\RegistrationCommunicationEligibility::class)->allows($record) && $record->badgeSvgExists())
+                        ->url(fn ($record): ?string => $record->badgeUrl())
                         ->openUrlInNewTab(),
 
                     Action::make('download_badge')
                         ->label('Download Badge')
                         ->icon('heroicon-o-arrow-down-tray')
                         ->color('primary')
-                        ->visible(fn ($record): bool => filled($record->badge_path))
-                        ->url(fn ($record): string => asset('storage/' . $record->badge_path))
+                        ->visible(fn ($record): bool => app(\App\Services\RegistrationCommunicationEligibility::class)->allows($record) && $record->badgeSvgExists())
+                        ->url(fn ($record): ?string => $record->badgeUrl())
                         ->openUrlInNewTab(),
 
                     Action::make('mark_badge_printed')
                         ->label('Mark Printed')
                         ->icon('heroicon-o-printer')
                         ->color('gray')
-                        ->visible(fn ($record): bool => filled($record->badge_path))
+                        ->visible(fn ($record): bool => app(\App\Services\RegistrationCommunicationEligibility::class)->allows($record) && $record->badgeSvgExists())
                         ->action(function ($record): void {
                             self::markBadgePrinted($record);
 
@@ -1093,6 +1093,8 @@ class AttendeesRelationManager extends RelationManager
 
     protected static function markBadgePrinted($record): bool
     {
+        abort_unless($record->event?->canManageBadgesBy(auth()->user()) && app(\App\Services\RegistrationCommunicationEligibility::class)->allows($record) && $record->badgeSvgExists(), 403);
+
         $data = [];
 
         if (DbSchema::hasColumn('attendees', 'badge_status')) {
