@@ -836,6 +836,106 @@ class EventCertificateIssuanceTest extends TestCase
         \Illuminate\Support\Facades\Http::assertNothingSent();
     }
 
+    private function distributionFixture(string $mode = 'automatic', bool $email = true, bool $sms = true, ?string $scheduled = null, bool $contact = true): array
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        \Illuminate\Support\Facades\Bus::fake();
+        config(['queue.default' => 'database', 'queue.certificate_distribution_enabled' => true]);
+        [$user, $event, $attendee, $template] = $this->fixture();
+        if ($contact) {
+            $attendee->update(['email' => 'synthetic@example.com', 'phone' => '255712345678']);
+        }
+        app(\App\Services\EventCertificateDistributionSettings::class)->configure(
+            $user, $event->id, true, 'checked_in', $mode, $email, $sms, $scheduled
+        );
+        $this->travel(2)->seconds();
+        $certificate = app(EventCertificateIssuance::class)->prepare($user, $event->id, $attendee->id, $template->id);
+        $issued = app(\App\Services\EventCertificateFinalization::class)->finalize($user, $event->id, $certificate->id);
+        return [$user, $event, $attendee, $issued];
+    }
+
+    public function test_automatic_distribution_reserves_each_channel_once_and_audits(): void
+    {
+        [$user, $event, $attendee, $issued] = $this->distributionFixture();
+        $processor = app(\App\Services\EventCertificateDistributionProcessor::class);
+        $this->assertSame(2, $processor->process()['queued']);
+        $this->assertSame(0, $processor->process()['considered']);
+        foreach (['email', 'sms'] as $channel) {
+            $this->assertDatabaseHas('event_certificate_deliveries', ['event_certificate_id' => $issued->id, 'channel' => $channel, 'status' => 'queued']);
+        }
+        $this->assertSame(2, $issued->audits()->where('action', 'distribution_reserved')->count());
+        \Illuminate\Support\Facades\Bus::assertDispatchedTimes(\App\Jobs\DeliverEventCertificate::class, 2);
+    }
+
+    public function test_global_switch_and_manual_mode_prevent_automatic_distribution(): void
+    {
+        [$user, $event] = $this->distributionFixture();
+        $processor = app(\App\Services\EventCertificateDistributionProcessor::class);
+        config(['queue.certificate_distribution_enabled' => false]);
+        $this->assertSame(0, $processor->process()['considered']);
+        config(['queue.certificate_distribution_enabled' => true]);
+        app(\App\Services\EventCertificateDistributionSettings::class)->configure($user, $event->id, true, 'checked_in', 'manual', false, false, null);
+        $this->assertSame(0, $processor->process()['considered']);
+        \Illuminate\Support\Facades\Bus::assertNothingDispatched();
+    }
+
+    public function test_scheduled_distribution_waits_until_due_and_uses_selected_channel(): void
+    {
+        $scheduled = now()->setTimezone('Africa/Dar_es_Salaam')->addHour()->format('Y-m-d\TH:i');
+        [$user, $event, $attendee, $issued] = $this->distributionFixture('scheduled', true, false, $scheduled);
+        $processor = app(\App\Services\EventCertificateDistributionProcessor::class);
+        $this->assertSame(0, $processor->process()['considered']);
+        $this->travel(61)->minutes();
+        $this->assertSame(1, $processor->process()['queued']);
+        $this->assertDatabaseHas('event_certificate_deliveries', ['event_certificate_id' => $issued->id, 'channel' => 'email']);
+        $this->assertDatabaseMissing('event_certificate_deliveries', ['event_certificate_id' => $issued->id, 'channel' => 'sms']);
+        \Illuminate\Support\Facades\Bus::assertDispatchedTimes(\App\Jobs\DeliverEventCertificate::class, 1);
+    }
+
+    public function test_blocked_distribution_records_reason_and_reconsiders_corrected_contact(): void
+    {
+        [$user, $event, $attendee, $issued] = $this->distributionFixture('automatic', true, false, null, false);
+        $processor = app(\App\Services\EventCertificateDistributionProcessor::class);
+        $this->assertSame(1, $processor->process()['blocked']);
+        $this->assertDatabaseHas('event_certificate_distribution_attempts', ['event_certificate_id' => $issued->id, 'channel' => 'email', 'status' => 'blocked', 'reason_code' => 'missing_email']);
+        $this->assertSame(1, $issued->audits()->where('action', 'distribution_blocked')->count());
+        $attendee->update(['email' => 'corrected@example.com']);
+        $this->assertSame(0, $processor->process()['considered']);
+        $this->travel(16)->minutes();
+        $this->assertSame(1, $processor->process()['queued']);
+        $this->assertDatabaseHas('event_certificate_distribution_attempts', ['event_certificate_id' => $issued->id, 'channel' => 'email', 'status' => 'queued', 'reason_code' => null]);
+        \Illuminate\Support\Facades\Bus::assertDispatchedTimes(\App\Jobs\DeliverEventCertificate::class, 1);
+    }
+
+    public function test_automatic_delivery_worker_rejects_disabled_policy_before_sending(): void
+    {
+        [$user, $event, $attendee, $issued] = $this->distributionFixture('automatic', false, true);
+        $this->assertSame(1, app(\App\Services\EventCertificateDistributionProcessor::class)->process()['queued']);
+        $delivery = \Illuminate\Support\Facades\DB::table('event_certificate_deliveries')->where('event_certificate_id', $issued->id)->first();
+        app(\App\Services\EventCertificateDistributionSettings::class)->configure($user, $event->id, true, 'checked_in', 'manual', false, false, null);
+        \Illuminate\Support\Facades\Http::fake();
+        \Illuminate\Support\Facades\Mail::shouldReceive('send')->never();
+        (new \App\Jobs\DeliverEventCertificate($delivery->id))->handle();
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+        $this->assertDatabaseHas('event_certificate_deliveries', ['id' => $delivery->id, 'status' => 'failed', 'failure_code' => 'preflight_failed']);
+    }
+
+    public function test_distribution_excludes_certificates_issued_before_activation(): void
+    {
+        [$user, $event, $attendee, $issued] = $this->distributionFixture('manual', false, false);
+        $this->travel(2)->seconds();
+        app(\App\Services\EventCertificateDistributionSettings::class)->configure($user, $event->id, true, 'checked_in', 'automatic', true, true, null);
+        $this->assertSame(0, app(\App\Services\EventCertificateDistributionProcessor::class)->process()['considered']);
+        \Illuminate\Support\Facades\Bus::assertNothingDispatched();
+    }
+
+    public function test_distribution_settings_reject_automation_without_channel(): void
+    {
+        [$user, $event] = $this->fixture();
+        $this->expectException(ValidationException::class);
+        app(\App\Services\EventCertificateDistributionSettings::class)->configure($user, $event->id, true, 'checked_in', 'automatic', false, false, null);
+    }
+
     public function test_duplicate_preparation_is_rejected(): void
     {
         [$user, $event, $attendee, $template] = $this->fixture();
