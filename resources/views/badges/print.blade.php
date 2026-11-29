@@ -39,7 +39,7 @@
         <h1>eLive Events · Print Badges</h1>
         <form method="GET" class="controls">
             <input type="hidden" name="ids" value="{{ request('ids') }}">
-            <input type="hidden" name="event_id" value="{{ request('event_id') }}">
+            <input type="hidden" name="event_id" value="{{ $attendees->pluck('event_id')->unique()->count() === 1 ? $attendees->first()->event_id : request('event_id') }}">
             <input type="hidden" name="ready_only" value="{{ request()->boolean('ready_only') ? 1 : 0 }}">
             <label for="orientation">A4 orientation</label>
             <select name="orientation" id="orientation">
@@ -49,7 +49,8 @@
             <input type="hidden" name="guides" value="0">
             <label><input type="checkbox" name="guides" value="1" @checked($guides)> Cutting guides</label>
             <button type="submit">Apply</button>
-            <button id="print-button" class="primary" type="button" disabled>Print / Save PDF</button>
+            <button id="print-button" type="button" disabled>Print / Save PDF</button>
+            <button class="primary" type="submit" name="format" value="pdf" @disabled(count($unknown) || $layoutError || !$sheets || $attendees->pluck('event_id')->unique()->count() !== 1)>Download A4 PDF</button>
         </form>
     </header>
     <div class="notice">
