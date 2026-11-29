@@ -16,6 +16,13 @@ class DashboardUpcomingEvents extends Widget
 
     protected int|string|array $columnSpan = 'full';
 
+    public function getColumnSpan(): int | string | array
+    {
+        return DashboardRevenueSummary::canView()
+            ? ['default' => 'full', 'xl' => 2]
+            : 'full';
+    }
+
     public static function canView(): bool
     {
         $user = auth()->user();
