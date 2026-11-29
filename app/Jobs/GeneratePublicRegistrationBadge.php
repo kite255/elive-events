@@ -42,9 +42,7 @@ class GeneratePublicRegistrationBadge implements ShouldQueue, ShouldBeUnique
             return;
         }
 
-        $settings = $attendee->event->paymentSetting;
-
-        if ($settings?->payments_enabled && (float) $settings->registration_fee > 0
+        if (app(\App\Services\RegistrationPricingService::class)->forAttendee($attendee)['amount'] !== '0.00'
             && ! Payment::query()
                 ->where('event_id', $attendee->event_id)
                 ->where('attendee_id', $attendee->id)
