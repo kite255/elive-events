@@ -9,16 +9,20 @@ use Throwable;
 
 final class EventCertificateSmsDeliverySync
 {
-    public function sync(?int $eventId = null, int $limit = 20): array
+    public function sync(?int $eventId = null, int $limit = 20, ?int $certificateId = null): array
     {
         if ($eventId !== null) {
             Event::query()->whereKey($eventId)->firstOrFail();
+        }
+        if ($certificateId !== null) {
+            abort_unless($eventId !== null && \App\Models\EventCertificate::query()->where('event_id', $eventId)->whereKey($certificateId)->exists(), 404);
         }
         $limit = max(1, min(20, $limit));
         $counts = ['checked' => 0, 'delivered' => 0, 'undelivered' => 0, 'unchanged' => 0, 'unavailable' => 0, 'mismatched' => 0];
         $items = DB::table('event_certificate_deliveries as d')
             ->join('event_certificates as c', 'c.id', '=', 'd.event_certificate_id')
             ->when($eventId !== null, fn ($query) => $query->where('c.event_id', $eventId))
+            ->when($certificateId !== null, fn ($query) => $query->where('c.id', $certificateId))
             ->where('d.channel', 'sms')
             ->where('d.status', 'submitted')->whereNotNull('d.submitted_at')
             ->whereNotNull('d.provider_reference')
