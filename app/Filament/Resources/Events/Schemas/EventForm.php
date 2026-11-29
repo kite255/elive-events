@@ -1866,7 +1866,8 @@ class EventForm
                             ->label(
                                 'Block Check-in When Unpaid'
                             )
-                            ->default(false)
+                            ->default(true)
+                            ->helperText('Recommended for paid registration. Prevents unpaid entry where payment checks are enforced.')
                             ->visible(
                                 fn (Get $get): bool =>
                                     (bool) $get(
