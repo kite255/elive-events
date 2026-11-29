@@ -55,7 +55,7 @@ final class EventCertificateDistributionProcessor
                     $reason = 'policy_unavailable';
                     if (! $policy->allows($event, $certificate, $actor, $channel, $activation)) {
                         $counts['blocked']++;
-                        (clone $attempts)->where($attemptKey)->where('activation', $activation)->update(['reason_code' => $reason]);
+                        $this->recordBlocked($item, $channel, $reason);
                         continue;
                     }
                     $reason = 'attendee_unavailable';
@@ -81,12 +81,35 @@ final class EventCertificateDistributionProcessor
                     (clone $attempts)->where($attemptKey)->where('activation', $activation)->update(['status' => 'queued', 'reason_code' => null]);
                 } catch (Throwable $exception) {
                     // Never log raw contacts, download URLs or provider credentials.
-                    (clone $attempts)->where($attemptKey)->where('activation', $item->distribution_enabled_at)->update(['reason_code' => $reason]);
+                    $this->recordBlocked($item, $channel, $reason);
                     $counts['blocked']++;
                 }
             }
         }
 
         return $counts;
+    }
+    private function recordBlocked(object $item, string $channel, string $reason): void
+    {
+        DB::transaction(function () use ($item, $channel, $reason): void {
+            // Do not describe an existing delivery as a blocked recipient.
+            if (DB::table('event_certificate_deliveries')->where('event_certificate_id', $item->id)->where('channel', $channel)->exists()) {
+                return;
+            }
+            $updated = DB::table('event_certificate_distribution_attempts')
+                ->where('event_certificate_id', $item->id)->where('channel', $channel)
+                ->where('activation', $item->distribution_enabled_at)->where('status', 'blocked')
+                ->update(['reason_code' => $reason]);
+            if (! $updated) {
+                return;
+            }
+            $audit = new \App\Models\EventCertificateAudit;
+            $audit->forceFill([
+                'event_certificate_id' => $item->id,
+                'actor_id' => User::query()->whereKey($item->distribution_actor_id)->value('id'),
+                'action' => 'distribution_blocked',
+                'metadata' => ['channel' => $channel, 'activation' => (string) $item->distribution_enabled_at, 'reason_code' => $reason],
+            ])->save();
+        });
     }
 }
