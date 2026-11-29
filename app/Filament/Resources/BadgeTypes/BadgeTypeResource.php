@@ -37,9 +37,9 @@ class BadgeTypeResource extends Resource
         'Badge Types';
 
     protected static string|UnitEnum|null $navigationGroup =
-        'Events & Registration';
+        'Badges';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 2;
 
     public static function form(Schema $schema): Schema
     {
