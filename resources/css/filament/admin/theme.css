@@ -694,3 +694,19 @@
 @media (max-width: 640px) {
     .fi-sidebar .fi-sidebar-group-btn, .fi-sidebar .fi-sidebar-item-btn { min-height: 2.75rem; }
 }
+
+/* Organizations listing: consistent with the compact Events listing. */
+.fi-btn.elive-create-organization-button:not(:disabled) { background: var(--elive-blue); color: #fff; }
+.fi-btn.elive-create-organization-button:not(:disabled):hover { background: #00638f; }
+.fi-btn.elive-create-organization-button .fi-icon { color: #fff; }
+:root:not(.dark) .fi-main:has(.elive-organizations-toolbar-count) { background: #fff; }
+.fi-page:has(.elive-organizations-toolbar-count) { max-width: none; }
+:root:not(.dark) .fi-ta-ctn:has(.elive-organizations-toolbar-count) { background: #fff; }
+.elive-organizations-toolbar-count { font-size: .875rem; font-weight: 600; white-space: nowrap; }
+.fi-ta-header-toolbar:has(.elive-organizations-toolbar-count) { gap: .75rem; align-items: center; flex-wrap: wrap; padding-block: .625rem; }
+.fi-ta-row:has(.elive-organization-name-cell) .fi-ta-cell { padding-block: 0; }
+.fi-ta-row:has(.elive-organization-name-cell) .fi-ta-text { padding-block: .625rem; }
+.elive-organization-name-cell { min-width: min(18rem, 45vw); }
+@media (min-width: 768px) {
+    .fi-ta-header-toolbar:has(.elive-organizations-toolbar-count) .fi-ta-search-field { width: 19rem; max-width: 100%; }
+}
