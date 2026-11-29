@@ -81,7 +81,10 @@ class PaymentService
 
                 $gateway = $this->defaultGatewayForOrganization((int) $event->organization_id);
 
-                return Payment::create([
+                $setting = $event->paymentSetting()->firstOrFail();
+                $snapshot = RegistrationFinancialSnapshot::calculate($quote['amount'], $quote['currency'], $setting);
+
+                $payment = new Payment([
                     'organization_id' =>
                         $event->organization_id,
 
@@ -117,6 +120,10 @@ class PaymentService
                     'initiated_at' =>
                         now(),
                 ]);
+                $payment->registration_financial_snapshot = $snapshot;
+                $payment->save();
+
+                return $payment;
             }
         );
     }
