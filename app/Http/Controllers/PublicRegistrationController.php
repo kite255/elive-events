@@ -159,7 +159,7 @@ class PublicRegistrationController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $categoryId = $event->registration_show_category
+        $categoryId = ($event->registration_show_category || $this->usesCategoryPricing($event))
             ? ($validated['category_id'] ?? null)
             : null;
 
@@ -275,7 +275,7 @@ class PublicRegistrationController extends Controller
 
                     if ($lockedEvent->paymentSetting?->payments_enabled
                         && $lockedEvent->paymentSetting?->registration_pricing_mode === 'category'
-                        && (! $lockedEvent->registration_show_category || ! $pricingCategory)) {
+                        && ! $pricingCategory) {
                         throw ValidationException::withMessages([
                             'category_id' => 'Select an available participant type to continue.',
                         ]);
@@ -631,8 +631,8 @@ class PublicRegistrationController extends Controller
 
             'category_id' => [
                 $this->standardFieldRule(
-                    (bool) $event->registration_show_category,
-                    (bool) $event->registration_require_category
+                    (bool) $event->registration_show_category || $this->usesCategoryPricing($event),
+                    (bool) $event->registration_require_category || $this->usesCategoryPricing($event)
                 ),
                 'integer',
 
@@ -1366,6 +1366,13 @@ class PublicRegistrationController extends Controller
                 'selected_at' => now(),
             ]);
         }
+    }
+
+    private function usesCategoryPricing(Event $event): bool
+    {
+        return config('registration.category_pricing_enabled')
+            && $event->paymentsAreEnabled()
+            && $event->paymentSetting?->registration_pricing_mode === 'category';
     }
 
     protected function registrationCategories(
