@@ -115,6 +115,17 @@ class EventForm
             );
     }
 
+    private static function advancedFeaturesToggle(): Toggle
+    {
+        return Toggle::make('show_advanced_features')
+            ->label('Show advanced features')
+            ->helperText('Show additional configuration options.')
+            ->default(false)
+            ->live()
+            ->dehydrated(false)
+            ->columnSpanFull();
+    }
+
     public static function configure(Schema $schema): Schema
     {
         $sections = [
@@ -570,10 +581,8 @@ class EventForm
                     ->columns(2)
                     ->collapsible(),
 
-                Section::make('Event Type and Setup')
-                    ->description(
-                        'Event type suggests defaults; admission and operational settings remain configurable.'
-                    )
+                Section::make('Event type')
+                    ->description('Choose the type of event you are organizing.')
                     ->schema([
                         Select::make('event_type')
                             ->extraFieldWrapperAttributes(['class' => 'elive-event-type-field'])
@@ -615,9 +624,7 @@ class EventForm
                                     }
                                 }
                             )
-                            ->helperText(
-                                'Recommended defaults apply to new events. Changing the type of an existing event preserves operational settings.'
-                            ),
+                            ->helperText(fn (string $operation): ?string => $operation === 'create' ? null : 'Changing the type preserves existing operational settings.'),
 
                         TextInput::make(
                             'custom_event_type'
@@ -638,85 +645,29 @@ class EventForm
                                     === 'other'
                             ),
 
-                        Placeholder::make(
-                            'event_profile_information'
-                        )
-                            ->label('Recommended Setup')
-                            ->extraAttributes(['class' => 'elive-event-profile-info'])
-                            ->content(
-                                function (
-                                    Get $get
-                                ): string {
-                                    return match (
-                                        $get('event_type')
-                                    ) {
-                                        'concert' =>
-                                            'Concert mode focuses on ticket sales, ticket types, payments, digital QR tickets, and ticket check-in. Public attendee registration is hidden by default.',
+                        Placeholder::make('event_profile_information')
+                            ->label('Recommended features')
+                            ->visible(fn (Get $get): bool => filled($get('event_type')))
+                            ->content(function (Get $get): \Illuminate\Contracts\View\View {
+                                $profile = EventPresetService::featureProfile(self::eventType($get));
+                                $labels = [
+                                    'registration' => 'Registration',
+                                    'ticketing' => 'Ticketing',
+                                    'sessions' => 'Programme & sessions',
+                                    'professional_fields' => 'Professional details',
+                                    'badges' => 'Attendee badges',
+                                    'guest_rsvp' => 'Guest information',
+                                    'public_health_fields' => 'Health event fields',
+                                ];
 
-                                        'conference' =>
-                                            'Conference mode focuses on registration, attendee information, badges, sessions, communication, payments, and attendance.',
-
-                                        'seminar' =>
-                                            'Seminar mode focuses on participant registration, communication, badges, and session attendance.',
-
-                                        'workshop' =>
-                                            'Workshop mode focuses on capacity, participant registration, sessions, payments where required, and attendance.',
-
-                                        'training' =>
-                                            'Training mode focuses on participant registration, professional information, sessions, attendance, payments, and badges.',
-
-                                        'wedding',
-                                        'send_off',
-                                        'engagement',
-                                        'birthday' =>
-                                            'Guest-event mode focuses on guest registration, RSVP-style information, communication, and optional payment instructions.',
-
-                                        'exhibition',
-                                        'expo',
-                                        'trade_fair' =>
-                                            'Exhibition mode can combine public registration, professional attendee information, ticket sales, sessions, badges, and payments.',
-
-                                        'festival',
-                                        'cultural_event' =>
-                                            'Festival mode focuses on ticketing and performances or activities. Registration can be enabled through Advanced Features when required.',
-
-                                        'church_event' =>
-                                            'Church mode focuses on registration, attendance days, programs or services, communications, and badges.',
-
-                                        'community_event' =>
-                                            'Community mode focuses on participant registration and activities. Badges and ticketing remain optional unless the event needs them.',
-
-                                        'charity_event' =>
-                                            'Charity mode focuses on activities, communication, and optional participant registration.',
-
-                                        'health_event' =>
-                                            'Health / wellness mode focuses on screenings or activities, public event information, and communications. Registration, ticketing, badges, and professional fields stay hidden by default.',
-
-                                        'bonanza',
-                                        'sports_event',
-                                        'tournament' =>
-                                            'Sports mode focuses on participant registration, teams/categories, games or activities, badges, and attendance.',
-
-                                        default =>
-                                            'Select the event type to receive recommended defaults and a simplified setup form.',
-                                    };
-                                }
-                            )
+                                return view('filament.events.recommended-features', [
+                                    'features' => array_values(array_intersect_key($labels, array_filter($profile))),
+                                ]);
+                            })
                             ->columnSpanFull(),
 
-                        Toggle::make(
-                            'show_advanced_features'
-                        )
-                            ->label(
-                                'Show advanced features'
-                            )
-                            ->helperText(
-                                'Reveal additional configuration options when needed.'
-                            )
-                            ->default(false)
-                            ->live()
-                            ->dehydrated(false)
-                            ->columnSpanFull(),
+                        self::advancedFeaturesToggle()
+                            ->visible(fn (string $operation): bool => $operation !== 'create'),
                     ])
                     ->collapsible(),
 
@@ -2191,7 +2142,7 @@ class EventForm
                     ->schema([$sections[0], $sections[4], $sections[7]]),
                 Step::make('Admission and features')
                     ->description('Configure registration and ticketing')
-                    ->schema([$admission, $sections[8], $sections[5], $sections[3], $sections[11], $sections[12], $sections[6], $sections[13]]),
+                    ->schema([$admission, self::advancedFeaturesToggle(), $sections[8], $sections[5], $sections[3], $sections[11], $sections[12], $sections[6], $sections[13]]),
                 Step::make('Appearance and communication')
                     ->description('Customize the public experience')
                     ->schema([$sections[14], $sections[1], $registrationMessages, $sections[15], $sections[9], $sections[10], $draftNotice]),
