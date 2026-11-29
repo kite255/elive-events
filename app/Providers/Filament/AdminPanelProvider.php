@@ -139,6 +139,12 @@ class AdminPanelProvider extends PanelProvider
                 scopes: \App\Filament\Resources\Events\Pages\ListEvents::class,
             )
 
+            ->renderHook(
+                \Filament\Tables\View\TablesRenderHook::TOOLBAR_START,
+                fn () => new \Illuminate\Support\HtmlString('<span class="elive-organizations-toolbar-count">All organizations (' . \App\Filament\Resources\Organizations\OrganizationResource::getEloquentQuery()->count() . ')</span>'),
+                scopes: \App\Filament\Resources\Organizations\Pages\ListOrganizations::class,
+            )
+
             ->navigationGroups([
                 NavigationGroup::make('General')->collapsible(false),
                 NavigationGroup::make('Events & Registration')->collapsed()->icon('heroicon-o-users')
