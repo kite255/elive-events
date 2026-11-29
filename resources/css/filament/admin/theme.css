@@ -581,14 +581,6 @@
 :root:not(.dark) .fi-main:has(.elive-dashboard-welcome) { background: #fff; }
 .fi-page:has(.elive-dashboard-welcome) { max-width: none; }
 .fi-page:has(.elive-dashboard-welcome) .fi-widgets > .fi-wi { min-width: 0; }
-@media (min-width: 1280px) {
-    .fi-page:has(.elive-dashboard-welcome) .fi-widgets { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
-    .fi-page:has(.elive-dashboard-welcome) .fi-widgets:has(.elive-dashboard-revenue-panel):has(.elive-dashboard-upcoming-panel) > .fi-wi:has(:is(.elive-dashboard-revenue-panel, .elive-dashboard-upcoming-panel)) { grid-column: span 1 / span 1; }
-    .fi-page:has(.elive-dashboard-welcome) .fi-widgets:has(.elive-dashboard-revenue-panel):not(:has(.elive-dashboard-upcoming-panel)) > .fi-wi:has(.elive-dashboard-revenue-panel) { grid-column: 1 / -1; }
-}
-@media (max-width: 1279px) {
-    .fi-page:has(.elive-dashboard-welcome) .fi-widgets > .fi-wi:has(.elive-dashboard-compact-panel) { grid-column: 1 / -1; }
-}
 .fi-page:has(.elive-dashboard-welcome) .elive-sales-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 .fi-page:has(.elive-dashboard-welcome) .elive-sales-row > div:first-child { grid-column: 1 / -1; }
 .fi-page:has(.elive-dashboard-welcome) .elive-sales-row > div:first-child strong { font-size: 1.625rem; font-variant-numeric: tabular-nums; }
@@ -730,3 +722,22 @@
 @media (min-width: 768px) {
     .fi-ta-header-toolbar:has(.elive-organizations-toolbar-count) .fi-ta-search-field { width: 19rem; max-width: 100%; }
 }
+
+/* Dashboard native schema grid owns widget spans; style content only. */
+.elive-dashboard-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: .5rem;
+    min-height: 9rem;
+    padding: 1rem;
+}
+.elive-dashboard-empty strong { font-size: .875rem; font-weight: 600; }
+.elive-dashboard-empty p { color: var(--elive-muted); font-size: .8125rem; }
+.elive-dashboard-empty .elive-dashboard-event-icon { border-radius: 50%; width: 2.75rem; height: 2.75rem; }
+.fi-btn.elive-dashboard-secondary { border: 1px solid var(--elive-border); background: var(--elive-surface); box-shadow: none; min-height: 2.75rem; }
+.fi-btn.elive-dashboard-secondary:hover { border-color: var(--elive-blue); }
+.fi-btn.elive-dashboard-secondary:focus-visible { outline: 2px solid var(--elive-blue); outline-offset: 2px; }
+.elive-dashboard-upcoming-panel { height: 100%; }
