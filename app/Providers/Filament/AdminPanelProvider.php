@@ -27,6 +27,9 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
+            ->sidebarWidth('15rem')
+            ->collapsedSidebarWidth('4.5rem')
+            ->sidebarCollapsibleOnDesktop()
 
             /*
             |--------------------------------------------------------------------------
@@ -133,11 +136,11 @@ class AdminPanelProvider extends PanelProvider
                 'Events & Registration',
                 'Ticketing',
                 'Check-in & Attendance',
-                'Merchandise',
                 'Badges',
+                'Communications',
+                'Merchandise',
                 'Finance',
                 'Donations',
-                'Communications',
                 'Reports',
                 'Administration',
             ])
