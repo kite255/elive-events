@@ -29,6 +29,7 @@ class DesignBadgeTemplate extends Page
 
     public function mount(BadgeTemplate $record): void
     {
+        abort_unless(BadgeTemplateResource::canEdit($record), 403);
         $this->record = $record;
 
         $config = $this->normalizeDesignConfig(
@@ -36,6 +37,7 @@ class DesignBadgeTemplate extends Page
         );
 
         $this->form->fill([
+            'render_mode' => data_get($record->design_config, 'render_mode', 'legacy'),
             'background_image_path' => $record->background_image_path,
             'width' => data_get($config, 'canvas.width', $record->width ?? 420),
             'height' => data_get($config, 'canvas.height', $record->height ?? 620),
@@ -114,6 +116,11 @@ class DesignBadgeTemplate extends Page
                             ->preserveFilenames(false)
                             ->helperText('Recommended size: 420px × 620px.'),
 
+                        \Filament\Forms\Components\Select::make('render_mode')
+                            ->label('Rendering mode')
+                            ->options(['legacy' => 'Legacy (preserve existing output)', 'custom_v1' => 'Custom (use saved positions)'])
+                            ->default('legacy')->required()->in(['legacy', 'custom_v1'])
+                            ->helperText('Custom mode changes generated output. Test with a sample before regenerating existing badges.'),
                         Grid::make(2)->schema([
                             TextInput::make('width')
                                 ->label('Width')
@@ -359,6 +366,7 @@ class DesignBadgeTemplate extends Page
     public function resetDesign(): void
     {
         $this->form->fill([
+            'render_mode' => $this->data['render_mode'] ?? data_get($this->record->design_config, 'render_mode', 'legacy'),
             'background_image_path' => $this->record->background_image_path,
             'width' => $this->record->width ?? 420,
             'height' => $this->record->height ?? 620,
@@ -404,11 +412,15 @@ class DesignBadgeTemplate extends Page
 
     public function saveDesign(): void
     {
+        abort_unless(BadgeTemplateResource::canEdit($this->record), 403);
         $data = $this->form->getState();
 
         $backgroundImagePath = $this->normalizeFileUploadPath($data['background_image_path'] ?? null);
         $enabledElements = $this->normalizeEnabledElements($data['enabled_elements'] ?? []);
 
+        $previous = $this->record->design_config ?? [];
+        $mode = $data['render_mode'] ?? data_get($previous, 'render_mode', 'legacy');
+        abort_unless(in_array($mode, ['legacy', 'custom_v1'], true), 422);
         $fixedConfig = $this->buildFixedConfig($data, $enabledElements);
         $flexibleElements = $this->buildFlexibleElements($data, $enabledElements);
 
@@ -416,12 +428,13 @@ class DesignBadgeTemplate extends Page
             'background_image_path' => $backgroundImagePath,
             'width' => (int) ($data['width'] ?? 420),
             'height' => (int) ($data['height'] ?? 620),
-            'design_config' => array_merge($fixedConfig, [
-                'canvas' => [
+            'design_config' => array_merge($previous, $fixedConfig, [
+                'render_mode' => $mode,
+                'canvas' => array_merge($previous['canvas'] ?? [], [
                     'width' => (int) ($data['width'] ?? 420),
                     'height' => (int) ($data['height'] ?? 620),
                     'background_image_path' => $backgroundImagePath,
-                ],
+                ]),
                 'enabled_elements' => $enabledElements,
                 'elements' => $flexibleElements,
             ]),
