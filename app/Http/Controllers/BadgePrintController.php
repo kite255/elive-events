@@ -37,10 +37,11 @@ class BadgePrintController extends Controller
             'All attendees must be eligible before printing badges.');
 
         foreach ($attendees as $attendee) {
-            if (blank($attendee->badge_path)) {
+            if (! $attendee->badgeSvgExists()) {
                 $badgeGenerationService->generateForAttendee($attendee);
                 $attendee->refresh();
             }
+            abort_unless($attendee->badgeSvgExists(), 422, 'Badge file is unavailable.');
         }
 
         return view('badges.print', [
