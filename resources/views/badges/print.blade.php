@@ -179,7 +179,7 @@
                 @foreach ($attendees as $attendee)
                     <div class="badge-card">
                         <img
-                            src="{{ asset('storage/' . $attendee->badge_path) }}"
+                            src="{{ $attendee->badgeUrl() }}"
                             alt="Badge for {{ $attendee->full_name }}"
                         >
                     </div>
