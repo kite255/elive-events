@@ -649,6 +649,95 @@ class EventCertificateIssuanceTest extends TestCase
         $this->artisan('certificates:inspect-orphan-pdfs', ['event' => 'invalid'])->assertExitCode(1);
     }
 
+    private function submittedSmsForReport(): array
+    {
+        \Illuminate\Support\Facades\Storage::fake('local');
+        \Illuminate\Support\Facades\Http::preventStrayRequests();
+        config([
+            'services.elive_sms.base_url' => 'https://message.elive.co.tz/api/v1/vendor/message',
+            'services.elive_sms.delivery_report_path' => '/deliver/{shootId}',
+            'services.elive_sms.api_key' => 'synthetic-key',
+            'services.elive_sms.api_secret' => 'synthetic-secret',
+        ]);
+        [$user, $event, $attendee, $template] = $this->fixture();
+        $attendee->update(['phone' => '255712345678']);
+        $certificate = app(EventCertificateIssuance::class)->prepare($user, $event->id, $attendee->id, $template->id);
+        $issued = app(\App\Services\EventCertificateFinalization::class)->finalize($user, $event->id, $certificate->id);
+        $id = app(\App\Services\EventCertificateDelivery::class)->reserve($user, $event->id, $issued->id, 'sms');
+        \Illuminate\Support\Facades\DB::table('event_certificate_deliveries')->where('id', $id)->update([
+            'status' => 'submitted', 'provider_reference' => 'test-reference',
+            'submitted_at' => now()->subMinutes(10), 'updated_at' => now()->subMinutes(10),
+        ]);
+
+        return [$event, $id];
+    }
+
+    public function test_sms_report_confirms_delivery_only_once_and_uses_authenticated_get(): void
+    {
+        [$event, $id] = $this->submittedSmsForReport();
+        \Illuminate\Support\Facades\Http::fake(['https://message.elive.co.tz/api/v1/vendor/message/deliver/test-reference' =>
+            \Illuminate\Support\Facades\Http::response(['code' => 200, 'success' => true, 'data' => [
+                ['mobile' => '+255712345678', 'status' => 'Delivered', 'statusCode' => 'DELIVRD'],
+            ]])]);
+        $sync = app(\App\Services\EventCertificateSmsDeliverySync::class);
+        $this->assertSame(1, $sync->sync($event->id)['delivered']);
+        $this->assertSame(0, $sync->sync($event->id)['checked']);
+        $record = \Illuminate\Support\Facades\DB::table('event_certificate_deliveries')->find($id);
+        $this->assertSame('delivered', $record->status);
+        $this->assertNotNull($record->delivered_at);
+        $this->assertNotNull($record->delivery_report_checked_at);
+        $this->assertNull($record->undelivered_at);
+        $this->assertEquals(1, $record->delivery_report_attempts);
+        \Illuminate\Support\Facades\Http::assertSentCount(1);
+        \Illuminate\Support\Facades\Http::assertSent(fn ($request) => $request->method() === 'GET'
+            && $request->hasHeader('api_key', 'synthetic-key') && $request->hasHeader('api_secret', 'synthetic-secret'));
+    }
+
+    public function test_sms_report_pending_ack_preserves_submission_and_poll_interval(): void
+    {
+        [$event, $id] = $this->submittedSmsForReport();
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response([
+            'code' => 200, 'success' => true, 'data' => [['mobile' => '255712345678', 'status' => 'Operator Submitted', 'statusCode' => 'ACK']],
+        ])]);
+        $sync = app(\App\Services\EventCertificateSmsDeliverySync::class);
+        $this->assertSame(1, $sync->sync($event->id)['unchanged']);
+        $this->assertSame(0, $sync->sync($event->id)['checked']);
+        $this->assertDatabaseHas('event_certificate_deliveries', ['id' => $id, 'status' => 'submitted',
+            'delivered_at' => null, 'undelivered_at' => null, 'delivery_report_attempts' => 1]);
+        \Illuminate\Support\Facades\Http::assertSentCount(1);
+    }
+
+    public function test_sms_report_confirms_undelivered_without_dispatching_retry(): void
+    {
+        [$event, $id] = $this->submittedSmsForReport();
+        \Illuminate\Support\Facades\Bus::fake();
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response([
+            'code' => 200, 'success' => true, 'data' => [['mobile' => '255712345678', 'status' => 'Expired']],
+        ])]);
+        $this->assertSame(1, app(\App\Services\EventCertificateSmsDeliverySync::class)->sync($event->id)['undelivered']);
+        $record = \Illuminate\Support\Facades\DB::table('event_certificate_deliveries')->find($id);
+        $this->assertSame('undelivered', $record->status);
+        $this->assertSame('provider_undelivered', $record->failure_code);
+        $this->assertNotNull($record->undelivered_at);
+        $this->assertNull($record->delivered_at);
+        \Illuminate\Support\Facades\Bus::assertNothingDispatched();
+    }
+
+    public function test_sms_report_rejects_mismatched_recipient_and_preserves_status_on_provider_error(): void
+    {
+        [$event, $id] = $this->submittedSmsForReport();
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::sequence()
+            ->push(['code' => 200, 'success' => true, 'data' => [['mobile' => '255712345679', 'status' => 'Delivered']]])
+            ->push([], 503)]);
+        $sync = app(\App\Services\EventCertificateSmsDeliverySync::class);
+        $this->assertSame(1, $sync->sync($event->id)['mismatched']);
+        $this->travel(6)->minutes();
+        $this->assertSame(1, $sync->sync($event->id)['unavailable']);
+        $this->assertDatabaseHas('event_certificate_deliveries', ['id' => $id, 'status' => 'submitted',
+            'delivered_at' => null, 'undelivered_at' => null, 'delivery_report_attempts' => 2]);
+        \Illuminate\Support\Facades\Http::assertSentCount(2);
+    }
+
     public function test_duplicate_preparation_is_rejected(): void
     {
         [$user, $event, $attendee, $template] = $this->fixture();
