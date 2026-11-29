@@ -1603,7 +1603,7 @@ class CheckInStation extends Page
             ->where('event_id', $this->eventId)
             ->first();
 
-        if (! $attendee || ! filled($attendee->badge_path)) {
+        if (! $attendee || ! $attendee->badgeSvgExists()) {
             return null;
         }
 
