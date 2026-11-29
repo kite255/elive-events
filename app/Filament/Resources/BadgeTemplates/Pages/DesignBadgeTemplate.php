@@ -385,7 +385,7 @@ class DesignBadgeTemplate extends Page
                 ->color('gray')
                 ->requiresConfirmation()
                 ->modalHeading('Reset badge layout?')
-                ->modalDescription('This will reset the badge element positions to the recommended default layout. Click Save Design afterward to keep the reset.')
+                ->modalDescription('This resets element positions and sizes for the current canvas, and enables all elements. Artwork, colors and print dimensions remain unchanged. Save Design to keep the changes.')
                 ->action('resetDesign'),
 
             Action::make('preview_badge')
@@ -412,96 +412,71 @@ class DesignBadgeTemplate extends Page
         ];
     }
 
+    protected function proportionalDefaults(array $data): array
+    {
+        $width = max(100, min(5000, (int) ($data['width'] ?? 420)));
+        $height = max(100, min(5000, (int) ($data['height'] ?? 620)));
+        $scale = min($width / 420, $height / 620);
+        $defaults = [];
+
+        foreach (array_keys($this->elementOptions()) as $key) {
+            $element = $this->defaultElement($key);
+            $defaults[$key.'_x'] = (int) round($element['x'] * $width / 420);
+            $defaults[$key.'_y'] = (int) round($element['y'] * $height / 620);
+
+            if ($key === 'qr_code') {
+                $size = max(20, (int) round(120 * $scale));
+                $defaults['qr_code_size'] = $size;
+                $defaults['qr_code_x'] = max(0, (int) round(($width - $size) / 2));
+                $defaults['qr_code_y'] = max(0, min($height - $size, $defaults['qr_code_y']));
+                continue;
+            }
+
+            $defaults[$key.'_font_size'] = max(1, min(500, (int) round($element['font_size'] * $scale)));
+            $defaults[$key.'_min_font_size'] = max(1, (int) round(8 * $scale));
+            $defaults[$key.'_max_width'] = max(100, (int) round($width * .86));
+        }
+
+        return $defaults;
+    }
+
     public function addDefaultElements(): void
     {
+        abort_unless(BadgeTemplateResource::canEdit($this->record), 403);
         $data = $this->data ?? [];
+        $enabled = $this->normalizeEnabledElements($data['enabled_elements'] ?? []);
+        $defaults = $this->proportionalDefaults($data);
 
-        $this->form->fill(array_merge($data, [
-            'enabled_elements' => array_keys($this->elementOptions()),
-
-            'name_x' => 210,
-            'name_y' => 250,
-            'name_font_size' => $data['name_font_size'] ?? 30,
-            'name_color' => $data['name_color'] ?? '#FFFFFF',
-
-            'category_x' => 210,
-            'category_y' => 315,
-            'category_font_size' => $data['category_font_size'] ?? 18,
-            'category_color' => $data['category_color'] ?? '#FFFFFF',
-            'category_background' => $data['category_background'] ?? '#F99A12',
-
-            'organization_x' => 210,
-            'organization_y' => 360,
-            'organization_font_size' => $data['organization_font_size'] ?? 14,
-            'organization_color' => $data['organization_color'] ?? '#DBEAFE',
-
-            'position_x' => 210,
-            'position_y' => 385,
-            'position_font_size' => $data['position_font_size'] ?? 13,
-            'position_color' => $data['position_color'] ?? '#E0F2FE',
-
-            'badge_number_x' => 210,
-            'badge_number_y' => 420,
-            'badge_number_font_size' => $data['badge_number_font_size'] ?? 13,
-            'badge_number_color' => $data['badge_number_color'] ?? '#FFFFFF',
-
-            'qr_code_x' => 150,
-            'qr_code_y' => 465,
-            'qr_code_size' => $data['qr_code_size'] ?? 120,
-        ]));
+        // Keep positions and styling of elements already enabled.
+        foreach ($defaults as $field => $value) {
+            foreach ($enabled as $key) {
+                if (str_starts_with($field, $key.'_')) {
+                    continue 2;
+                }
+            }
+            $data[$field] = $value;
+        }
+        $data['enabled_elements'] = array_keys($this->elementOptions());
+        $this->form->fill($data);
 
         Notification::make()
             ->title('Default elements added')
-            ->body('The default badge elements were added. Drag them on the preview and click Save Design.')
+            ->body('New elements are sized for the canvas. Existing enabled elements are unchanged. Click Save Design to keep the changes.')
             ->success()
             ->send();
     }
 
     public function resetDesign(): void
     {
-        $this->form->fill([
-            'render_mode' => $this->data['render_mode'] ?? data_get($this->record->design_config, 'render_mode', 'legacy'),
-            'print_width_mm' => $this->data['print_width_mm'] ?? data_get($this->record->design_config, 'canvas.print_width_mm', 80),
-            'print_height_mm' => $this->data['print_height_mm'] ?? data_get($this->record->design_config, 'canvas.print_height_mm', 100),
-            'background_image_path' => $this->record->background_image_path,
-            'width' => $this->record->width ?? 420,
-            'height' => $this->record->height ?? 620,
+        abort_unless(BadgeTemplateResource::canEdit($this->record), 403);
+        $data = $this->data ?? [];
+        $this->form->fill(array_replace($data, $this->proportionalDefaults($data), [
             'enabled_elements' => array_keys($this->elementOptions()),
-
-            'name_x' => 210,
-            'name_y' => 250,
-            'name_font_size' => 30,
-            'name_color' => '#FFFFFF',
-
-            'category_x' => 210,
-            'category_y' => 315,
-            'category_font_size' => 18,
-            'category_color' => '#FFFFFF',
-            'category_background' => '#F99A12',
-
-            'organization_x' => 210,
-            'organization_y' => 360,
-            'organization_font_size' => 14,
-            'organization_color' => '#DBEAFE',
-
-            'position_x' => 210,
-            'position_y' => 385,
-            'position_font_size' => 13,
-            'position_color' => '#E0F2FE',
-
-            'badge_number_x' => 210,
-            'badge_number_y' => 420,
-            'badge_number_font_size' => 13,
-            'badge_number_color' => '#FFFFFF',
-
-            'qr_code_x' => 150,
-            'qr_code_y' => 465,
-            'qr_code_size' => 120,
-        ]);
+        ]));
 
         Notification::make()
             ->title('Layout reset')
-            ->body('The badge layout was reset. Click Save Design to keep the changes.')
+            ->body('Positions and sizes were reset for the current canvas. Artwork, print dimensions and colors are unchanged. Click Save Design to keep the changes.')
             ->warning()
             ->send();
     }
