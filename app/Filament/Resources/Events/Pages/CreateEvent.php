@@ -4,11 +4,25 @@ namespace App\Filament\Resources\Events\Pages;
 
 use App\Filament\Resources\Events\EventResource;
 use Filament\Resources\Pages\CreateRecord;
+use Filament\Actions\Action;
+use Filament\Support\Enums\Width;
 use App\Models\Event;
 
 class CreateEvent extends CreateRecord
 {
     protected static string $resource = EventResource::class;
+
+    protected Width | string | null $maxContentWidth = Width::Full;
+
+    public function getSubheading(): ?string
+    {
+        return 'Set up your event in four steps. Your event will be saved as a draft.';
+    }
+
+    protected function getCreateFormAction(): Action
+    {
+        return parent::getCreateFormAction()->label('Create draft event')->color('info');
+    }
 
     protected function getRedirectUrl(): string
     {
