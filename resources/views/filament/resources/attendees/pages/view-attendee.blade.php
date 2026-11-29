@@ -39,15 +39,13 @@
 
         $badgePath = $attendee->badge_path;
 
-        $badgeExists = filled($badgePath)
-            && \Illuminate\Support\Facades\Storage::disk('public')
-                ->exists($badgePath);
+        $badgeExists = app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee)
+            && \App\Services\BadgeStorage::exists($badgePath);
 
         $badgeDataUri = null;
 
         if ($badgeExists) {
-            $badgeContent = \Illuminate\Support\Facades\Storage::disk('public')
-                ->get($badgePath);
+            $badgeContent = \App\Services\BadgeStorage::diskFor($badgePath)->get($badgePath);
 
             $extension = strtolower(
                 pathinfo(
