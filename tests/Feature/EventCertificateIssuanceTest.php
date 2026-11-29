@@ -936,6 +936,66 @@ class EventCertificateIssuanceTest extends TestCase
         app(\App\Services\EventCertificateDistributionSettings::class)->configure($user, $event->id, true, 'checked_in', 'automatic', false, false, null);
     }
 
+    public function test_same_second_reactivation_invalidates_old_distribution_job(): void
+    {
+        [$user, $event, $attendee, $issued] = $this->distributionFixture('automatic', false, true);
+        $settings = app(\App\Services\EventCertificateDistributionSettings::class);
+        $this->freezeTime();
+        $first = $settings->configure($user, $event->id, true, 'checked_in', 'automatic', false, true, null);
+        $this->assertSame(1, app(\App\Services\EventCertificateDistributionProcessor::class)->process()['queued']);
+        $delivery = \Illuminate\Support\Facades\DB::table('event_certificate_deliveries')->where('event_certificate_id', $issued->id)->first();
+        $settings->configure($user, $event->id, true, 'checked_in', 'manual', false, false, null);
+        $second = $settings->configure($user, $event->id, true, 'checked_in', 'automatic', false, true, null);
+        $this->assertNotSame($first->distribution_version, $second->distribution_version);
+        $this->assertSame($delivery->distribution_version, $first->distribution_version);
+        \Illuminate\Support\Facades\Http::fake();
+        (new \App\Jobs\DeliverEventCertificate($delivery->id))->handle();
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+        $this->assertDatabaseHas('event_certificate_deliveries', ['id' => $delivery->id, 'status' => 'failed']);
+    }
+
+    public function test_disabling_certificates_clears_automation_even_through_access_service(): void
+    {
+        [$user, $event] = $this->distributionFixture();
+        $access = app(EventCertificateAccess::class);
+        $access->configure($user, $event->id, false, 'checked_in');
+        $settings = $access->configure($user, $event->id, true, 'checked_in');
+        $this->assertSame('manual', $settings->distribution_mode);
+        $this->assertNull($settings->distribution_version);
+        $this->assertFalse($settings->distribution_email);
+        $this->assertFalse($settings->distribution_sms);
+        $this->assertSame(0, app(\App\Services\EventCertificateDistributionProcessor::class)->process()['considered']);
+        \Illuminate\Support\Facades\Bus::assertNothingDispatched();
+    }
+
+    public function test_revoked_certificate_is_excluded_from_distribution(): void
+    {
+        [$user, $event, $attendee, $issued] = $this->distributionFixture();
+        app(\App\Services\EventCertificateRevocation::class)->revoke($user, $event->id, $issued->id, 'Synthetic revocation for testing');
+        $this->assertSame(0, app(\App\Services\EventCertificateDistributionProcessor::class)->process()['considered']);
+        \Illuminate\Support\Facades\Bus::assertNothingDispatched();
+    }
+
+    public function test_cancelled_event_blocks_automatic_distribution(): void
+    {
+        [$user, $event] = $this->distributionFixture('automatic', false, true);
+        $event->forceFill(['status' => Event::STATUS_CANCELLED])->save();
+        $this->assertSame(0, app(\App\Services\EventCertificateDistributionProcessor::class)->process()['queued']);
+        \Illuminate\Support\Facades\Bus::assertNothingDispatched();
+    }
+
+    public function test_worker_rejects_automation_actor_after_gate_staff_permission_change(): void
+    {
+        [$user, $event, $attendee, $issued] = $this->distributionFixture('automatic', false, true);
+        $this->assertSame(1, app(\App\Services\EventCertificateDistributionProcessor::class)->process()['queued']);
+        $delivery = \Illuminate\Support\Facades\DB::table('event_certificate_deliveries')->where('event_certificate_id', $issued->id)->first();
+        $user->forceFill(['is_gate_staff' => true])->save();
+        \Illuminate\Support\Facades\Http::fake();
+        (new \App\Jobs\DeliverEventCertificate($delivery->id))->handle();
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+        $this->assertDatabaseHas('event_certificate_deliveries', ['id' => $delivery->id, 'status' => 'failed']);
+    }
+
     public function test_duplicate_preparation_is_rejected(): void
     {
         [$user, $event, $attendee, $template] = $this->fixture();
