@@ -2016,10 +2016,7 @@ class EventForm
                     ->columns(3)
                     ->visible(
                         fn (Get $get): bool =>
-                            EventPresetService::usesRegistration(
-                                self::eventType($get)
-                            )
-                            || self::advanced($get)
+                            self::showRegistration($get)
                     )
                     ->collapsible()
                     ->collapsed(),
@@ -2103,6 +2100,20 @@ class EventForm
             ]);
         }
 
+        // Optional presentation settings remain available without overwhelming draft creation.
+        foreach ([1, 9, 10, 11, 13, 15] as $optionalSection) {
+            $sections[$optionalSection]->collapsible()->collapsed();
+        }
+        $registrationMessages->collapsed();
+
+        $draftNotice = Section::make('Save your draft')
+            ->schema([
+                Placeholder::make('draft_creation_notice')
+                    ->hiddenLabel()
+                    ->content('Your event will be saved as a draft. Review the event, configure any remaining settings and publish it when ready. Creating a draft does not publish the event.'),
+            ])
+            ->columnSpanFull();
+
         $admission = Section::make('Admission method')
             ->description('Choose a starting configuration. Review the registration and ticket settings below before saving.')
             ->schema([
@@ -2155,7 +2166,7 @@ class EventForm
                     ->schema([$admission, $sections[8], $sections[5], $sections[3], $sections[11], $sections[12], $sections[6], $sections[13]]),
                 Step::make('Appearance and communication')
                     ->description('Customize the public experience')
-                    ->schema([$sections[14], $sections[1], $registrationMessages, $sections[15], $sections[9], $sections[10]]),
+                    ->schema([$sections[14], $sections[1], $registrationMessages, $sections[15], $sections[9], $sections[10], $draftNotice]),
             ])
                 ->nextAction(fn (\Filament\Actions\Action $action) => $action->color('info')->icon('heroicon-o-arrow-right'))
                 ->cancelAction(new \Illuminate\Support\HtmlString(
