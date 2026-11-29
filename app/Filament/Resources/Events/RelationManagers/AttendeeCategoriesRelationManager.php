@@ -84,6 +84,18 @@ class AttendeeCategoriesRelationManager extends RelationManager
                         'This badge type will be automatically assigned when this participant type is selected.'
                     ),
 
+                TextInput::make('registration_fee_override')
+                    ->label('Category registration fee')
+                    ->numeric()
+                    ->minValue(0)
+                    ->maxValue(999999999999.99)
+                    ->step(0.01)
+                    ->nullable()
+                    ->rules(['decimal:0,2'])
+                    ->prefix(fn (): string => $this->getOwnerRecord()->paymentCurrency())
+                    ->helperText('Leave blank to inherit the event fee; enter 0 for complimentary registration. Saved for future category pricing; fixed pricing remains active.')
+                    ->visible(fn (): bool => $this->getOwnerRecord()->paymentsAreEnabled()),
+
                 ColorPicker::make('color')
                     ->label('Category Color'),
 
@@ -136,6 +148,14 @@ class AttendeeCategoriesRelationManager extends RelationManager
                     ->label('Default Badge')
                     ->placeholder('Not assigned')
                     ->sortable(),
+
+                TextColumn::make('registration_fee_override')
+                    ->label('Category fee (planned)')
+                    ->formatStateUsing(fn ($state): string => (float) $state === 0.0
+                        ? 'Complimentary'
+                        : $this->getOwnerRecord()->paymentCurrency().' '.number_format((float) $state, 2))
+                    ->placeholder('Default event fee')
+                    ->visible(fn (): bool => $this->getOwnerRecord()->paymentsAreEnabled()),
 
                 IconColumn::make('is_public')
                     ->label('Public')
