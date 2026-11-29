@@ -788,8 +788,9 @@
 .elive-event-creation-wizard .fi-sc-wizard-footer { gap: .75rem; }
 
 /* Native Filament radio choices styled as accessible admission cards. */
-.elive-event-creation-wizard .elive-admission-options { gap: .75rem; }
-.elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label { display: flex; align-items: flex-start; gap: .75rem; padding: 1rem; border: 1px solid #dce2e9; border-radius: .625rem; cursor: pointer; height: 100%; }
+.elive-event-creation-wizard .elive-admission-options { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; gap: .75rem; align-items: stretch; }
+@media (min-width: 768px) { .elive-event-creation-wizard .elive-admission-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label { display: flex; align-items: flex-start; gap: .75rem; padding: 1rem; border: 1px solid #dce2e9; border-radius: .625rem; cursor: pointer; min-height: 5rem; box-sizing: border-box; }
 .elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label:has(input:checked) { border-color: #007AB2; background: #f0f8fc; box-shadow: inset 0 0 0 1px #007AB2; }
 .elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label:focus-within { outline: 2px solid #007AB2; outline-offset: 2px; }
 .elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label-description { margin-top: .25rem; }
@@ -798,3 +799,6 @@
 .elive-event-creation-wizard .fi-fo-toggle.fi-toggle-on { background-color: #007AB2; }
 .dark .elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label { border-color: #475569; }
 .dark .elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label:has(input:checked) { background: #19354b; border-color: #38bdf8; }
+
+.elive-event-creation-wizard .elive-admission-summary { padding: .75rem 1rem; border: 1px solid #dce2e9; border-radius: .5rem; background: #f8fafc; }
+.dark .elive-event-creation-wizard .elive-admission-summary { background: #1e293b; border-color: #475569; }
