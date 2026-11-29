@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Attendee;
-use App\Models\Payment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -26,19 +25,7 @@ class PublicAttendeeController extends Controller
 
         // Public registration badges must not be released before required payment.
         if ($event && in_array($attendee->registration_source, ['public', 'public_form', 'public_registration'], true)) {
-            $requiresPayment = app(\App\Services\RegistrationPricingService::class)->forAttendee($attendee)['amount'] !== '0.00';
-
-            $paid = ! $requiresPayment || Payment::query()
-                ->where('event_id', $event->id)
-                ->where('attendee_id', $attendee->id)
-                ->whereNull('ticket_order_id')
-                ->whereNull('ticket_upgrade_id')
-                ->whereNull('donation_id')
-                ->whereNull('merchandise_order_id')
-                ->where('status', Payment::STATUS_COMPLETED)
-                ->exists();
-
-            if (! $attendee->isApproved() || ! $paid) {
+            if (! app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee)) {
                 return redirect()->route('public.registration.success', [
                     'event' => $event->slug,
                     'attendee' => $attendee->public_token,
