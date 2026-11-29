@@ -438,6 +438,8 @@ SVG;
 
                     'badge_generated_at' =>
                         now(),
+                    'badge_print_width_mm' => $printWidthMm,
+                    'badge_print_height_mm' => $printHeightMm,
                 ]
             );
 
