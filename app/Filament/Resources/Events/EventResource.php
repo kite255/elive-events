@@ -56,10 +56,10 @@ class EventResource extends Resource
         'Events';
 
     protected static string|UnitEnum|null $navigationGroup =
-        'Events & Registration';
+        'General';
 
     protected static ?int $navigationSort =
-        2;
+        1;
 
     public static function form(
         Schema $schema
