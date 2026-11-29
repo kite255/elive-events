@@ -431,9 +431,10 @@ class AttendeesTable
                         ->color('primary')
                         ->visible(fn ($record): bool => self::badgeExists($record))
                         ->action(function ($record) {
+                            abort_unless(AttendeeResource::canManageBadge($record) && self::badgeExists($record), 403);
                             return response()->download(
-                                Storage::disk('public')->path($record->badge_path),
-                                str($record->full_name)->slug() . '-badge.svg'
+                                \App\Services\BadgeStorage::diskFor($record->badge_path)->path($record->badge_path),
+                                str($record->full_name)->slug() . '-badge.' . pathinfo($record->badge_path, PATHINFO_EXTENSION)
                             );
                         }),
 
@@ -1128,13 +1129,12 @@ class AttendeesTable
 
     protected static function badgeExists($record): bool
     {
-        return filled($record->badge_path)
-            && Storage::disk('public')->exists($record->badge_path);
+        return app(\App\Services\RegistrationCommunicationEligibility::class)->allows($record) && $record->badgeSvgExists();
     }
 
     protected static function badgeUrl($record): string
     {
-        return asset('storage/' . ltrim((string) $record->badge_path, '/'));
+        return $record->badgeUrl() ?? '';
     }
 
     protected static function generateBadgeForRecord($record): void
