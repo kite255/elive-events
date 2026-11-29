@@ -122,6 +122,7 @@ class SessionsRelationManager extends RelationManager
 
                         TextInput::make('venue_name')
                             ->label('Venue / Room / Field')
+                            ->helperText('Optional. Specify a different location for this session when needed.')
                             ->maxLength(255),
 
                         TextInput::make('capacity')
