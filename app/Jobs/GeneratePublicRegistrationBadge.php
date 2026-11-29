@@ -3,7 +3,6 @@
 namespace App\Jobs;
 
 use App\Models\Attendee;
-use App\Models\Payment;
 use App\Services\BadgeGenerationService;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -42,16 +41,7 @@ class GeneratePublicRegistrationBadge implements ShouldQueue, ShouldBeUnique
             return;
         }
 
-        if (app(\App\Services\RegistrationPricingService::class)->forAttendee($attendee)['amount'] !== '0.00'
-            && ! Payment::query()
-                ->where('event_id', $attendee->event_id)
-                ->where('attendee_id', $attendee->id)
-                ->whereNull('ticket_order_id')
-                ->whereNull('ticket_upgrade_id')
-                ->whereNull('donation_id')
-                ->whereNull('merchandise_order_id')
-                ->where('status', Payment::STATUS_COMPLETED)
-                ->exists()) {
+        if (! app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee)) {
             return;
         }
 
