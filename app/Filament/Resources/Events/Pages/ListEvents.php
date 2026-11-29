@@ -10,11 +10,17 @@ class ListEvents extends ListRecords
 {
     protected static string $resource = EventResource::class;
 
+    public function getSubheading(): ?string
+    {
+        return 'Create, organize and manage your events.';
+    }
+
     protected function getHeaderActions(): array
     {
         return [
             CreateAction::make()
-                ->label('Create Event')
+                ->label('Create event')
+                ->color('info')
                 ->icon('heroicon-o-plus'),
         ];
     }
