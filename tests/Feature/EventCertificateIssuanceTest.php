@@ -738,6 +738,104 @@ class EventCertificateIssuanceTest extends TestCase
         \Illuminate\Support\Facades\Http::assertSentCount(2);
     }
 
+    public function test_delivery_report_filters_match_same_channel_and_exports_exclude_private_data(): void
+    {
+        [$event, $id] = $this->submittedSmsForReport();
+        $db = \Illuminate\Support\Facades\DB::table('event_certificate_deliveries');
+        $delivery = (clone $db)->find($id);
+        $user = User::findOrFail($delivery->actor_id);
+        $issued = $event->certificates()->findOrFail($delivery->event_certificate_id);
+        $issued->attendee->update(['email' => 'private-recipient@example.com']);
+        app(\App\Services\EventCertificateDelivery::class)->reserve($user, $event->id, $issued->id, 'email');
+        (clone $db)->where('id', $id)->update(['status' => 'delivered', 'delivered_at' => now(),
+            'delivery_report_checked_at' => now(), 'delivery_report_attempts' => 2]);
+        [, $otherEvent, $otherAttendee, $otherTemplate] = $this->fixture();
+        $other = app(EventCertificateIssuance::class)->prepare($user, $otherEvent->id, $otherAttendee->id, $otherTemplate->id);
+        $this->actingAs($user);
+        $page = new \App\Filament\Resources\Events\Pages\EventCertificateReport;
+        $page->mount($event->id);
+        $page->deliveryFilter = 'email';
+        $page->deliveryStatusFilter = 'delivered';
+        $this->assertSame(0, $page->records()->total());
+        $page->deliveryFilter = 'sms';
+        $this->assertSame(1, $page->records()->total());
+        $details = $page->deliveryDetails([$issued->id, $other->id]);
+        $this->assertSame([$issued->id], array_keys($details));
+        $this->assertSame('delivered', $details[$issued->id]['sms']['status']);
+        $this->assertSame(2, $details[$issued->id]['sms']['attempts']);
+        $export = new \ReflectionMethod($page, 'exportRows');
+        $rows = $export->invoke($page, 500);
+        $header = ['Attendee', 'Certificate number', 'Template', 'Status', 'Issued on', 'Revoked on',
+            'Email status', 'SMS status', 'SMS confirmed', 'SMS last check', 'SMS checks'];
+        $this->assertContains($header, $rows);
+        $last = end($rows);
+        $this->assertSame($issued->certificate_number, $last[1]);
+        $this->assertSame('queued', $last[6]);
+        $this->assertSame('delivered', $last[7]);
+        $this->assertNotEmpty($last[8]);
+        $this->assertNotEmpty($last[9]);
+        $this->assertSame(2, $last[10]);
+        $json = json_encode($rows);
+        foreach (['private-recipient@example.com', '255712345678', 'test-reference', $delivery->recipient_encrypted, $other->certificate_number] as $private) {
+            $this->assertStringNotContainsString($private, $json);
+        }
+        $page->deliveryStatusFilter = 'invalid';
+        $this->assertSame(0, $page->records()->total());
+    }
+
+    public function test_manual_sms_status_check_is_scoped_and_respects_cooldown(): void
+    {
+        [$event, $id] = $this->submittedSmsForReport();
+        $delivery = \Illuminate\Support\Facades\DB::table('event_certificate_deliveries')->find($id);
+        $user = User::findOrFail($delivery->actor_id);
+        [, $otherEvent, $otherAttendee, $otherTemplate] = $this->fixture();
+        $other = app(EventCertificateIssuance::class)->prepare($user, $otherEvent->id, $otherAttendee->id, $otherTemplate->id);
+        \Illuminate\Support\Facades\Http::fake(['*' => \Illuminate\Support\Facades\Http::response([
+            'code' => 200, 'success' => true, 'data' => [['mobile' => '255712345678', 'status' => 'Operator Submitted', 'statusCode' => 'ACK']],
+        ])]);
+        \Illuminate\Support\Facades\Bus::fake();
+        $this->actingAs($user);
+        $page = new \App\Filament\Resources\Events\Pages\EventCertificateManager;
+        $page->mount($event->id);
+        try {
+            $page->refreshSmsDelivery($other->id);
+            $this->fail('Cross-event refresh unexpectedly accepted.');
+        } catch (ModelNotFoundException $exception) {
+            \Illuminate\Support\Facades\Http::assertNothingSent();
+        }
+        $page->refreshSmsDelivery($delivery->event_certificate_id);
+        $page->refreshSmsDelivery($delivery->event_certificate_id);
+        \Illuminate\Support\Facades\Http::assertSentCount(1);
+        \Illuminate\Support\Facades\Bus::assertNothingDispatched();
+        $this->assertDatabaseHas('event_certificate_deliveries', ['id' => $id, 'status' => 'submitted', 'delivery_report_attempts' => 1]);
+    }
+
+    public function test_gate_staff_cannot_access_certificate_report_or_refresh(): void
+    {
+        [$event, $id] = $this->submittedSmsForReport();
+        $delivery = \Illuminate\Support\Facades\DB::table('event_certificate_deliveries')->find($id);
+        \Illuminate\Support\Facades\Http::fake();
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => true]));
+        foreach ([new \App\Filament\Resources\Events\Pages\EventCertificateReport,
+            new \App\Filament\Resources\Events\Pages\EventCertificateManager] as $page) {
+            try {
+                $page->mount($event->id);
+                $this->fail('Gate staff unexpectedly authorized.');
+            } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+                $this->assertSame(403, $exception->getStatusCode());
+            }
+        }
+        $page = new \App\Filament\Resources\Events\Pages\EventCertificateManager;
+        $page->eventId = $event->id;
+        try {
+            $page->refreshSmsDelivery($delivery->event_certificate_id);
+            $this->fail('Gate staff unexpectedly permitted to refresh.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+        }
+        \Illuminate\Support\Facades\Http::assertNothingSent();
+    }
+
     public function test_duplicate_preparation_is_rejected(): void
     {
         [$user, $event, $attendee, $template] = $this->fixture();
