@@ -268,13 +268,38 @@ class EventCertificateManager extends Page
             ->join('event_certificates as certificate', 'certificate.id', '=', 'delivery.event_certificate_id')
             ->where('certificate.event_id', $event->id)
             ->whereIn('certificate.id', array_slice($ids, 0, 15))
-            ->select('delivery.event_certificate_id', 'delivery.channel', 'delivery.status', 'delivery.actor_id', 'delivery.failure_code', 'delivery.submitted_at', 'delivery.provider_reference')
+            ->select('delivery.event_certificate_id', 'delivery.channel', 'delivery.status', 'delivery.actor_id', 'delivery.failure_code', 'delivery.submitted_at', 'delivery.provider_reference', 'delivery.delivery_report_checked_at', 'delivery.delivered_at', 'delivery.undelivered_at', 'delivery.delivery_report_attempts')
             ->get()->groupBy('event_certificate_id')
             ->map(fn ($rows) => $rows->mapWithKeys(fn ($row) => [$row->channel => [
                 'status' => $row->status,
+                'checked_at' => $row->delivery_report_checked_at,
+                'confirmed_at' => $row->delivered_at ?? $row->undelivered_at,
+                'attempts' => (int) $row->delivery_report_attempts,
+                'refreshable' => $row->channel === 'sms' && $row->status === 'submitted' && filled($row->provider_reference)
+                    && $row->submitted_at !== null && \Illuminate\Support\Carbon::parse($row->submitted_at)->lte(now()->subMinutes(5))
+                    && ($row->delivery_report_checked_at === null || \Illuminate\Support\Carbon::parse($row->delivery_report_checked_at)->lte(now()->subMinutes(5))),
                 'retryable' => (int) $row->actor_id === (int) $this->user()->id && $row->status === 'failed'
                     && $row->failure_code === 'preflight_failed' && $row->submitted_at === null && $row->provider_reference === null,
             ]])->all())->all();
+    }
+
+    public function refreshSmsDelivery(int $id): void
+    {
+        $this->event()->certificates()->whereKey($id)->firstOrFail();
+        try {
+            $result = app(\App\Services\EventCertificateSmsDeliverySync::class)->sync($this->eventId, 1, $id);
+            $message = match (true) {
+                $result['delivered'] > 0 => 'SMS delivery confirmed',
+                $result['undelivered'] > 0 => 'Provider confirmed unsuccessful delivery',
+                $result['mismatched'] > 0 || $result['unavailable'] > 0 => 'Delivery report unavailable or unmatched',
+                $result['checked'] === 0 => 'No status check due yet',
+                default => 'Delivery confirmation still pending',
+            };
+            Notification::make()->title($message)->body('No SMS was sent or resent.')
+                ->color($result['delivered'] ? 'success' : (($result['undelivered'] || $result['mismatched'] || $result['unavailable']) ? 'warning' : 'gray'))->send();
+        } catch (Throwable $exception) {
+            Notification::make()->title('Delivery status check unavailable')->warning()->send();
+        }
     }
 
     public function selectDeliveryPage(): void
