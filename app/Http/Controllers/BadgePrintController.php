@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Attendee;
 use App\Models\User;
 use App\Services\BadgeGenerationService;
+use App\Services\BadgePrintLayout;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -15,7 +16,9 @@ class BadgePrintController extends Controller
         $user = $request->user();
         abort_unless($user instanceof User && ! $user->is_gate_staff, 403);
 
-        $ids = collect(explode(',', (string) $request->query('ids')))
+        $rawIds = (string) $request->query('ids');
+        abort_unless(strlen($rawIds) <= 2200 && preg_match('/\A[1-9][0-9]*(,[1-9][0-9]*){0,99}\z/', $rawIds), 422, 'Select between 1 and 100 valid attendees.');
+        $ids = collect(explode(',', $rawIds))
             ->filter()
             ->map(fn ($id) => (int) $id)
             ->unique()
@@ -56,8 +59,33 @@ class BadgePrintController extends Controller
             abort_unless($attendee->badgeSvgExists(), 422, 'Badge file is unavailable.');
         }
 
-        return view('badges.print', [
-            'attendees' => $attendees,
-        ]);
+        $orientation = $request->query('orientation', 'portrait');
+        abort_unless(in_array($orientation, ['portrait', 'landscape'], true), 422);
+        $landscape = $orientation === 'landscape';
+        $guides = $request->boolean('guides', true);
+        $unknown = [];
+        $badges = [];
+
+        foreach ($attendees as $attendee) {
+            $width = $attendee->badge_print_width_mm;
+            $height = $attendee->badge_print_height_mm;
+            if (! is_numeric($width) || ! is_numeric($height) || (float) $width <= 0 || (float) $height <= 0) {
+                $unknown[] = $attendee;
+                continue;
+            }
+            $url = $attendee->badgePngUrl();
+            abort_unless(filled($url), 422, 'A selected badge PNG is unavailable.');
+            $badges[] = ['width' => (float) $width, 'height' => (float) $height, 'url' => $url, 'name' => $attendee->full_name];
+        }
+
+        $layoutError = null;
+        try {
+            $sheets = app(BadgePrintLayout::class)->sheets($badges, $landscape);
+        } catch (\InvalidArgumentException $exception) {
+            $sheets = [];
+            $layoutError = $exception->getMessage();
+        }
+
+        return view('badges.print', compact('attendees', 'sheets', 'unknown', 'orientation', 'landscape', 'guides', 'layoutError'));
     }
 }
