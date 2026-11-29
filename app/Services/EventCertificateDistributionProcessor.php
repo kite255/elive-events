@@ -30,14 +30,14 @@ final class EventCertificateDistributionProcessor
                 })
                 ->where(fn ($q) => $q->whereNull('a.checked_at')->orWhere('a.checked_at', '<=', now()->subMinutes(15)))
                 ->where('s.enabled', true)->where('s.distribution_'.$channel, true)
-                ->whereNotNull('s.distribution_actor_id')->whereNotNull('s.distribution_enabled_at')
+                ->whereNotNull('s.distribution_version')->whereNotNull('s.distribution_actor_id')->whereNotNull('s.distribution_enabled_at')
                 ->where('c.status', 'issued')->whereNull('c.revoked_at')
                 ->whereColumn('c.issued_at', '>=', 's.distribution_enabled_at')
                 ->where(fn ($q) => $q->where('s.distribution_mode', 'automatic')
                     ->orWhere(fn ($q) => $q->where('s.distribution_mode', 'scheduled')->where('s.distribution_scheduled_at', '<=', now())))
                 ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('event_certificate_deliveries as d')
                     ->whereColumn('d.event_certificate_id', 'c.id')->where('d.channel', $channel))
-                ->orderByRaw('CASE WHEN a.checked_at IS NULL THEN 0 ELSE 1 END')->orderBy('a.checked_at')->orderBy('c.id')->limit($limit)->get(['c.id', 'c.event_id', 's.distribution_actor_id', 's.distribution_enabled_at']);
+                ->orderByRaw('CASE WHEN a.checked_at IS NULL THEN 0 ELSE 1 END')->orderBy('a.checked_at')->orderBy('c.id')->limit($limit)->get(['c.id', 'c.event_id', 's.distribution_actor_id', 's.distribution_enabled_at', 's.distribution_version']);
 
             foreach ($items as $item) {
                 $counts['considered']++;
@@ -53,7 +53,7 @@ final class EventCertificateDistributionProcessor
                     $certificate = EventCertificate::query()->findOrFail($item->id);
                     $activation = (string) $item->distribution_enabled_at;
                     $reason = 'policy_unavailable';
-                    if (! $policy->allows($event, $certificate, $actor, $channel, $activation)) {
+                    if (! $policy->allows($event, $certificate, $actor, $channel, $activation, $item->distribution_version)) {
                         $counts['blocked']++;
                         $this->recordBlocked($item, $channel, $reason);
                         continue;
@@ -76,7 +76,7 @@ final class EventCertificateDistributionProcessor
                         throw new \RuntimeException('Invalid contact.');
                     }
                     $reason = 'reservation_or_dispatch_unconfirmed';
-                    app(EventCertificateDeliveryQueue::class)->queue($actor, $event->id, $certificate->id, $channel, $activation);
+                    app(EventCertificateDeliveryQueue::class)->queue($actor, $event->id, $certificate->id, $channel, $activation, $item->distribution_version);
                     $counts['queued']++;
                     (clone $attempts)->where($attemptKey)->where('activation', $activation)->update(['status' => 'queued', 'reason_code' => null]);
                 } catch (Throwable $exception) {
