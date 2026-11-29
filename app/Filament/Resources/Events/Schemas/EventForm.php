@@ -943,6 +943,7 @@ class EventForm
                             ->minValue(0)
                             ->maxValue(100)
                             ->step(0.01)
+                            ->live(onBlur: true)
                             ->default(7)
                             ->required()
                             ->helperText(
@@ -960,6 +961,7 @@ class EventForm
                             ->minValue(0)
                             ->maxValue(100)
                             ->step(0.01)
+                            ->live(onBlur: true)
                             ->default(0)
                             ->required()
                             ->helperText(
@@ -978,11 +980,37 @@ class EventForm
                                 'customer' => 'Customer',
                             ])
                             ->default('organizer')
+                            ->live()
                             ->required()
                             ->native(false)
                             ->helperText(
                                 'Organizer: reduces organizer net where fee accounting is supported. eLive or Customer: does not reduce organizer net. Customer allocation does not itself add a checkout surcharge.'
                             ),
+
+                        Placeholder::make('registration_financial_preview')
+                            ->label('Estimated registration breakdown')
+                            ->visible(fn (Get $get): bool => (bool) $get('payments_enabled'))
+                            ->content(function (Get $get): string {
+                                try {
+                                    $setting = new \App\Models\EventPaymentSetting([
+                                        'platform_commission_rate' => $get('platform_commission_rate'),
+                                        'gateway_fee_rate' => $get('gateway_fee_rate'),
+                                        'gateway_fee_bearer' => $get('gateway_fee_bearer'),
+                                    ]);
+                                    $currency = (string) $get('currency');
+                                    $snapshot = \App\Services\Payments\RegistrationFinancialSnapshot::calculate(
+                                        (string) $get('registration_fee'), $currency, $setting
+                                    );
+                                    $format = fn (string $key): string => $currency.' '.number_format($snapshot[$key] / 100, 2);
+                                    return 'Attendee pays: '.$format('gross_minor')
+                                        .' | eLive commission: '.$format('commission_minor')
+                                        .' | Estimated gateway fee: '.$format('estimated_gateway_minor')
+                                        .' | Estimated organizer net: '.$format('estimated_organizer_net_minor');
+                                } catch (\InvalidArgumentException | \Brick\Math\Exception\MathException $exception) {
+                                    return 'Enter valid registration pricing and fee rates to see an estimate.';
+                                }
+                            })
+                            ->columnSpanFull(),
 
                         Placeholder::make(
                             'finance_snapshot_information'
@@ -1798,6 +1826,7 @@ class EventForm
                             ->numeric()
                             ->minValue(0.01)
                             ->step(0.01)
+                            ->live(onBlur: true)
                             ->default(0)
                             ->required(
                                 fn (Get $get): bool =>
