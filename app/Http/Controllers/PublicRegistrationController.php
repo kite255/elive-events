@@ -249,7 +249,32 @@ class PublicRegistrationController extends Controller
                         ]);
                     }
 
-                    $attendee = Attendee::create([
+                    // Revalidate the selected public category under the registration transaction.
+                    $pricingCategory = $categoryId ? AttendeeCategory::query()
+                        ->whereKey($categoryId)
+                        ->where('event_id', $lockedEvent->id)
+                        ->where('is_active', true)
+                        ->where('is_public', true)
+                        ->lockForUpdate()
+                        ->first() : null;
+
+                    if ($categoryId && ! $pricingCategory) {
+                        throw ValidationException::withMessages([
+                            'category_id' => 'The selected participant type is no longer available.',
+                        ]);
+                    }
+
+                    // Category pricing stays disabled until all eligibility paths are migrated.
+                    $lockedEvent->setRelation('paymentSetting', $lockedEvent->paymentSetting()->lockForUpdate()->first());
+                    if (($lockedEvent->paymentSetting?->registration_pricing_mode ?? 'fixed') !== 'fixed') {
+                        throw ValidationException::withMessages([
+                            'category_id' => 'Registration pricing is currently unavailable. Please contact the organizer.',
+                        ]);
+                    }
+
+                    $quote = app(\App\Services\RegistrationPricingService::class)->quote($lockedEvent, $pricingCategory, true);
+
+                    $attendee = new Attendee([
                         'event_id' => $event->id,
                         'category_id' => $categoryId,
                         'badge_type_id' => $badgeTypeId,
@@ -278,6 +303,11 @@ class PublicRegistrationController extends Controller
                         'registration_source' => 'public',
                         'registered_at' => now(),
                     ]);
+                    $attendee->forceFill([
+                        'registration_fee_snapshot' => $quote['amount'],
+                        'registration_currency_snapshot' => $quote['currency'],
+                        'registration_price_locked_at' => now(),
+                    ])->save();
 
                     $this->saveRegistrationAnswers(
                         $event,
@@ -345,13 +375,8 @@ class PublicRegistrationController extends Controller
         |
         */
 
-        $paymentSetting = $event->paymentSetting;
-
-        $requiresPayment = (
-            $status === 'registered'
-            && $paymentSetting?->payments_enabled
-            && (float) $paymentSetting->registration_fee > 0
-        );
+        $requiresPayment = $status === 'registered'
+            && app(\App\Services\RegistrationPricingService::class)->forAttendee($attendee)['amount'] !== '0.00';
 
         if ($requiresPayment) {
             try {
