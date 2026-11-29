@@ -48,7 +48,7 @@ class EventCertificateAuditHistory extends Page
         $query = EventCertificateAudit::query()
             ->whereHas('certificate', fn ($query) => $query->where('event_id', $event->id))
             ->with(['certificate', 'actor:id,name']);
-        if (in_array($this->actionFilter, ['prepared', 'issued', 'revoked'], true)) {
+        if (in_array($this->actionFilter, ['prepared', 'issued', 'revoked', 'distribution_reserved', 'distribution_blocked'], true)) {
             $query->where('action', $this->actionFilter);
         }
         $search = mb_substr(trim($this->search), 0, 100);
