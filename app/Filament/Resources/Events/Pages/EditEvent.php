@@ -21,6 +21,7 @@ use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Js;
 use Maatwebsite\Excel\Facades\Excel;
@@ -28,6 +29,18 @@ use Maatwebsite\Excel\Facades\Excel;
 class EditEvent extends EditRecord
 {
     protected static string $resource = EventResource::class;
+
+    protected Width | string | null $maxContentWidth = Width::Full;
+
+    public function getSubheading(): ?string
+    {
+        return 'Manage event settings, admission, programme and public appearance.';
+    }
+
+    protected function getSaveFormAction(): Action
+    {
+        return parent::getSaveFormAction()->color('info');
+    }
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
@@ -87,9 +100,9 @@ class EditEvent extends EditRecord
                 }),
 
             Action::make('publish_event')
-                ->label('Publish Event')
+                ->label('Publish event')
                 ->icon('heroicon-o-globe-alt')
-                ->color('primary')
+                ->color('info')
                 ->visible(fn (): bool => $this->getRecord()->isDraft())
                 ->requiresConfirmation()
                 ->modalHeading('Publish this event?')
@@ -478,10 +491,10 @@ class EditEvent extends EditRecord
                             ])
                     ),
             ])
-                ->label('Quick Actions')
+                ->label('Quick actions')
                 ->icon('heroicon-o-bolt')
                 ->button()
-                ->color('success'),
+                ->color('gray'),
 
             ActionGroup::make([
                 Action::make('export_all_attendees')
@@ -579,10 +592,10 @@ class EditEvent extends EditRecord
                         );
                     }),
             ])
-                ->label('Export Reports')
+                ->label('Export reports')
                 ->icon('heroicon-o-document-arrow-down')
                 ->button()
-                ->color('primary'),
+                ->color('gray'),
 
             DeleteAction::make(),
         ];
