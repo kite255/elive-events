@@ -28,6 +28,24 @@ class PublicRegistrationController extends Controller
 {
     public function show(Event $event): View
     {
+        return $this->registrationView($event);
+    }
+
+    public function showInvitation(Event $event, string $token): \Illuminate\Http\Response
+    {
+        abort_unless(config('registration.invitations_enabled', false) && $event->isActive() && $event->registration_is_open, 404);
+        $invitation = app(\App\Services\EventInvitationService::class)->findPending($event, $token);
+        abort_unless($invitation && $invitation->registration_fee_snapshot !== null
+            && $invitation->registration_currency_snapshot !== null && $invitation->registration_price_locked_at !== null, 404);
+
+        return response($this->registrationView($event, $invitation, $token))
+            ->header('Cache-Control', 'private, no-store')
+            ->header('Referrer-Policy', 'no-referrer')
+            ->header('X-Robots-Tag', 'noindex, nofollow');
+    }
+
+    private function registrationView(Event $event, ?\App\Models\EventInvitation $invitation = null, ?string $invitationToken = null): View
+    {
         $event->load([
             'organization',
             'attendeeCategories',
@@ -56,6 +74,8 @@ class PublicRegistrationController extends Controller
             'registrationStats' => $this->registrationStats($event),
 
             'categories' => $this->registrationCategories($event),
+            'invitation' => $invitation,
+            'invitationToken' => $invitationToken,
 
             'badgeTypes' => $event->badgeTypes()
                 ->where('is_active', true)
@@ -88,10 +108,11 @@ class PublicRegistrationController extends Controller
         return $this->storeRegistration($request, $event);
     }
 
-    // Intentionally not routed until the invitation form and security tests are ready.
-    public function storeInvitation(Request $request, Event $event, string $token): RedirectResponse
+        public function storeInvitation(Request $request, Event $event, string $token): RedirectResponse
     {
-        return $this->storeRegistration($request, $event, $token);
+        abort_unless(config('registration.invitations_enabled', false), 404);
+        return $this->storeRegistration($request, $event, $token)
+            ->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer');
     }
 
     private function storeRegistration(Request $request, Event $event, ?string $invitationToken = null): RedirectResponse
