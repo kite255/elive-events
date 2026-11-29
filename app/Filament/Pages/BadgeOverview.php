@@ -22,10 +22,11 @@ class BadgeOverview extends Page
     public ?int $eventId = null;
     public string $search = '';
     public string $badgeFilter = 'all';
+    public array $selectedAttendees = [];
 
-    public function updatedEventId(): void { $this->resetPage(); }
-    public function updatedSearch(): void { $this->resetPage(); }
-    public function updatedBadgeFilter(): void { $this->resetPage(); }
+    public function updatedEventId(): void { $this->selectedAttendees = []; $this->resetPage(); }
+    public function updatedSearch(): void { $this->selectedAttendees = []; $this->resetPage(); }
+    public function updatedBadgeFilter(): void { $this->selectedAttendees = []; $this->resetPage(); }
 
     public static function canAccess(): bool
     {
@@ -117,6 +118,45 @@ class BadgeOverview extends Page
             \Filament\Notifications\Notification::make()
                 ->title('Missing badge generation requested')
                 ->body('Eligible attendees without an available badge will be processed. Existing badges are retained.')
+                ->success()->send();
+        } catch (\Throwable $exception) {
+            report($exception);
+            \Filament\Notifications\Notification::make()->title('Could not request badge generation')->danger()->send();
+        }
+    }
+
+    public function clearSelection(): void
+    {
+        $this->selectedAttendees = [];
+    }
+
+    public function generateSelectedBadges(int $eventId): void
+    {
+        abort_unless(static::canAccess() && $this->eventId === $eventId, 403);
+        $event = BadgePrintStation::authorizedBadgeEvents(auth()->user())->whereKey($eventId)->first();
+        abort_unless($event && $event->canManageBadgesBy(auth()->user()), 403);
+        $this->validate([
+            'selectedAttendees' => ['required', 'array', 'min:1', 'max:100'],
+            'selectedAttendees.*' => ['required', 'integer', 'min:1', 'distinct'],
+        ]);
+        $ids = array_map('intval', $this->selectedAttendees);
+        $attendees = Attendee::query()->where('event_id', $event->id)->whereIn('id', $ids)->get();
+        abort_unless($attendees->count() === count($ids), 403);
+        $eligibleIds = $attendees->filter(fn (Attendee $attendee) =>
+            app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee)
+            && ! $attendee->badgeSvgExists())->modelKeys();
+
+        if ($eligibleIds === []) {
+            \Filament\Notifications\Notification::make()->title('No eligible missing badges selected')->warning()->send();
+            return;
+        }
+
+        try {
+            \App\Jobs\GenerateEventBadgesJob::dispatch($event->id, true, $eligibleIds);
+            $this->clearSelection();
+            \Filament\Notifications\Notification::make()
+                ->title('Selected badge generation requested')
+                ->body(count($eligibleIds).' eligible missing badge(s) requested; existing and ineligible badges skipped.')
                 ->success()->send();
         } catch (\Throwable $exception) {
             report($exception);
