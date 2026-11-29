@@ -20,8 +20,7 @@ class DashboardUpcomingEvents extends Widget
     {
         $user = auth()->user();
 
-        return $user instanceof User && ! $user->is_gate_staff
-            && (new static())->upcomingEvents()->isNotEmpty();
+        return $user instanceof User && ! $user->is_gate_staff;
     }
 
     public function upcomingEvents(): Collection
@@ -37,6 +36,6 @@ class DashboardUpcomingEvents extends Widget
 
         return $query->where('status', Event::STATUS_ACTIVE)
             ->where('starts_at', '>=', now())
-            ->orderBy('starts_at')->orderBy('id')->limit(2)->get();
+            ->orderBy('starts_at')->orderBy('id')->limit(4)->get();
     }
 }
