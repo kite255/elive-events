@@ -410,6 +410,8 @@ SVG;
 
                 printHeightMm:
                     $printHeightMm,
+
+                preserveAspectRatio: data_get($layout, 'render_mode') === 'custom_v1',
             );
 
             /*
@@ -1575,7 +1577,8 @@ SVG;
         string $pngPath,
         string $pdfPath,
         float $printWidthMm,
-        float $printHeightMm
+        float $printHeightMm,
+        bool $preserveAspectRatio = false
     ): string {
         if (
             ! Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->exists(
@@ -1609,6 +1612,22 @@ SVG;
                 Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->get(
                     $pngPath
                 );
+
+            $imageWidth = $widthPoints;
+            $imageHeight = $heightPoints;
+            $imageLeft = 0;
+            $imageTop = 0;
+            if ($preserveAspectRatio) {
+                $dimensions = getimagesizefromstring($pngContent);
+                if (! $dimensions || $dimensions[0] <= 0 || $dimensions[1] <= 0) {
+                    throw new RuntimeException('Cannot determine badge artwork dimensions.');
+                }
+                $scale = min($widthPoints / $dimensions[0], $heightPoints / $dimensions[1]);
+                $imageWidth = $dimensions[0] * $scale;
+                $imageHeight = $dimensions[1] * $scale;
+                $imageLeft = ($widthPoints - $imageWidth) / 2;
+                $imageTop = ($heightPoints - $imageHeight) / 2;
+            }
 
             $dataUri =
                 'data:image/png;base64,'
@@ -1650,8 +1669,11 @@ body {
 
 .badge img {
     display: block;
-    width: {$widthPoints}pt;
-    height: {$heightPoints}pt;
+    position: absolute;
+    left: {$imageLeft}pt;
+    top: {$imageTop}pt;
+    width: {$imageWidth}pt;
+    height: {$imageHeight}pt;
     margin: 0;
     padding: 0;
     border: 0;
@@ -2550,6 +2572,16 @@ SVG;
             $height = (int) data_get($layout, 'canvas.height', $template->height);
             if ($width < 100 || $height < 100 || $width > 5000 || $height > 5000 || $width * $height > 16000000) {
                 throw new RuntimeException('Custom badge canvas dimensions are invalid.');
+            }
+
+            data_set($layout, 'canvas.width', $width);
+            data_set($layout, 'canvas.height', $height);
+            foreach (['print_width_mm' => self::DEFAULT_PRINT_WIDTH_MM, 'print_height_mm' => self::DEFAULT_PRINT_HEIGHT_MM] as $key => $default) {
+                $dimension = data_get($layout, 'canvas.'.$key, $default);
+                if (! is_numeric($dimension) || ! is_finite((float) $dimension) || (float) $dimension < 20 || (float) $dimension > 200) {
+                    throw new RuntimeException('Custom badge print dimensions must be between 20 and 200 mm.');
+                }
+                data_set($layout, 'canvas.'.$key, (float) $dimension);
             }
 
             // Designer text positions are centres; renderers expect baselines.
