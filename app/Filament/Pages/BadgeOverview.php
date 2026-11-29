@@ -129,7 +129,9 @@ class BadgeOverview extends Page
 
         try {
             $delivery->resend($attendee, $channel);
-            \Filament\Notifications\Notification::make()->title('Badge delivery queued')->success()->send();
+            \Filament\Notifications\Notification::make()->title('Badge delivery requested')->success()->send();
+        } catch (\DomainException $exception) {
+            \Filament\Notifications\Notification::make()->title('Badge resend skipped')->body($exception->getMessage())->warning()->send();
         } catch (\Throwable $exception) {
             report($exception);
             \Filament\Notifications\Notification::make()->title('Badge delivery could not be queued')->danger()->send();
@@ -300,29 +302,10 @@ class BadgeOverview extends Page
             }
 
             try {
-                $lock = \Illuminate\Support\Facades\Cache::lock('badge-bulk-resend:'.$attendee->id.':'.$channel, 60);
-                if (! $lock->get()) {
-                    $skipped++;
-                    continue;
-                }
-                try {
-                    $recent = \App\Models\CommunicationLog::query()
-                        ->where('event_id', $eventId)->where('attendee_id', $attendee->id)
-                        ->where('purpose', \App\Models\CommunicationLog::PURPOSE_BADGE_RESEND)
-                        ->where('channel', $channel)
-                        ->where(function ($query) {
-                            $query->whereIn('status', [\App\Models\CommunicationLog::STATUS_PENDING, \App\Models\CommunicationLog::STATUS_QUEUED, \App\Models\CommunicationLog::STATUS_SENDING])
-                                ->orWhere('created_at', '>=', now()->subMinute());
-                        })->exists();
-                    if ($recent) {
-                        $skipped++;
-                        continue;
-                    }
-                    $delivery->resend($attendee, $channel);
-                    $requested++;
-                } finally {
-                    $lock->release();
-                }
+                $delivery->resend($attendee, $channel);
+                $requested++;
+            } catch (\DomainException $exception) {
+                $skipped++;
             } catch (\Throwable $exception) {
                 report($exception);
                 $failed++;
