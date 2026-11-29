@@ -639,7 +639,7 @@ class EventForm
                             'event_profile_information'
                         )
                             ->label('Recommended Setup')
-                            ->extraFieldWrapperAttributes(['class' => 'elive-event-profile-info'])
+                            ->extraAttributes(['class' => 'elive-event-profile-info'])
                             ->content(
                                 function (
                                     Get $get
