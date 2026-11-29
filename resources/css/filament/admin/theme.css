@@ -47,7 +47,7 @@
 }
 
 .fi-sidebar-nav {
-    padding-inline: 0.75rem;
+    padding-inline: .625rem;
 }
 
 .fi-topbar nav {
@@ -94,7 +94,7 @@
 
 /* Stable dark sidebar: baseline wins over Filament light-theme link surfaces. */
 .fi-sidebar { background: var(--elive-navy) !important; border-right-color: #343958; }
-.fi-sidebar-nav { padding-inline: .75rem; }
+
 
 .fi-sidebar .fi-sidebar-item .fi-sidebar-item-button,
 .fi-sidebar .fi-sidebar-item > a,
@@ -145,7 +145,7 @@
     background: transparent !important;
 }
 
-.fi-sidebar .fi-sidebar-item.fi-active .fi-sidebar-item-label { font-weight: 700; }
+.fi-sidebar .fi-sidebar-item.fi-active .fi-sidebar-item-label { font-weight: 600; }
 .fi-sidebar .fi-sidebar-item-button:focus-visible { outline: 2px solid var(--elive-orange); outline-offset: 2px; }
 /* Group headings expand locally via Alpine; prevent a light flash during toggle. */
 .fi-sidebar .fi-sidebar-group-button {
@@ -589,3 +589,54 @@
 .fi-topbar nav { box-shadow: none; }
 .fi-btn { border-radius: var(--elive-radius-control); }
 .fi-page :is(.fi-section-header, .fi-section-content) { min-width: 0; }
+
+/* Compact navigation shell. Keep native Filament layout and mobile drawer. */
+.fi-sidebar {
+    --elive-nav-active: #303e74;
+    --elive-nav-muted: #b5bed7;
+}
+.fi-sidebar .fi-sidebar-item-button {
+    min-height: 2.5rem;
+    padding-block: .5rem;
+    gap: .625rem;
+}
+.fi-sidebar .fi-sidebar-item-label {
+    font-size: .875rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+.fi-sidebar .fi-sidebar-group-label {
+    color: var(--elive-nav-muted) !important;
+    font-size: .75rem;
+    font-weight: 600;
+    letter-spacing: .025em;
+}
+.fi-sidebar .fi-sidebar-group-button {
+    min-height: 2.5rem;
+    padding-block: .375rem;
+}
+.fi-sidebar .fi-sidebar-item.fi-active .fi-sidebar-item-button,
+.fi-sidebar .fi-sidebar-item.fi-sidebar-item-active .fi-sidebar-item-button,
+.fi-sidebar .fi-sidebar-item-button[aria-current="page"] {
+    background: var(--elive-nav-active) !important;
+    box-shadow: inset 3px 0 0 #7dd3fc !important;
+}
+.fi-sidebar .fi-sidebar-group-button:focus-visible {
+    outline: 2px solid var(--elive-orange);
+    outline-offset: -2px;
+}
+.fi-sidebar-header {
+    border-bottom: 1px solid #343958;
+}
+.fi-topbar nav {
+    background: var(--elive-surface);
+    border-bottom-color: var(--elive-border);
+}
+.fi-topbar .fi-icon-btn:focus-visible {
+    outline: 2px solid var(--elive-blue);
+    outline-offset: 2px;
+}
+@media (max-width: 640px) {
+    .fi-sidebar .fi-sidebar-item-button,
+    .fi-sidebar .fi-sidebar-group-button { min-height: 2.75rem; }
+}
