@@ -18,7 +18,6 @@ class EventsTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->heading(fn (): string => 'All events (' . \App\Filament\Resources\Events\EventResource::getEloquentQuery()->count() . ')')
             ->searchable(['organization.name'])
             ->columns([
                 TextColumn::make('name')
