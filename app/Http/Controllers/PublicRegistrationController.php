@@ -264,11 +264,20 @@ class PublicRegistrationController extends Controller
                         ]);
                     }
 
-                    // Category pricing stays disabled until all eligibility paths are migrated.
+                    // Rollout is explicitly gated until end-to-end validation.
                     $lockedEvent->setRelation('paymentSetting', $lockedEvent->paymentSetting()->lockForUpdate()->first());
-                    if (($lockedEvent->paymentSetting?->registration_pricing_mode ?? 'fixed') !== 'fixed') {
+                    if (($lockedEvent->paymentSetting?->registration_pricing_mode ?? 'fixed') !== 'fixed'
+                        && ! config('registration.category_pricing_enabled')) {
                         throw ValidationException::withMessages([
                             'category_id' => 'Registration pricing is currently unavailable. Please contact the organizer.',
+                        ]);
+                    }
+
+                    if ($lockedEvent->paymentSetting?->payments_enabled
+                        && $lockedEvent->paymentSetting?->registration_pricing_mode === 'category'
+                        && (! $lockedEvent->registration_show_category || ! $pricingCategory)) {
+                        throw ValidationException::withMessages([
+                            'category_id' => 'Select an available participant type to continue.',
                         ]);
                     }
 
