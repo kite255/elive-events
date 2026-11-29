@@ -141,16 +141,26 @@ class AdminPanelProvider extends PanelProvider
 
             ->navigationGroups([
                 NavigationGroup::make('General')->collapsible(false),
-                NavigationGroup::make('Events & Registration')->collapsed(),
-                NavigationGroup::make('Ticketing')->collapsed(),
-                NavigationGroup::make('Check-in & Attendance')->collapsed(),
-                NavigationGroup::make('Badges')->collapsed(),
-                NavigationGroup::make('Communications')->collapsed(),
-                NavigationGroup::make('Merchandise')->collapsed(),
-                NavigationGroup::make('Finance')->collapsed(),
-                NavigationGroup::make('Donations')->collapsed(),
-                NavigationGroup::make('Reports')->collapsed(),
-                NavigationGroup::make('Administration')->collapsed(),
+                NavigationGroup::make('Events & Registration')->collapsed()->icon('heroicon-o-users')
+                    ->extraSidebarAttributes(['data-elive-section' => 'Event Operations']),
+                NavigationGroup::make('Ticketing')->collapsed()->icon('heroicon-o-ticket')
+                    ->extraSidebarAttributes(['data-elive-section' => 'Event Operations']),
+                NavigationGroup::make('Check-in & Attendance')->collapsed()->icon('heroicon-o-qr-code')
+                    ->extraSidebarAttributes(['data-elive-section' => 'Event Operations']),
+                NavigationGroup::make('Badges')->collapsed()->icon('heroicon-o-identification')
+                    ->extraSidebarAttributes(['data-elive-section' => 'Event Operations']),
+                NavigationGroup::make('Communications')->collapsed()->icon('heroicon-o-envelope')
+                    ->extraSidebarAttributes(['data-elive-section' => 'Event Operations']),
+                NavigationGroup::make('Merchandise')->collapsed()->icon('heroicon-o-shopping-bag')
+                    ->extraSidebarAttributes(['data-elive-section' => 'Business']),
+                NavigationGroup::make('Finance')->collapsed()->icon('heroicon-o-banknotes')
+                    ->extraSidebarAttributes(['data-elive-section' => 'Business']),
+                NavigationGroup::make('Donations')->collapsed()->icon('heroicon-o-heart')
+                    ->extraSidebarAttributes(['data-elive-section' => 'Business']),
+                NavigationGroup::make('Reports')->collapsed()->icon('heroicon-o-chart-bar')
+                    ->extraSidebarAttributes(['data-elive-section' => 'Business']),
+                NavigationGroup::make('Administration')->collapsed()->icon('heroicon-o-cog-6-tooth')
+                    ->extraSidebarAttributes(['data-elive-section' => 'System']),
             ])
 
             ->pages([
