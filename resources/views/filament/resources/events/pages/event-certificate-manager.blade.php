@@ -25,6 +25,64 @@
             </x-filament::section>
         @endforeach
     </div>
+    @if ($settings && $settings->distribution_mode !== 'manual' && $settings->distribution_enabled_at)
+        @php($distribution = $this->distributionOverview())
+        <x-filament::section collapsible>
+            <x-slot name="heading">Distribution overview</x-slot>
+            <x-slot name="description">Current activation period. Counts represent certificate-channel pairs, including manually reserved deliveries.</x-slot>
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-3 text-sm">
+                    <span class="font-medium">{{ ucfirst($settings->distribution_mode) }}</span>
+                    <span class="text-gray-500">{{ collect(['email' => 'Email', 'sms' => 'SMS'])->filter(fn ($label, $channel) => $settings->{'distribution_'.$channel})->implode(' and ') }}</span>
+                    @if (! $enabled || ! config('queue.certificate_distribution_enabled', false))
+                        <x-filament::badge color="gray">Paused</x-filament::badge>
+                    @elseif ($settings->distribution_mode === 'scheduled' && $settings->distribution_scheduled_at?->isFuture())
+                        <x-filament::badge color="warning">Scheduled</x-filament::badge>
+                    @else
+                        <x-filament::badge color="success">Enabled</x-filament::badge>
+                    @endif
+                </div>
+                <x-filament::button size="sm" color="gray" wire:click="$refresh">Refresh overview</x-filament::button>
+            </div>
+            @if ($settings->distribution_scheduled_at)
+                <p class="mt-2 text-xs text-gray-500">Scheduled from {{ $settings->distribution_scheduled_at->copy()->setTimezone('Africa/Dar_es_Salaam')->format('d M Y, H:i') }} EAT.</p>
+            @endif
+            <div class="mt-4 overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead><tr><th class="p-2">Channel</th>@foreach (['awaiting','blocked','queued','processing','submitted','delivered','undelivered','failed','uncertain'] as $state)<th class="p-2">{{ ucfirst($state) }}</th>@endforeach</tr></thead>
+                    <tbody>
+                    @foreach ($distribution['channels'] as $channel => $totals)
+                        <tr class="border-t border-gray-200 dark:border-gray-700"><td class="p-2 font-medium">{{ $channel === 'sms' ? 'SMS' : 'Email' }}</td>@foreach (['awaiting','blocked','queued','processing','submitted','delivered','undelivered','failed','uncertain'] as $state)<td class="p-2">{{ number_format($totals[$state] ?? 0) }}</td>@endforeach</tr>
+                    @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <p class="mt-2 text-xs text-gray-500">Awaiting means no delivery or blocked attempt recorded. Submitted is provider acceptance, not confirmed receipt. Blocked recipients may be reconsidered after 15 minutes; existing delivery records are never automatically resent.</p>
+            @if (count($distribution['reasons']))
+                @php($reasonLabels = ['missing_email' => 'Missing email', 'missing_phone' => 'Missing phone', 'invalid_email' => 'Invalid email', 'invalid_phone' => 'Invalid phone', 'identity_changed' => 'Identity changed', 'attendee_unavailable' => 'Attendee unavailable', 'authorization_unavailable' => 'Authorization unavailable', 'policy_unavailable' => 'Policy unavailable', 'reservation_or_dispatch_unconfirmed' => 'Reservation or dispatch unconfirmed', 'check_interrupted' => 'Check interrupted', 'unknown' => 'Reason not recorded'])
+                <h3 class="mt-4 text-sm font-semibold">Blocked reasons</h3>
+                <div class="mt-2 flex flex-wrap gap-2">
+                    @foreach ($distribution['reasons'] as $reason)
+                        <span class="rounded-lg border border-gray-200 px-3 py-2 text-sm dark:border-gray-700">{{ strtoupper($reason['channel']) }} · {{ $reasonLabels[$reason['reason']] ?? 'Review required' }}: {{ $reason['total'] }}</span>
+                    @endforeach
+                </div>
+                <h3 class="mt-4 text-sm font-semibold">Recent blocked certificates</h3>
+                <div class="mt-2 overflow-x-auto">
+                    <table class="w-full text-left text-sm">
+                        <thead><tr><th class="p-2">Certificate</th><th class="p-2">Channel</th><th class="p-2">Reason</th><th class="p-2">Last check</th></tr></thead>
+                        <tbody>
+                        @foreach ($distribution['blocked'] as $channel => $items)
+                            @foreach ($items as $item)
+                                <tr class="border-t border-gray-200 dark:border-gray-700"><td class="p-2">{{ $item->certificate_number }}</td><td class="p-2">{{ strtoupper($channel) }}</td><td class="p-2">{{ $reasonLabels[$item->reason_code ?? 'unknown'] ?? 'Review required' }}</td><td class="p-2">{{ $item->checked_at }}</td></tr>
+                            @endforeach
+                        @endforeach
+                        </tbody>
+                    </table>
+                </div>
+                <p class="mt-2 text-xs text-gray-500">Showing up to 10 recent blocked certificates per enabled channel. Review attendee details or event settings before attempting manual delivery.</p>
+            @endif
+        </x-filament::section>
+    @endif
     @if ($revokingId)
         <x-filament::section>
             <x-slot name="heading">Revoke certificate</x-slot>
