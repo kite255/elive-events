@@ -47,6 +47,13 @@ return [
             'report' => false,
         ],
 
+        'badges' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/badges'),
+            'visibility' => 'private',
+            'throw' => true,
+        ],
+
         'backup' => [
             'driver' => 'local',
             'root' => storage_path('app/backups'),
