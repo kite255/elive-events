@@ -727,9 +727,9 @@ class EventForm
                     )
                     ->collapsible(),
 
-                Section::make('Capacity and status')
+                Section::make('Attendance capacity')
                     ->description(
-                        'Set the overall attendance limit and public availability display.'
+                        'Set an optional attendance limit.'
                     )
                     ->schema([
                         TextInput::make('capacity')
@@ -742,8 +742,8 @@ class EventForm
                             ->minValue(1),
 
                         Toggle::make('show_seat_availability')
-                            ->label('Show Seats Available on Public Event Page')
-                            ->helperText('When disabled, hide the Seats Available / Total Capacity statistic from the event page. Ticket capacity and sales remain unchanged.')
+                            ->label('Show public availability')
+                            ->helperText('Controls display only, not admission limits.')
                             ->default(true),
 
                         Select::make('status')
@@ -1005,9 +1005,9 @@ class EventForm
                     )
                     ->collapsible(),
 
-                Section::make('Event Structure')
+                Section::make('Programme and sessions')
                     ->description(
-                        'Configure day selection and session participation. Add individual days and sessions after creating the draft.'
+                        'Add individual days and sessions after creation.'
                     )
                     ->schema([
                         Toggle::make(
@@ -1095,7 +1095,7 @@ class EventForm
                     )
                     ->collapsible(),
 
-                Section::make('Public Registration')
+                Section::make('Registration settings')
                     ->description(
                         fn (Get $get): string =>
                             self::showGuestRsvp($get)
@@ -1108,6 +1108,7 @@ class EventForm
                         )
                             ->label('Registration Open')
                             ->disabled(fn (string $operation): bool => $operation === 'create')
+                            ->visible(fn (string $operation): bool => $operation !== 'create')
                             ->dehydrated()
                             ->default(false)
                             ->live(),
@@ -1715,10 +1716,10 @@ class EventForm
                     ->collapsible(),
 
                 Section::make(
-                    'Registration Payment Settings'
+                    'Registration pricing'
                 )
                     ->description(
-                        'Configure payment for attendee registration. Ticket admission prices are configured separately in Ticket Types.'
+                        'Set the amount attendees pay to register.'
                     )
                     ->relationship('paymentSetting')
                     ->schema([
@@ -1729,6 +1730,7 @@ class EventForm
                                 'Enable Registration Payments'
                             )
                             ->disabled(fn (string $operation): bool => $operation === 'create')
+                            ->visible(fn (string $operation): bool => $operation !== 'create')
                             ->dehydrated()
                             ->default(false)
                             ->live(),
@@ -1742,6 +1744,7 @@ class EventForm
                             ->content(
                                 'Use this section for paid attendee registration. Ticketed admission uses Ticket Types and Ticket Orders.'
                             )
+                            ->visible(fn (string $operation): bool => $operation !== 'create')
                             ->columnSpanFull(),
 
                         Select::make('currency')
@@ -1754,6 +1757,7 @@ class EventForm
                                     'USD - US Dollar',
                             ])
                             ->default('TZS')
+                            ->live()
                             ->required(
                                 fn (Get $get): bool =>
                                     (bool) $get(
@@ -1774,6 +1778,7 @@ class EventForm
                             ->default('fixed')
                             ->required()
                             ->rules(['in:fixed,category'])
+                            ->live()
                             ->native(false)
                             ->visible(fn (Get $get): bool => config('registration.category_pricing_enabled') && (bool) $get('payments_enabled'))
                             ->helperText('Set individual category fees after creating the event. Categories without an override use the default fee.'),
@@ -1871,7 +1876,9 @@ class EventForm
                     ->columns(2)
                     ->visible(
                         fn (Get $get): bool =>
-                            self::showRegistration($get)
+                            ($schema->getOperation() === 'create'
+                                ? in_array($get('admission_mode'), ['paid_registration', 'paid_combined'], true)
+                                : self::showRegistration($get))
                     )
                     ->collapsible(),
 
@@ -2081,7 +2088,7 @@ class EventForm
         }
 
         // Optional presentation settings remain available without overwhelming draft creation.
-        foreach ([1, 5, 6, 9, 10, 11, 13, 15] as $optionalSection) {
+        foreach ([1, 5, 6, 7, 9, 10, 11, 13, 15] as $optionalSection) {
             $sections[$optionalSection]->collapsible()->collapsed();
         }
         $registrationMessages->collapsed();
@@ -2095,17 +2102,17 @@ class EventForm
             ->columnSpanFull();
 
         $admission = Section::make('Admission method')
-            ->description('Choose a starting configuration. Review the registration and ticket settings below before saving.')
+            ->description('Choose how attendees access your event.')
             ->schema([
                 \Filament\Forms\Components\Radio::make('admission_mode')
                     ->label('Admission method')
                     ->options([
-                        'free_registration' => 'Free public registration',
+                        'free_registration' => 'Free registration',
                         'paid_registration' => 'Paid registration',
                         'tickets' => 'Ticket sales',
-                        'manual' => 'Manual attendee management',
-                        'combined' => 'Free registration and ticket sales',
-                        'paid_combined' => 'Paid registration and ticket sales',
+                        'manual' => 'Manual registration',
+                        'combined' => 'Free registration & tickets',
+                        'paid_combined' => 'Paid registration & tickets',
                     ])
                     ->descriptions([
                         'free_registration' => 'Attendees register without paying.',
@@ -2131,8 +2138,7 @@ class EventForm
                         if (! in_array($state, ['free_registration', 'paid_registration', 'combined', 'paid_combined'], true)) {
                             $set('registration_access_code_hash', null);
                         }
-                    })
-                    ->helperText('You can change admission settings after saving the event.'),
+                    }),
                 Placeholder::make('admission_configuration_summary')
                     ->label('Selected configuration')
                     ->content(function (Get $get): string {
@@ -2158,7 +2164,7 @@ class EventForm
                     ->description('Set the name, schedule and venue')
                     ->schema([$sections[0], $schedule, $venue]),
                 Step::make('Admission and features')
-                    ->description('Configure registration and ticketing')
+                    ->description('Set admission, pricing and event features')
                     ->schema([$admission, $sections[12], $sections[4], $sections[8], $sections[7], self::advancedFeaturesToggle(), $sections[5], $sections[11], $sections[6], $sections[3], $sections[13]]),
                 Step::make('Appearance and communication')
                     ->description('Customize the public experience')
