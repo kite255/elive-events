@@ -1881,7 +1881,7 @@
                                                         @endif
                                                     </span>
 
-                                                    @if (filled($day->venue_name))
+                                                    @if (filled($day->effectiveVenue()))
                                                         <span style="
                                                             display:block;
                                                             margin-top:4px;
@@ -1889,7 +1889,7 @@
                                                             font-size:12px;
                                                             font-weight:700;
                                                         ">
-                                                            {{ $day->venue_name }}
+                                                            {{ $day->effectiveVenue() }}
                                                         </span>
                                                     @endif
                                                 </span>
@@ -2121,9 +2121,9 @@
                                                                         </span>
                                                                     @endif
 
-                                                                    @if (filled($session->venue_name))
+                                                                    @if (filled($session->effectiveVenue()))
                                                                         <span class="elive-session-meta">
-                                                                            {{ $session->venue_name }}
+                                                                            {{ $session->effectiveVenue() }}
                                                                         </span>
                                                                     @endif
 
