@@ -301,4 +301,35 @@ class RegistrationCategoryPricingTest extends TestCase
         $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
         app(\App\Services\RegistrationCategoryFinancialReport::class)->rows($event, $user);
     }
+    public function test_badge_download_requires_approval_and_matching_frozen_payment(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $event = $this->event();
+        $attendee = $this->registeredParticipant($event, '20000.00');
+        $path = 'events/'.$event->id.'/badges/png/participant.png';
+        $attendee->forceFill(['badge_path' => $path])->save();
+        \Illuminate\Support\Facades\Storage::disk('public')->put($path, 'badge content');
+        $url = route('public.attendees.badge', ['token' => $attendee->public_token]);
+        $payment = Payment::where('attendee_id', $attendee->id)->sole();
+
+        $this->get($url)->assertForbidden();
+        $payment->update(['status' => Payment::STATUS_COMPLETED, 'amount' => '10000.00', 'paid_at' => now()]);
+        $this->get($url)->assertForbidden();
+        $payment->update(['amount' => '20000.00', 'currency' => 'USD']);
+        $this->get($url)->assertForbidden();
+        $payment->update(['currency' => 'TZS']);
+        $this->get($url)->assertOk()->assertHeader('Content-Type', 'image/png');
+        $attendee->update(['status' => 'cancelled']);
+        $this->get($url)->assertForbidden();
+    }
+
+    public function test_badge_download_handles_unknown_token_and_missing_file(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $event = $this->event();
+        $attendee = $this->registeredParticipant($event, '0.00');
+        $attendee->forceFill(['badge_path' => 'events/'.$event->id.'/badges/png/missing.png'])->save();
+        $this->get(route('public.attendees.badge', ['token' => 'unknown-token']))->assertNotFound();
+        $this->get(route('public.attendees.badge', ['token' => $attendee->public_token]))->assertNotFound();
+    }
 }
