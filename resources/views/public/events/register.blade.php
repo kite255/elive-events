@@ -2645,6 +2645,18 @@
                                 </div>
                             @endif
 
+                            @if ($event->paymentsAreEnabled() && ($event->paymentSetting?->registration_pricing_mode ?? 'fixed') === 'fixed' && (float) $event->registrationFee() > 0)
+                                <div style="margin-top:22px;padding:16px;border:1px solid #dbe4ec;border-radius:14px;background:#f8fafc;">
+                                    <div style="font-weight:800;">Registration fee</div>
+                                    <div style="font-size:22px;font-weight:900;color:var(--elive-primary);margin-top:4px;">
+                                        {{ $event->paymentCurrency() }} {{ number_format((float) $event->registrationFee(), 2) }}
+                                    </div>
+                                    <div style="font-size:13px;color:var(--elive-muted);margin-top:6px;">
+                                        Payment is requested after registration and any required approval. Merchandise charges are separate.
+                                    </div>
+                                </div>
+                            @endif
+
                             <button
                                 type="submit"
                                 data-submit-button
