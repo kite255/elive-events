@@ -315,18 +315,14 @@ SVG;
             */
 
             $svgSaved =
-                Storage::disk(
-                    'public'
-                )->put(
+                Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->put(
                     $svgPath,
                     $svg
                 );
 
             if (
                 ! $svgSaved
-                || ! Storage::disk(
-                    'public'
-                )->exists(
+                || ! Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->exists(
                     $svgPath
                 )
             ) {
@@ -844,9 +840,7 @@ SVG;
                     );
 
                 if (
-                    ! Storage::disk(
-                        'public'
-                    )->exists(
+                    ! Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->exists(
                         $qrPath
                     )
                 ) {
@@ -856,9 +850,7 @@ SVG;
                 }
 
                 $qrSvg =
-                    Storage::disk(
-                        'public'
-                    )->get(
+                    Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->get(
                         $qrPath
                     );
 
@@ -1064,18 +1056,14 @@ SVG;
             */
 
             $saved =
-                Storage::disk(
-                    'public'
-                )->put(
+                Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->put(
                     $pngPath,
                     $png
                 );
 
             if (
                 ! $saved
-                || ! Storage::disk(
-                    'public'
-                )->exists(
+                || ! Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->exists(
                     $pngPath
                 )
             ) {
@@ -1085,9 +1073,7 @@ SVG;
             }
 
             $sizeBytes =
-                Storage::disk(
-                    'public'
-                )->size(
+                Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->size(
                     $pngPath
                 );
 
@@ -1567,9 +1553,7 @@ SVG;
         float $printHeightMm
     ): string {
         if (
-            ! Storage::disk(
-                'public'
-            )->exists(
+            ! Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->exists(
                 $pngPath
             )
         ) {
@@ -1597,9 +1581,7 @@ SVG;
 
         try {
             $pngContent =
-                Storage::disk(
-                    'public'
-                )->get(
+                Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->get(
                     $pngPath
                 );
 
@@ -1689,18 +1671,14 @@ HTML;
             }
 
             $saved =
-                Storage::disk(
-                    'public'
-                )->put(
+                Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->put(
                     $pdfPath,
                     $pdfOutput
                 );
 
             if (
                 ! $saved
-                || ! Storage::disk(
-                    'public'
-                )->exists(
+                || ! Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->exists(
                     $pdfPath
                 )
             ) {
@@ -1722,9 +1700,7 @@ HTML;
                         $printHeightMm,
 
                     'size_bytes' =>
-                        Storage::disk(
-                            'public'
-                        )->size(
+                        Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->size(
                             $pdfPath
                         ),
                 ]
@@ -2414,9 +2390,7 @@ SVG;
                     $checkInUrl
                 );
 
-        Storage::disk(
-            'public'
-        )->put(
+        Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->put(
             $qrPath,
             $qrSvgContent
         );
