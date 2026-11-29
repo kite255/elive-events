@@ -99,8 +99,8 @@ class AdminPanelProvider extends PanelProvider
             ->databaseNotificationsPolling('30s')
             ->colors([
                 'primary' => Color::hex(config('brand.colors.primary')),
-                'info' => Color::hex('#007AB2'),
-                'warning' => Color::hex('#FF9800'),
+                'info' => Color::hex(config('brand.colors.secondary')),
+                'warning' => Color::hex(config('brand.colors.accent')),
 
                 'gray' => Color::Slate,
                 'success' => Color::Green,
