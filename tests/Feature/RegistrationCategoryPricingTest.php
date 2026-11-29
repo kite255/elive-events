@@ -113,6 +113,53 @@ class RegistrationCategoryPricingTest extends TestCase
         $this->assertTrue(app(RegistrationCommunicationEligibility::class)->allows($attendee));
     }
 
+    public function test_public_page_lists_only_active_public_categories_and_their_fees(): void
+    {
+        $event = $this->event();
+        $this->category($event, 'Public Standard Example', null);
+        $this->category($event, 'Public Student Example', '25000.00');
+        $this->category($event, 'Public Complimentary Example', '0.00');
+        $this->category($event, 'Private Staff Example', '0.00', false);
+        $this->category($event, 'Inactive Delegate Example', '100000.00')->update(['is_active' => false]);
+
+        $this->get(route('public.registration.show', $event->slug))
+            ->assertOk()
+            ->assertSee('Public Standard Example')
+            ->assertSee('Public Student Example')
+            ->assertSee('Public Complimentary Example')
+            ->assertSee('50,000.00')
+            ->assertSee('25,000.00')
+            ->assertSee('Complimentary')
+            ->assertDontSee('Private Staff Example')
+            ->assertDontSee('Inactive Delegate Example');
+    }
+
+    public function test_one_public_link_supports_multiple_registration_prices(): void
+    {
+        $event = $this->event();
+        foreach ([
+            ['Standard', null, '50000.00'],
+            ['Student', '25000.00', '25000.00'],
+            ['VIP', '100000.00', '100000.00'],
+            ['General', '0.00', '0.00'],
+        ] as [$name, $override, $expected]) {
+            $category = $this->category($event, $name, $override);
+            $this->post(route('public.registration.store', $event->slug), [
+                'full_name' => $name.' public participant',
+                'category_id' => $category->id,
+            ])->assertSessionHasNoErrors()->assertRedirect();
+
+            $attendee = $event->attendees()->where('category_id', $category->id)->sole();
+            $this->assertSame($expected, $attendee->registration_fee_snapshot);
+            $payments = Payment::where('attendee_id', $attendee->id);
+            if ($expected === '0.00') {
+                $this->assertFalse($payments->exists());
+            } else {
+                $this->assertSame($expected, $payments->sole()->amount);
+            }
+        }
+    }
+
     public function test_missing_or_private_category_is_rejected(): void
     {
         $event = $this->event();
