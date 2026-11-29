@@ -1,7 +1,7 @@
 <x-filament-widgets::widget>
-    <section class="elive-sales-panel" aria-labelledby="dashboard-sales-heading">
+    <section class="elive-sales-panel elive-dashboard-compact-panel elive-dashboard-revenue-panel" aria-labelledby="dashboard-sales-heading">
         <div class="elive-sales-heading">
-            <h2 id="dashboard-sales-heading">Ticket sales summary</h2>
+            <div><h2 id="dashboard-sales-heading">Ticket sales summary</h2><p class="elive-dashboard-panel-description">Paid orders by currency</p></div>
             <label class="sr-only" for="dashboard-revenue-period">Revenue period</label>
             <x-filament::input.wrapper>
                 <x-filament::input.select id="dashboard-revenue-period" wire:model.live="period">
@@ -14,7 +14,7 @@
         </div>
         <div class="elive-sales-summary">
             @forelse ($this->revenue() as $row)
-                <div class="elive-sales-row">
+                <div class="elive-sales-row elive-dashboard-currency-row">
                     <div>
                         <span class="elive-overview-label">Gross sales ({{ $row['currency'] }})</span>
                         <strong>{{ number_format((float) $row['gross_sales'], 2) }}</strong>
