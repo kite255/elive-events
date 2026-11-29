@@ -201,6 +201,17 @@ class SendAutomaticCommunicationJob implements ShouldQueue
                 }
             }
 
+            // Recheck eligibility after claiming the log, before provider submission.
+            if ($communicationLog->communication_campaign_id === null
+                && in_array($communicationLog->purpose, ['registration_confirmed', CommunicationLog::PURPOSE_BADGE_RESEND], true)) {
+                $attendee = $communicationLog->attendee()->first();
+                if (! $attendee || (int) $attendee->event_id !== (int) $communicationLog->event_id
+                    || ! app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee)) {
+                    $communicationLog->markFailed('Registration is no longer eligible for confirmation or badge delivery.');
+                    return;
+                }
+            }
+
             $providerAttempted = true;
             $providerMessageId = match (
                 $communicationLog->channel
