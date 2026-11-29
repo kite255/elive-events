@@ -813,6 +813,21 @@ SVG;
             |--------------------------------------------------------------------------
             */
 
+            foreach ($this->customAdditionalTextFields($attendee, $layout) as [$value, $config]) {
+                $this->drawTextOnImage(
+                    image: $canvas,
+                    value: $value,
+                    config: $config,
+                    defaultX: (int) ($width / 2),
+                    defaultY: 0,
+                    defaultFontSize: 14,
+                    defaultMinFontSize: 8,
+                    defaultWidth: max(100, $width - 40),
+                    defaultWeight: '400',
+                    defaultColor: '#FFFFFF',
+                );
+            }
+
             $qrConfig =
                 data_get(
                     $layout,
@@ -2039,6 +2054,20 @@ SVG;
                 );
         }
 
+        foreach ($this->customAdditionalTextFields($attendee, $layout) as [$value, $config]) {
+            $svg .= $this->renderTextElement(
+                value: $value,
+                config: $config,
+                defaultX: (int) ($width / 2),
+                defaultY: 0,
+                defaultFontSize: 14,
+                defaultMinFontSize: 8,
+                defaultWidth: max(100, $width - 40),
+                defaultWeight: '400',
+                defaultColor: '#FFFFFF',
+            );
+        }
+
         return $svg;
     }
 
@@ -2047,6 +2076,31 @@ SVG;
     | SVG Text
     |--------------------------------------------------------------------------
     */
+
+    private function customAdditionalTextFields(Attendee $attendee, array $layout): array
+    {
+        if (data_get($layout, 'render_mode') !== 'custom_v1') {
+            return [];
+        }
+
+        $enabled = (array) data_get($layout, 'enabled_elements', []);
+        $fields = [];
+        foreach ([
+            'organization' => $attendee->organization_name,
+            'position' => $attendee->position,
+            'badge_number' => $attendee->badge_number,
+        ] as $key => $value) {
+            $config = (array) data_get($layout, $key, []);
+            if (! in_array($key, $enabled, true) || ! ($config['visible'] ?? true) || blank($value)) {
+                continue;
+            }
+
+            $config['uppercase'] ??= false;
+            $fields[] = [(string) $value, $config];
+        }
+
+        return $fields;
+    }
 
     protected function renderTextElement(
         string $value,
