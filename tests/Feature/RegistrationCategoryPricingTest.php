@@ -147,4 +147,98 @@ class RegistrationCategoryPricingTest extends TestCase
         ])->assertSessionHasErrors('category_id');
         $this->assertSame(0, $event->attendees()->count());
     }
+
+    private function registeredParticipant(Event $event, string $fee): \App\Models\Attendee
+    {
+        $category = $this->category($event, 'Test participant', $fee);
+        $this->post(route('public.registration.store', $event->slug), [
+            'full_name' => 'Test participant',
+            'category_id' => $category->id,
+        ])->assertSessionHasNoErrors()->assertRedirect();
+
+        return $event->attendees()->sole();
+    }
+
+    public function test_paid_check_in_requires_completed_registration_payment(): void
+    {
+        $event = $this->event();
+        $attendee = $this->registeredParticipant($event, '20000.00');
+        $payment = Payment::where('attendee_id', $attendee->id)->sole();
+        $this->actingAs(\App\Models\User::factory()->create(['is_super_admin' => true]));
+        $service = app(\App\Services\CheckInService::class);
+
+        foreach ([Payment::STATUS_PENDING, Payment::STATUS_FAILED] as $status) {
+            $payment->update(['status' => $status]);
+            $result = $service->checkIn($attendee);
+            $this->assertFalse($result['success']);
+            $this->assertSame('payment_required', $result['status']);
+            $this->assertFalse($attendee->checkIns()->exists());
+        }
+
+        $payment->update(['status' => Payment::STATUS_COMPLETED, 'paid_at' => now()]);
+        $result = $service->checkIn($attendee, method: 'qr');
+        $this->assertTrue($result['success']);
+        $this->assertSame('checked_in', $result['status']);
+        $this->assertSame(1, $attendee->checkIns()->count());
+    }
+
+    public function test_complimentary_check_in_respects_registration_status(): void
+    {
+        $event = $this->event();
+        $attendee = $this->registeredParticipant($event, '0.00');
+        $this->actingAs(\App\Models\User::factory()->create(['is_super_admin' => true]));
+        $service = app(\App\Services\CheckInService::class);
+
+        foreach (['pending_approval', 'waitlisted', 'rejected', 'cancelled'] as $status) {
+            $attendee->update(['status' => $status]);
+            $result = $service->checkIn($attendee);
+            $this->assertFalse($result['success']);
+            $this->assertSame('attendee_not_eligible', $result['status']);
+            $this->assertFalse($attendee->checkIns()->exists());
+        }
+
+        $attendee->update(['status' => 'registered']);
+        $this->assertTrue($service->checkIn($attendee)['success']);
+        $this->assertSame(1, $attendee->checkIns()->count());
+    }
+
+    public function test_badge_job_blocks_unpaid_and_releases_after_payment(): void
+    {
+        $event = $this->event();
+        $attendee = $this->registeredParticipant($event, '20000.00');
+        $event->update(['registration_auto_generate_badge' => true]);
+        $payment = Payment::where('attendee_id', $attendee->id)->sole();
+        $badges = \Mockery::mock(\App\Services\BadgeGenerationService::class);
+        $badges->shouldReceive('generateForAttendee')->once()
+            ->with(\Mockery::on(fn ($record) => $record->id === $attendee->id
+                && $payment->fresh()->isCompleted()))
+            ->andReturn('test-badge.svg');
+        $job = new \App\Jobs\GeneratePublicRegistrationBadge($attendee->id);
+
+        $job->handle($badges);
+        $payment->update(['status' => Payment::STATUS_FAILED]);
+        $job->handle($badges);
+        $payment->update(['status' => Payment::STATUS_COMPLETED, 'paid_at' => now()]);
+        $job->handle($badges);
+    }
+
+    public function test_complimentary_badge_job_respects_approval(): void
+    {
+        $event = $this->event();
+        $attendee = $this->registeredParticipant($event, '0.00');
+        $event->update(['registration_auto_generate_badge' => true]);
+        $badges = \Mockery::mock(\App\Services\BadgeGenerationService::class);
+        $badges->shouldReceive('generateForAttendee')->once()
+            ->with(\Mockery::on(fn ($record) => $record->id === $attendee->id && $record->isApproved()))
+            ->andReturn('test-badge.svg');
+        $job = new \App\Jobs\GeneratePublicRegistrationBadge($attendee->id);
+
+        foreach (['pending_approval', 'waitlisted', 'rejected', 'cancelled'] as $status) {
+            $attendee->update(['status' => $status]);
+            $job->handle($badges);
+        }
+
+        $attendee->update(['status' => 'registered']);
+        $job->handle($badges);
+    }
 }
