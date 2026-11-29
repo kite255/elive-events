@@ -143,6 +143,7 @@ class EventWorkspace extends Page
             foreach ([
                 ['Ticket templates', 'heroicon-o-document-duplicate', \App\Filament\Resources\Events\RelationManagers\TicketTemplatesRelationManager::class],
                 ['Registration', 'heroicon-o-clipboard-document-list', \App\Filament\Resources\Events\RelationManagers\RegistrationFieldsRelationManager::class],
+                ['Event days', 'heroicon-o-calendar', \App\Filament\Resources\Events\RelationManagers\DaysRelationManager::class],
                 ['Programme', 'heroicon-o-calendar-days', \App\Filament\Resources\Events\RelationManagers\SessionsRelationManager::class],
                 ['Badge templates', 'heroicon-o-identification', \App\Filament\Resources\Events\RelationManagers\BadgeTemplatesRelationManager::class],
                 ['Merchandise products', 'heroicon-o-shopping-bag', \App\Filament\Resources\Events\RelationManagers\MerchandiseRelationManager::class],
