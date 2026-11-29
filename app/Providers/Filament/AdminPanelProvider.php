@@ -133,6 +133,12 @@ class AdminPanelProvider extends PanelProvider
                 return \App\Services\EventWorkspaceNavigation::build();
             })
 
+            ->renderHook(
+                \Filament\Tables\View\TablesRenderHook::TOOLBAR_START,
+                fn () => new \Illuminate\Support\HtmlString('<span class="elive-events-toolbar-count">All events (' . \App\Filament\Resources\Events\EventResource::getEloquentQuery()->count() . ')</span>'),
+                scopes: \App\Filament\Resources\Events\Pages\ListEvents::class,
+            )
+
             ->navigationGroups([
                 NavigationGroup::make('General')->collapsible(false),
                 NavigationGroup::make('Events & Registration')->collapsed(),
