@@ -260,3 +260,30 @@ Schedule::command('certificates:sync-sms-deliveries --limit=20')
     ->when(fn () => (bool) config('services.elive_sms.certificate_sync_enabled', false))
     ->withoutOverlapping(10)
     ->runInBackground();
+
+
+Artisan::command('certificates:distribute {--limit=100 : Maximum candidates per channel}', function () {
+    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100]]);
+    if ($limit === false) {
+        $this->error('Provide a limit between 1 and 100.');
+
+        return 1;
+    }
+    if (! config('queue.certificate_distribution_enabled', false)) {
+        $this->info('Automatic certificate distribution is disabled. No deliveries queued.');
+
+        return 0;
+    }
+
+    $result = app(\App\Services\EventCertificateDistributionProcessor::class)->process($limit);
+    $this->table(['Metric', 'Count'], collect($result)->map(fn ($count, $key) => [$key, $count])->values()->all());
+    $this->info('Distribution processing completed. Queued jobs may submit messages to providers.');
+
+    return 0;
+})->purpose('Queue due automatic and scheduled certificate deliveries');
+
+Schedule::command('certificates:distribute --limit=100')
+    ->everyMinute()
+    ->when(fn () => (bool) config('queue.certificate_distribution_enabled', false))
+    ->withoutOverlapping(10)
+    ->runInBackground();
