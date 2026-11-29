@@ -14,7 +14,7 @@ class DashboardRevenueSummary extends Widget
 
     protected string $view = 'filament.widgets.dashboard-revenue-summary';
 
-    protected int|string|array $columnSpan = 'full';
+    protected int|string|array $columnSpan = ['default' => 'full', 'xl' => 3];
 
     public string $period = '30';
 
