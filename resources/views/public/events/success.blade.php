@@ -1202,6 +1202,9 @@
                             but a payment transaction is not
                             currently available.
                         </p>
+                        @if (isset($registrationQuote))
+                            <p class="payment-subtitle">Amount due: {{ $registrationQuote['currency'] }} {{ number_format((float) $registrationQuote['amount'], 2) }}</p>
+                        @endif
 
                     </div>
 
