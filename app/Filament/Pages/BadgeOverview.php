@@ -76,6 +76,36 @@ class BadgeOverview extends Page
         ]);
     }
 
+    public function generateBadge(int $id): void
+    {
+        $attendee = $this->authorizedAttendee($id);
+
+        try {
+            app(\App\Services\BadgeGenerationService::class)->generateForAttendee($attendee);
+            abort_unless($attendee->refresh()->badgeSvgExists(), 422);
+            \Filament\Notifications\Notification::make()->title('Badge generated')->success()->send();
+        } catch (\Throwable $exception) {
+            report($exception);
+            \Filament\Notifications\Notification::make()->title('Badge generation failed')->danger()->send();
+        }
+    }
+
+    public function resendBadge(int $id, string $channel): void
+    {
+        $attendee = $this->authorizedAttendee($id);
+        abort_unless(\App\Filament\Resources\Attendees\AttendeeResource::canManageBadge($attendee), 403);
+        $delivery = app(\App\Services\BadgeDeliveryService::class);
+        abort_unless(array_key_exists($channel, $delivery->availableChannels($attendee)), 422);
+
+        try {
+            $delivery->resend($attendee, $channel);
+            \Filament\Notifications\Notification::make()->title('Badge delivery queued')->success()->send();
+        } catch (\Throwable $exception) {
+            report($exception);
+            \Filament\Notifications\Notification::make()->title('Badge delivery could not be queued')->danger()->send();
+        }
+    }
+
     protected function getViewData(): array
     {
         abort_unless(static::canAccess(), 403);
