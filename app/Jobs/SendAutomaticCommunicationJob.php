@@ -212,6 +212,21 @@ class SendAutomaticCommunicationJob implements ShouldQueue
                 }
             }
 
+            if ($communicationLog->purpose === CommunicationLog::PURPOSE_BADGE_RESEND) {
+                $attendee = $communicationLog->attendee()->first();
+                $currentRecipient = $attendee ? match ($communicationLog->channel) {
+                    CommunicationLog::CHANNEL_EMAIL => strtolower(trim((string) $attendee->email)),
+                    CommunicationLog::CHANNEL_SMS, CommunicationLog::CHANNEL_WHATSAPP => app(SmsService::class)->normalizeRecipient((string) $attendee->phone),
+                    default => null,
+                } : null;
+
+                if (! $attendee || ! $attendee->badgeSvgExists() || blank($currentRecipient)
+                    || $currentRecipient !== $communicationLog->recipient) {
+                    $communicationLog->markFailed('Badge unavailable or recipient contact changed before delivery.');
+                    return;
+                }
+            }
+
             $providerAttempted = true;
             $providerMessageId = match (
                 $communicationLog->channel
