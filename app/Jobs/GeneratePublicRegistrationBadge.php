@@ -45,8 +45,7 @@ class GeneratePublicRegistrationBadge implements ShouldQueue, ShouldBeUnique
             return;
         }
 
-        if (filled($attendee->badge_path)
-            && Storage::disk('public')->exists($attendee->badge_path)) {
+        if ($attendee->badgeSvgExists()) {
             return;
         }
 
