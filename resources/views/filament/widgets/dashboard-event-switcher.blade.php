@@ -1,7 +1,6 @@
 <x-filament-widgets::widget>
     <div class="elive-dashboard-welcome">
         <div class="elive-dashboard-welcome-copy">
-            <p class="elive-dashboard-eyebrow">Event management</p>
             <h2>Manage your events</h2>
             <p>Open an event workspace to manage its registration, ticketing and operations.</p>
         </div>
