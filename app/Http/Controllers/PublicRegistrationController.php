@@ -85,6 +85,34 @@ class PublicRegistrationController extends Controller
 
     public function store(Request $request, Event $event): RedirectResponse
     {
+        return $this->storeRegistration($request, $event);
+    }
+
+    // Intentionally not routed until the invitation form and security tests are ready.
+    public function storeInvitation(Request $request, Event $event, string $token): RedirectResponse
+    {
+        return $this->storeRegistration($request, $event, $token);
+    }
+
+    private function storeRegistration(Request $request, Event $event, ?string $invitationToken = null): RedirectResponse
+    {
+        $invitation = null;
+        if ($invitationToken !== null) {
+            $invitation = app(\App\Services\EventInvitationService::class)->findPending($event, $invitationToken);
+            abort_unless($invitation && $invitation->registration_price_locked_at !== null
+                && $invitation->registration_fee_snapshot !== null
+                && $invitation->registration_currency_snapshot !== null, 404);
+
+            // Identity and category supplied by the organizer take precedence.
+            $request->merge(['full_name' => $invitation->full_name, 'category_id' => $invitation->attendee_category_id]);
+            if (filled($invitation->email)) {
+                $request->merge(['email' => $invitation->email]);
+            }
+            if (filled($invitation->phone)) {
+                $request->merge(['phone' => $invitation->phone]);
+            }
+        }
+
         // Prevent validation redirects from flashing the secret into session input.
         $accessCode = $request->input('registration_access_code');
         $request->request->remove('registration_access_code');
@@ -127,14 +155,13 @@ class PublicRegistrationController extends Controller
         );
         $merchandiseItems = $this->registrationMerchandise($event);
 
+        $rules = $this->registrationRules($event, $fields, $eventDays, $eventSessions, $merchandiseItems);
+        if ($invitation !== null) {
+            $rules['category_id'] = ['required', 'integer', Rule::in([$invitation->attendee_category_id])];
+        }
+
         $validated = $request->validate(
-            $this->registrationRules(
-                $event,
-                $fields,
-                $eventDays,
-                $eventSessions,
-                $merchandiseItems
-            ),
+            $rules,
             $this->validationMessages(
                 $event,
                 $eventDays,
@@ -159,9 +186,9 @@ class PublicRegistrationController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $categoryId = ($event->registration_show_category || $this->usesCategoryPricing($event))
+        $categoryId = $invitation?->attendee_category_id ?? (($event->registration_show_category || $this->usesCategoryPricing($event))
             ? ($validated['category_id'] ?? null)
-            : null;
+            : null);
 
         $selectedCategory = null;
 
@@ -170,7 +197,7 @@ class PublicRegistrationController extends Controller
                 ->whereKey($categoryId)
                 ->where('event_id', $event->id)
                 ->where('is_active', true)
-                ->where('is_public', true)
+                ->when($invitation === null, fn ($query) => $query->where('is_public', true))
                 ->first();
         }
 
@@ -206,7 +233,9 @@ class PublicRegistrationController extends Controller
                     $email,
                     $accessCode,
                     $categoryId,
-                    $badgeTypeId
+                    $badgeTypeId,
+                    $invitationToken,
+                    $invitation
                 ): Attendee {
                     // Re-read admission settings and capacity while holding the event lock.
                     $lockedEvent = Event::query()
@@ -226,6 +255,18 @@ class PublicRegistrationController extends Controller
                         throw ValidationException::withMessages([
                             'registration_access_code' => 'Enter the valid access code provided by the event organizer.',
                         ]);
+                    }
+
+                    $lockedInvitation = $invitationToken !== null
+                        ? app(\App\Services\EventInvitationService::class)->lockForRegistration($lockedEvent, $invitationToken)
+                        : null;
+
+                    if ($lockedInvitation && ((int) $lockedInvitation->id !== (int) $invitation->id
+                        || (int) $lockedInvitation->attendee_category_id !== (int) $categoryId
+                        || $lockedInvitation->full_name !== $invitation->full_name
+                        || $lockedInvitation->email !== $invitation->email
+                        || $lockedInvitation->phone !== $invitation->phone)) {
+                        throw ValidationException::withMessages(['invitation' => 'Invitation details changed. Reload the invitation.']);
                     }
 
                     $status = $lockedEvent->nextRegistrationStatus();
@@ -254,7 +295,7 @@ class PublicRegistrationController extends Controller
                         ->whereKey($categoryId)
                         ->where('event_id', $lockedEvent->id)
                         ->where('is_active', true)
-                        ->where('is_public', true)
+                        ->when($lockedInvitation === null, fn ($query) => $query->where('is_public', true))
                         ->lockForUpdate()
                         ->first() : null;
 
@@ -281,7 +322,9 @@ class PublicRegistrationController extends Controller
                         ]);
                     }
 
-                    $quote = app(\App\Services\RegistrationPricingService::class)->quote($lockedEvent, $pricingCategory, true);
+                    $quote = $lockedInvitation
+                        ? ['amount' => $lockedInvitation->registration_fee_snapshot, 'currency' => $lockedInvitation->registration_currency_snapshot]
+                        : app(\App\Services\RegistrationPricingService::class)->quote($lockedEvent, $pricingCategory, true);
 
                     $attendee = new Attendee([
                         'event_id' => $event->id,
@@ -346,6 +389,10 @@ class PublicRegistrationController extends Controller
                         $validated['merchandise'] ?? [],
                         $status
                     );
+
+                    if ($lockedInvitation) {
+                        app(\App\Services\EventInvitationService::class)->markAccepted($lockedInvitation, $attendee);
+                    }
 
                     return $attendee;
                 },
