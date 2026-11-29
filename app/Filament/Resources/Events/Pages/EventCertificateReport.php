@@ -30,6 +30,7 @@ class EventCertificateReport extends Page
     public string $issuedFrom = '';
     public string $issuedTo = '';
     public string $deliveryFilter = '';
+    public string $deliveryStatusFilter = '';
 
     public function mount(int|string $record): void
     {
@@ -51,6 +52,8 @@ class EventCertificateReport extends Page
     public function updatedIssuedFrom(): void { $this->resetPage(); }
     public function updatedIssuedTo(): void { $this->resetPage(); }
     public function updatedDeliveryFilter(): void { $this->resetPage(); }
+
+    public function updatedDeliveryStatusFilter(): void { $this->resetPage(); }
 
     public function summary(): array
     {
@@ -100,11 +103,17 @@ class EventCertificateReport extends Page
                 }
             }
         }
-        if ($this->deliveryFilter !== '') {
-            if (! in_array($this->deliveryFilter, ['email', 'sms'], true)) {
+        if ($this->deliveryFilter !== '' || $this->deliveryStatusFilter !== '') {
+            $channels = ['email', 'sms'];
+            $statuses = ['queued', 'processing', 'submitted', 'delivered', 'undelivered', 'failed', 'uncertain'];
+            if (($this->deliveryFilter !== '' && ! in_array($this->deliveryFilter, $channels, true))
+                || ($this->deliveryStatusFilter !== '' && ! in_array($this->deliveryStatusFilter, $statuses, true))) {
                 $query->whereRaw('1 = 0');
             } else {
-                $query->whereIn('id', DB::table('event_certificate_deliveries')->where('channel', $this->deliveryFilter)->select('event_certificate_id'));
+                $query->whereIn('id', DB::table('event_certificate_deliveries')
+                    ->when($this->deliveryFilter !== '', fn ($q) => $q->where('channel', $this->deliveryFilter))
+                    ->when($this->deliveryStatusFilter !== '', fn ($q) => $q->where('status', $this->deliveryStatusFilter))
+                    ->select('event_certificate_id'));
             }
         }
         return $query->orderByDesc('id');
@@ -113,6 +122,32 @@ class EventCertificateReport extends Page
     public function records()
     {
         return $this->query()->paginate(20);
+    }
+
+    public function deliveryDetails(array $ids): array
+    {
+        return $this->deliveryDetailsForIds(array_slice($ids, 0, 20));
+    }
+
+    private function deliveryDetailsForIds(array $ids): array
+    {
+        $event = $this->event();
+        $details = [];
+        foreach (array_chunk($ids, 500) as $chunk) {
+            $rows = DB::table('event_certificate_deliveries as d')
+                ->join('event_certificates as c', 'c.id', '=', 'd.event_certificate_id')
+                ->where('c.event_id', $event->id)->whereIn('c.id', $chunk)
+                ->select('d.event_certificate_id', 'd.channel', 'd.status', 'd.delivery_report_checked_at', 'd.delivered_at', 'd.undelivered_at', 'd.delivery_report_attempts')->get();
+            foreach ($rows as $row) {
+                $details[$row->event_certificate_id][$row->channel] = [
+                    'status' => $row->status,
+                    'confirmed_at' => $row->delivered_at ?? $row->undelivered_at,
+                    'checked_at' => $row->delivery_report_checked_at,
+                    'attempts' => (int) $row->delivery_report_attempts,
+                ];
+            }
+        }
+        return $details;
     }
 
     private function exportRows(int $limit): array
@@ -131,11 +166,17 @@ class EventCertificateReport extends Page
         }
         $rows[] = ['Submitted means provider acceptance, not confirmed delivery.'];
         $rows[] = ['Filtered records (maximum '.$limit.')', 'Matching records', $this->query()->count()];
-        $rows[] = ['Attendee', 'Certificate number', 'Template', 'Status', 'Issued on', 'Revoked on'];
-        foreach ($this->query()->limit($limit)->get() as $certificate) {
+        $rows[] = ['Attendee', 'Certificate number', 'Template', 'Status', 'Issued on', 'Revoked on', 'Email status', 'SMS status', 'SMS confirmed', 'SMS last check', 'SMS checks'];
+        $certificates = $this->query()->limit($limit)->get();
+        $details = $this->deliveryDetailsForIds($certificates->pluck('id')->all());
+        foreach ($certificates as $certificate) {
+            $delivery = $details[$certificate->id] ?? [];
+            $sms = $delivery['sms'] ?? [];
             $rows[] = [$certificate->issuance_snapshot['attendee_name'] ?? '', $certificate->certificate_number,
                 $certificate->issuance_snapshot['template_name'] ?? $certificate->template?->name ?? '',
-                $certificate->status, $certificate->issued_at?->toDateTimeString() ?? '', $certificate->revoked_at?->toDateTimeString() ?? ''];
+                $certificate->status, $certificate->issued_at?->toDateTimeString() ?? '', $certificate->revoked_at?->toDateTimeString() ?? '',
+                $delivery['email']['status'] ?? 'Not sent', $sms['status'] ?? 'Not sent',
+                $sms['confirmed_at'] ?? '', $sms['checked_at'] ?? '', $sms['attempts'] ?? ''];
         }
         return $rows;
     }
