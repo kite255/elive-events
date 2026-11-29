@@ -88,6 +88,30 @@ services:
     networks:
       - elive_events_network
 
+  worker-certificate-delivery:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: elive_events_worker_certificate_delivery
+    restart: unless-stopped
+    working_dir: /var/www/html
+    command: >
+      php artisan queue:work redis
+      --queue=certificate-delivery
+      --sleep=2
+      --tries=1
+      --timeout=60
+      --memory=256
+      --max-time=3600
+    volumes:
+      - ./:/var/www/html
+      - ./docker/php/uploads.ini:/usr/local/etc/php/conf.d/uploads.ini
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - elive_events_network
+
   scheduler:
     build:
       context: .
