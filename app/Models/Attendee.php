@@ -893,18 +893,11 @@ class Attendee extends Model
 
     public function badgeSvgPath(): ?string
     {
-        if (
-            blank(
-                $this->badge_path
-            )
-        ) {
-            return null;
-        }
+        $path = ltrim((string) $this->badge_path, '/');
 
-        return ltrim(
-            (string) $this->badge_path,
-            '/'
-        );
+        return \App\Services\BadgeStorage::belongsToAttendee($path, (int) $this->event_id, (int) $this->id)
+            ? $path
+            : null;
     }
 
     public function badgeSvgExists(): bool
