@@ -268,6 +268,7 @@ return [
     */
 
     'elive_sms' => [
+        'certificate_sync_enabled' => env('CERTIFICATE_SMS_SYNC_ENABLED', false),
         'base_url' => env(
             'ELIVE_SMS_BASE_URL'
         ),
