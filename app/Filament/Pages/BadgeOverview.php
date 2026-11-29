@@ -20,13 +20,16 @@ class BadgeOverview extends Page
     use \Livewire\WithPagination;
 
     public ?int $eventId = null;
+
+    #[\Livewire\Attributes\Locked]
+    public ?int $workspaceEventId = null;
     public string $search = '';
     public string $badgeFilter = 'all';
     public array $selectedAttendees = [];
     public string $categoryFilter = 'all';
     public string $badgeTypeFilter = 'all';
 
-    public function updatedEventId(): void { $this->categoryFilter = 'all'; $this->badgeTypeFilter = 'all'; $this->selectedAttendees = []; $this->resetPage(); }
+    public function updatedEventId(): void { $this->eventId = $this->workspaceEventId ?? $this->eventId; $this->categoryFilter = 'all'; $this->badgeTypeFilter = 'all'; $this->selectedAttendees = []; $this->resetPage(); }
     public function updatedCategoryFilter(): void { $this->clearSelection(); $this->resetPage(); }
     public function updatedBadgeTypeFilter(): void { $this->clearSelection(); $this->resetPage(); }
 
@@ -55,16 +58,28 @@ class BadgeOverview extends Page
             $id = request()->query('event_id');
             abort_unless(is_scalar($id) && ctype_digit((string) $id), 404);
             abort_unless((clone $events)->whereKey((int) $id)->exists(), 403);
-            $this->eventId = (int) $id;
+            $this->workspaceEventId = (int) $id;
+            $this->eventId = $this->workspaceEventId;
         } else {
             $this->eventId = (clone $events)->has('attendees')->orderByDesc('id')->value('id') ?? $events->orderByDesc('id')->value('id');
         }
     }
 
+    private function scopedBadgeEvents(): \Illuminate\Database\Eloquent\Builder
+    {
+        $query = BadgePrintStation::authorizedBadgeEvents(auth()->user());
+        if ($this->workspaceEventId !== null) {
+            abort_unless($this->eventId === $this->workspaceEventId, 403);
+            $query->whereKey($this->workspaceEventId);
+        }
+
+        return $query;
+    }
+
     private function authorizedAttendee(int $id): Attendee
     {
         abort_unless(static::canAccess() && $this->eventId !== null, 403);
-        $event = BadgePrintStation::authorizedBadgeEvents(auth()->user())->whereKey($this->eventId)->first();
+        $event = $this->scopedBadgeEvents()->whereKey($this->eventId)->first();
         abort_unless($event && $event->canManageBadgesBy(auth()->user()), 403);
 
         $attendee = Attendee::query()->where('event_id', $event->id)->findOrFail($id);
@@ -124,7 +139,7 @@ class BadgeOverview extends Page
     public function generateMissingBadges(int $eventId): void
     {
         abort_unless(static::canAccess() && $this->eventId === $eventId, 403);
-        $event = BadgePrintStation::authorizedBadgeEvents(auth()->user())->whereKey($eventId)->first();
+        $event = $this->scopedBadgeEvents()->whereKey($eventId)->first();
         abort_unless($event && $event->canManageBadgesBy(auth()->user()), 403);
 
         try {
@@ -147,7 +162,7 @@ class BadgeOverview extends Page
     private function selectedRecords(int $eventId): \Illuminate\Database\Eloquent\Collection
     {
         abort_unless(static::canAccess() && $this->eventId === $eventId, 403);
-        $event = BadgePrintStation::authorizedBadgeEvents(auth()->user())->whereKey($eventId)->first();
+        $event = $this->scopedBadgeEvents()->whereKey($eventId)->first();
         abort_unless($event && $event->canManageBadgesBy(auth()->user()), 403);
         $this->validate([
             'selectedAttendees' => ['required', 'array', 'min:1', 'max:100'],
@@ -328,7 +343,7 @@ class BadgeOverview extends Page
     protected function getViewData(): array
     {
         abort_unless(static::canAccess(), 403);
-        $events = BadgePrintStation::authorizedBadgeEvents(auth()->user())->orderByDesc('id')->get(['id', 'name']);
+        $events = $this->scopedBadgeEvents()->orderByDesc('id')->get(['id', 'name']);
         $event = $events->firstWhere('id', $this->eventId);
         abort_unless($this->eventId === null || $event instanceof Event, 403);
 
