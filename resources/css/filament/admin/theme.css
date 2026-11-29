@@ -594,7 +594,7 @@
     --elive-nav-border: #343958;
 }
 .fi-sidebar-header { border-bottom: 1px solid var(--elive-nav-border); background: var(--elive-nav-bg); }
-.fi-sidebar-nav { scrollbar-width: thin; scrollbar-color: var(--elive-nav-muted) var(--elive-nav-bg); }
+.fi-sidebar-nav { scrollbar-width: thin; scrollbar-color: var(--elive-nav-border) var(--elive-nav-bg); }
 .fi-sidebar-nav-groups { gap: .5rem; }
 .fi-sidebar .fi-sidebar-group-items { gap: .125rem; }
 .fi-sidebar .fi-sidebar-item .fi-sidebar-item-button,
@@ -653,3 +653,10 @@
 .elive-event-name-cell { min-width: min(18rem, 45vw); }
 .fi-ta-ctn:has(.elive-event-name-cell) .fi-ta-header-toolbar { gap: .5rem; padding-block: .625rem; }
 :root:not(.dark) .fi-page:has(.elive-create-event-button) .fi-ta-ctn { background: #fff; }
+
+/* Events list: use the available canvas without changing other resources. */
+.fi-page:has(.elive-create-event-button) { max-width: none; }
+:root:not(.dark) .fi-main:has(.elive-create-event-button) { background: #fff; }
+@media (min-width: 768px) {
+    .fi-page:has(.elive-create-event-button) .fi-ta-search-field { width: min(19rem, 100%); }
+}
