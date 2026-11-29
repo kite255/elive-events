@@ -22,8 +22,10 @@ final class EventCertificateSmsDeliverySync
             ->where('d.channel', 'sms')
             ->where('d.status', 'submitted')->whereNotNull('d.submitted_at')
             ->whereNotNull('d.provider_reference')
-            ->where('d.updated_at', '<=', now()->subMinutes(5))
-            ->orderBy('d.updated_at')->orderBy('d.id')->limit($limit)->select('d.*')->get();
+            ->where('d.submitted_at', '<=', now()->subMinutes(5))
+            ->where(fn ($query) => $query->whereNull('d.delivery_report_checked_at')
+                ->orWhere('d.delivery_report_checked_at', '<=', now()->subMinutes(5)))
+            ->orderByRaw('COALESCE(d.delivery_report_checked_at, d.submitted_at)')->orderBy('d.id')->limit($limit)->select('d.*')->get();
 
         foreach ($items as $item) {
             // Reserve a polling interval, not a sending attempt. The CAS prevents
@@ -33,7 +35,9 @@ final class EventCertificateSmsDeliverySync
                 ->where('channel', 'sms')->where('status', 'submitted')
                 ->where('provider_reference', $item->provider_reference)
                 ->where('recipient_hash', $item->recipient_hash);
-            if (! (clone $query)->where('updated_at', $item->updated_at)->update(['updated_at' => $checkedAt])) {
+            if (! (clone $query)->where('delivery_report_attempts', $item->delivery_report_attempts)
+                ->where('delivery_report_checked_at', $item->delivery_report_checked_at)
+                ->update(['delivery_report_checked_at' => $checkedAt, 'delivery_report_attempts' => DB::raw('delivery_report_attempts + 1')])) {
                 continue;
             }
             $counts['checked']++;
@@ -66,9 +70,10 @@ final class EventCertificateSmsDeliverySync
             }
 
             $updated = (clone $query)->where('recipient_encrypted', $item->recipient_encrypted)
-                ->where('updated_at', $checkedAt)->update([
+                ->where('delivery_report_attempts', $item->delivery_report_attempts + 1)->update([
                     'status' => $status,
                     'failure_code' => $status === 'undelivered' ? 'provider_undelivered' : null,
+                    $status === 'delivered' ? 'delivered_at' : 'undelivered_at' => now(),
                     'updated_at' => now(),
                 ]);
             $counts[$updated ? $status : 'unchanged']++;
