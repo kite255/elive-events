@@ -15,21 +15,18 @@
     --elive-navy: #161943;
     --elive-blue: #007AB2;
     --elive-orange: #FF9800;
-    --elive-bg: #f5f8fc;
+    --elive-bg: #F7F8FC;
     --elive-surface: #ffffff;
-    --elive-border: #e6ebf2;
+    --elive-border: #E6E8EF;
+    --elive-radius-card: .75rem;
+    --elive-radius-control: .5rem;
+    --elive-shadow-card: 0 1px 2px rgb(22 25 67 / 4%);
     --elive-muted: #64748b;
 }
 
 :root:not(.dark) .fi-body,
 :root:not(.dark) .fi-main {
-    background:
-        linear-gradient(
-            180deg,
-            #eef4fb 0%,
-            #f7f9fc 42%,
-            #f8fafc 100%
-        );
+    background: var(--elive-bg);
 }
 
 .fi-page {
@@ -40,10 +37,9 @@
 .fi-section,
 .fi-wi-stats-overview-stat,
 .fi-ta-ctn {
-    border-radius: 18px;
+    border-radius: var(--elive-radius-card);
     border: 1px solid var(--elive-border);
-    box-shadow:
-        0 8px 24px rgba(22, 25, 67, 0.05);
+    box-shadow: var(--elive-shadow-card);
 }
 
 .fi-sidebar {
@@ -59,29 +55,24 @@
 }
 
 .fi-sidebar-item-button {
-    border-radius: 12px;
+    border-radius: var(--elive-radius-card);
 }
 
 .fi-ta-header-cell {
-    font-weight: 700;
+    font-weight: 600;
 }
 
 .fi-input-wrp {
-    border-radius: 12px;
+    border-radius: var(--elive-radius-control);
 }
 
 .elive-dashboard-card {
     border: 1px solid var(--elive-border);
-    border-radius: 20px;
+    border-radius: var(--elive-radius-card);
     background: var(--elive-surface);
-    box-shadow:
-        0 10px 28px rgba(15, 23, 42, 0.07);
+    box-shadow: var(--elive-shadow-card);
 }
 
-.elive-dashboard-card:hover {
-    box-shadow:
-        0 16px 35px rgba(15, 23, 42, 0.10);
-}
 
 .elive-dashboard-muted {
     color: var(--elive-muted);
@@ -112,7 +103,7 @@
     background-image: none !important;
     box-shadow: none !important;
     color: #e7ecff !important;
-    border-radius: 12px;
+    border-radius: var(--elive-radius-card);
     transition: none !important;
     animation: none !important;
 }
@@ -161,7 +152,7 @@
     background: transparent !important;
     background-image: none !important;
     color: #e7ecff !important;
-    border-radius: 12px;
+    border-radius: var(--elive-radius-card);
     box-shadow: none !important;
     transition: none !important;
     animation: none !important;
@@ -180,20 +171,10 @@
 }
 .fi-sidebar .fi-sidebar-item .fi-badge { background: #303e74 !important; color: #fff !important; border-color: #6e7bad !important; }
 
-.fi-wi-stats-overview-stat {
-    transition: box-shadow 180ms ease, transform 180ms ease;
-}
-
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .fi-wi-stats-overview-stat:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 12px 30px rgba(22, 25, 67, 0.09);
-    }
-}
 
 @media (max-width: 640px) {
     .fi-page { max-width: 100%; }
-    .fi-wi-stats-overview-stat { border-radius: 14px; }
+    .fi-wi-stats-overview-stat { border-radius: var(--elive-radius-card); }
 }
 
 /* Keep native Filament foregrounds and custom surfaces in the same mode. */
@@ -202,6 +183,7 @@
     --elive-surface: #111827;
     --elive-border: #334155;
     --elive-muted: #cbd5e1;
+    --elive-shadow-card: none;
 }
 
 .dark .fi-body,
@@ -246,7 +228,7 @@
 }
 
 :is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-wi-stats-overview-stat {
-    border-radius: 12px;
+    border-radius: var(--elive-radius-card);
     box-shadow: none;
     padding: 0.875rem;
     min-width: 0;
@@ -267,7 +249,7 @@
 }
 
 :is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-section {
-    border-radius: 12px;
+    border-radius: var(--elive-radius-card);
     box-shadow: none;
 }
 
@@ -599,3 +581,11 @@
     .elive-workspace-nav { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
     .elive-workspace-type, .elive-workspace-group { grid-column: 1 / -1; }
 }
+
+/* Shared shell: preserve native Filament navigation, dialogs and form states. */
+.fi-header-heading { font-weight: 700; letter-spacing: -.02em; }
+.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button,
+.fi-sidebar .fi-sidebar-group-button { border-radius: var(--elive-radius-control); }
+.fi-topbar nav { box-shadow: none; }
+.fi-btn { border-radius: var(--elive-radius-control); }
+.fi-page :is(.fi-section-header, .fi-section-content) { min-width: 0; }
