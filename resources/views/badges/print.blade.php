@@ -2,190 +2,106 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <title>Print Badges - eLive Events</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
+    <meta name="referrer" content="no-referrer">
+    <title>Print Badges — eLive Events</title>
     <style>
-        @page {
-            size: A4 portrait;
-            margin: 10mm;
-        }
-
-        body {
-            margin: 0;
-            background: #f1f5f9;
-            font-family: Arial, sans-serif;
-        }
-
-        .toolbar {
-            position: sticky;
-            top: 0;
-            z-index: 20;
-            background: #0B1F3A;
-            color: #ffffff;
-            padding: 14px 24px;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 12px;
-        }
-
-        .toolbar h1 {
-            margin: 0;
-            font-size: 18px;
-            font-weight: 800;
-        }
-
-        .toolbar-actions {
-            display: flex;
-            gap: 10px;
-            align-items: center;
-        }
-
-        .toolbar button,
-        .toolbar a {
-            border: none;
-            background: #F99A12;
-            color: #111827;
-            font-weight: 800;
-            padding: 10px 16px;
-            border-radius: 10px;
-            cursor: pointer;
-            text-decoration: none;
-            font-size: 14px;
-        }
-
-        .toolbar a {
-            background: #ffffff;
-            color: #0B1F3A;
-        }
-
-        .page {
-            padding: 24px;
-        }
-
-        .badge-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 420px);
-            gap: 24px;
-            justify-content: center;
-            align-items: start;
-        }
-
-        .badge-card {
-            background: #ffffff;
-            border-radius: 16px;
-            padding: 10px;
-            box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
-            break-inside: avoid;
-            page-break-inside: avoid;
-        }
-
-        .badge-card img {
-            width: 420px;
-            height: 620px;
-            display: block;
-        }
-
-        .empty {
-            max-width: 600px;
-            margin: 80px auto;
-            background: #ffffff;
-            padding: 30px;
-            border-radius: 18px;
-            text-align: center;
-            color: #64748b;
-            font-weight: 700;
-        }
-
+        @page { size: A4 {{ $orientation }}; margin: 10mm; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: Arial, sans-serif; background: #f1f5f9; color: #161943; }
+        .toolbar { background: #161943; color: white; padding: 16px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+        h1 { margin: 0; font-size: 18px; }
+        .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+        button, select, .controls a { font: inherit; padding: 9px 12px; border: 1px solid #cbd5e1; border-radius: 6px; text-decoration: none; background: white; color: #161943; }
+        button { cursor: pointer; }
+        button.primary { background: #007AB2; color: white; border-color: #007AB2; }
+        button:disabled { opacity: .5; cursor: not-allowed; }
+        .notice { max-width: 960px; margin: 16px auto; padding: 16px; background: white; border: 1px solid #cbd5e1; border-radius: 8px; }
+        .warning { border-left: 4px solid #FF9800; }
+        .page-list { padding: 24px; overflow-x: auto; }
+        .sheet { position: relative; width: {{ $landscape ? 277 : 190 }}mm; height: {{ $landscape ? 189 : 276 }}mm; background: white; margin: 0 auto 24px; box-shadow: 0 0 0 10mm white, 0 4px 24px 10mm #cbd5e1; }
+        .badge-item { position: absolute; overflow: hidden; background: white; }
+        .badge-item img { width: 100%; height: 100%; object-fit: contain; display: block; }
+        .cut-guide { position: absolute; inset: 0; border: .15mm dashed #64748b; pointer-events: none; }
+        .sheet-label { margin: 0 auto 14mm; text-align: center; font-size: 13px; }
         @media print {
-            body {
-                background: #ffffff;
-                -webkit-print-color-adjust: exact;
-                print-color-adjust: exact;
-            }
-
-            .toolbar {
-                display: none;
-            }
-
-            .page {
-                padding: 0;
-            }
-
-            .badge-grid {
-                display: grid;
-                grid-template-columns: repeat(2, 90mm);
-                gap: 6mm;
-                justify-content: center;
-                align-items: start;
-            }
-
-            .badge-card {
-                box-shadow: none;
-                border-radius: 0;
-                padding: 0;
-                margin: 0;
-                background: transparent;
-                break-inside: avoid;
-                page-break-inside: avoid;
-            }
-
-            .badge-card img {
-                width: 90mm;
-                height: auto;
-                display: block;
-            }
-
-            .empty {
-                box-shadow: none;
-            }
-        }
-
-        @media screen and (max-width: 950px) {
-            .badge-grid {
-                grid-template-columns: 1fr;
-            }
-
-            .badge-card {
-                width: fit-content;
-                margin: 0 auto;
-            }
+            body { background: white; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+            .toolbar, .notice, .sheet-label { display: none !important; }
+            .page-list { padding: 0; overflow: visible; }
+            .sheet { margin: 0; box-shadow: none; break-inside: avoid; page-break-inside: avoid; }
+            .sheet:not(:last-of-type) { break-after: page; page-break-after: always; }
+            body.blocked .page-list { display: none; }
         }
     </style>
 </head>
-<body>
-    <div class="toolbar">
-        <h1>Print Badges — {{ $attendees->count() }} selected</h1>
-
-        <div class="toolbar-actions">
-            <a href="{{ url('/admin/attendees') }}">
-                Back to Attendees
-            </a>
-
-            <button onclick="window.print()">
-                Print Badges
-            </button>
-        </div>
+<body class="{{ count($unknown) || $layoutError ? 'blocked' : '' }}">
+    <header class="toolbar">
+        <h1>eLive Events · Print Badges</h1>
+        <form method="GET" class="controls">
+            <input type="hidden" name="ids" value="{{ request('ids') }}">
+            <input type="hidden" name="event_id" value="{{ request('event_id') }}">
+            <input type="hidden" name="ready_only" value="{{ request()->boolean('ready_only') ? 1 : 0 }}">
+            <label for="orientation">A4 orientation</label>
+            <select name="orientation" id="orientation">
+                <option value="portrait" @selected(!$landscape)>Portrait</option>
+                <option value="landscape" @selected($landscape)>Landscape</option>
+            </select>
+            <input type="hidden" name="guides" value="0">
+            <label><input type="checkbox" name="guides" value="1" @checked($guides)> Cutting guides</label>
+            <button type="submit">Apply</button>
+            <button id="print-button" class="primary" type="button" disabled>Print / Save PDF</button>
+        </form>
+    </header>
+    <div class="notice">
+        <strong>{{ $attendees->count() }} selected · {{ count($sheets) }} A4 sheets</strong>
+        <p>Print using A4, the selected orientation, actual size (100%), and no browser headers or footers. Confirm dimensions on a test sheet before bulk printing.</p>
+        <p id="image-status" role="status">Checking badge images…</p>
     </div>
-
-    <div class="page">
-        @if ($attendees->isEmpty())
-            <div class="empty">
-                No attendees selected for printing.
-            </div>
-        @else
-            <div class="badge-grid">
-                @foreach ($attendees as $attendee)
-                    <div class="badge-card">
-                        <img
-                            src="{{ $attendee->badgeUrl() }}"
-                            alt="Badge for {{ $attendee->full_name }}"
-                        >
+    @if ($unknown)
+        <div class="notice warning">
+            <strong>{{ count($unknown) }} badge(s) have unverified physical dimensions.</strong>
+            <p>Printing this batch is blocked until the original dimensions are recovered or the affected badges are explicitly regenerated. No badge has been resized automatically.</p>
+            <ul>
+                @foreach ($unknown as $attendee)
+                    <li>{{ $attendee->full_name }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+    @if ($layoutError)
+        <div class="notice warning">{{ $layoutError }} Try the other paper orientation or review the badge dimensions.</div>
+    @endif
+    <main class="page-list">
+        @foreach ($sheets as $sheet)
+            <p class="sheet-label">Sheet {{ $loop->iteration }} of {{ count($sheets) }}</p>
+            <section class="sheet">
+                @foreach ($sheet as $badge)
+                    <div class="badge-item" style="left: {{ $badge['x'] }}mm; top: {{ $badge['y'] }}mm; width: {{ $badge['width'] }}mm; height: {{ $badge['height'] }}mm;">
+                        <img src="{{ $badge['url'] }}" alt="Badge for {{ $badge['name'] }}" loading="eager">
+                        @if ($guides)<span class="cut-guide" aria-hidden="true"></span>@endif
                     </div>
                 @endforeach
-            </div>
-        @endif
-    </div>
+            </section>
+        @endforeach
+    </main>
+    <script>
+        (() => {
+            const button = document.getElementById('print-button');
+            const status = document.getElementById('image-status');
+            const images = [...document.querySelectorAll('.badge-item img')];
+            const blocked = document.body.classList.contains('blocked');
+            const update = () => {
+                const failed = images.some(image => image.complete && !image.naturalWidth);
+                const ready = images.length > 0 && images.every(image => image.complete && image.naturalWidth > 0);
+                button.disabled = blocked || !ready;
+                status.textContent = blocked ? 'Resolve the warnings before printing.' : failed ? 'One or more badge images could not load. Refresh before printing.' : ready ? 'All badge images are ready.' : 'Checking badge images…';
+                document.body.classList.toggle('images-not-ready', !ready);
+            };
+            images.forEach(image => { image.addEventListener('load', update); image.addEventListener('error', update); });
+            button.addEventListener('click', () => { update(); if (!button.disabled) window.print(); });
+            update();
+        })();
+    </script>
+    <style>@media print { body.images-not-ready .page-list { display: none; } }</style>
 </body>
 </html>
