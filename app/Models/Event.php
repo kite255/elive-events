@@ -811,6 +811,10 @@ class Event extends Model
                 'attendee_id',
                 $attendee->getKey()
             )
+            ->whereNull('ticket_order_id')
+            ->whereNull('ticket_upgrade_id')
+            ->whereNull('donation_id')
+            ->whereNull('merchandise_order_id')
             ->where(
                 'status',
                 Payment::STATUS_COMPLETED
