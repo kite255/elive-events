@@ -89,6 +89,37 @@
             @endif
         </section>
 
+        @if ($categoryFinancialRows !== null)
+            <section class="er-card">
+                <h3 class="er-heading">Registration finances by participant type</h3>
+                <p class="er-label" style="margin-bottom:1rem">Expected and outstanding fees include accepted registrations with frozen prices. Completed payments are gross recorded registration payments, not net settlements or verified bank receipts.</p>
+                <div style="overflow-x:auto">
+                    <table class="er-table">
+                        <thead><tr><th>Participant type</th><th>Currency</th><th>Registered</th><th>Paid</th><th>Outstanding attendees</th><th>Complimentary</th><th>Unknown price</th><th>Expected</th><th>Completed payments</th><th>Outstanding</th></tr></thead>
+                        <tbody>
+                        @forelse ($categoryFinancialRows as $row)
+                            <tr>
+                                <td style="font-weight:600">{{ $row['category'] }}</td>
+                                <td>{{ $row['currency'] }}</td>
+                                <td>{{ number_format($row['registered']) }}</td>
+                                <td>{{ number_format($row['paid']) }}</td>
+                                <td>{{ number_format($row['unpaid']) }}</td>
+                                <td>{{ number_format($row['complimentary']) }}</td>
+                                <td>{{ number_format($row['unknown_price']) }}</td>
+                                <td>{{ $row['currency'] === 'Unknown' ? '—' : number_format($row['expected_cents'] / 100, 2) }}</td>
+                                <td>{{ $row['currency'] === 'Unknown' ? '—' : number_format($row['completed_cents'] / 100, 2) }}</td>
+                                <td>{{ $row['currency'] === 'Unknown' ? '—' : number_format($row['outstanding_cents'] / 100, 2) }}</td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="10" class="er-label">No registration records yet.</td></tr>
+                        @endforelse
+                        </tbody>
+                    </table>
+                </div>
+                <p class="er-label" style="margin-top:1rem">Historical registrations without a frozen price are listed separately. Refunds and gateway fees require separate reconciliation. Categories reflect current attendee assignments.</p>
+            </section>
+        @endif
+
         <div class="er-split">
             <section class="er-card">
                 <div class="er-row">
