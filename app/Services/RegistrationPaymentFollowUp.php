@@ -22,8 +22,7 @@ class RegistrationPaymentFollowUp
             && $attendee->isApproved()
             && filled($attendee->public_token)
             && in_array($attendee->registration_source, ['public', 'public_form', 'public_registration'], true)
-            && $event->paymentSetting?->payments_enabled
-            && (float) $event->paymentSetting->registration_fee > 0
+            && app(RegistrationPricingService::class)->forAttendee($attendee)['amount'] !== '0.00'
             && ! Payment::query()
                 ->where('event_id', $event->id)
                 ->where('attendee_id', $attendee->id)
