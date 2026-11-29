@@ -1,19 +1,22 @@
 <x-filament-panels::page>
-    <x-filament::section>
-        <x-slot name="heading">Event badges</x-slot>
-        <x-slot name="description">Monitor recorded badge status and open the print station for the selected event.</x-slot>
-        <label for="badge-event" class="block text-sm font-medium mb-2">Event</label>
-        <x-filament::input.wrapper>
-            <x-filament::input.select id="badge-event" wire:model.live="eventId">
-                @if ($events->isEmpty())
-                    <option value="">No accessible events</option>
-                @endif
-                @foreach ($events as $event)
-                    <option value="{{ $event->id }}">{{ $event->name }}</option>
-                @endforeach
-            </x-filament::input.select>
-        </x-filament::input.wrapper>
-    </x-filament::section>
+    <div class="flex flex-wrap items-end gap-3">
+        <div class="flex-1 min-w-0">
+            <label for="badge-event" class="block text-sm font-medium mb-2">Event</label>
+            <x-filament::input.wrapper>
+                <x-filament::input.select id="badge-event" wire:model.live="eventId">
+                    @if ($events->isEmpty())
+                        <option value="">No accessible events</option>
+                    @endif
+                    @foreach ($events as $event)
+                        <option value="{{ $event->id }}">{{ $event->name }}</option>
+                    @endforeach
+                </x-filament::input.select>
+            </x-filament::input.wrapper>
+        </div>
+        @if ($selectedEvent)
+            <x-filament::button tag="a" :href="$printUrl" color="info" icon="heroicon-o-printer">Print Station</x-filament::button>
+        @endif
+    </div>
 
     @if ($selectedEvent)
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -24,24 +27,19 @@
                 </x-filament::section>
             @endforeach
         </div>
-        <p class="text-sm text-gray-500 dark:text-gray-400">Counts reflect database records, not verified files or payment eligibility. No badge record does not necessarily mean a badge is due.</p>
+        <p class="text-xs text-gray-500 dark:text-gray-400">Recorded status counts. File availability and eligibility are checked individually below.</p>
         <x-filament::section>
-            <x-slot name="heading">Badge operations</x-slot>
-            <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">Generate, inspect and print badges using the existing event-scoped print station.</p>
-            <x-filament::button tag="a" :href="$printUrl" icon="heroicon-o-printer">Open Print Station</x-filament::button>
-        </x-filament::section>
-        <x-filament::section>
-            <x-slot name="heading">Badge records</x-slot>
+            <x-slot name="heading">Badges</x-slot>
             <div class="grid gap-3 sm:grid-cols-2 mb-4">
                 <x-filament::input.wrapper>
                     <x-filament::input type="search" wire:model.live.debounce.400ms="search" placeholder="Search name or badge number" aria-label="Search badges" />
                 </x-filament::input.wrapper>
                 <x-filament::input.wrapper>
                     <x-filament::input.select wire:model.live="badgeFilter" aria-label="Badge status">
-                        <option value="generated">With badge record</option>
                         <option value="all">All attendees</option>
-                        <option value="printed">Printed status</option>
-                        <option value="failed">Failed status</option>
+                        <option value="generated">With badge record</option>
+                        <option value="printed">Printed</option>
+                        <option value="failed">Failed</option>
                         <option value="missing">No badge record</option>
                     </x-filament::input.select>
                 </x-filament::input.wrapper>
