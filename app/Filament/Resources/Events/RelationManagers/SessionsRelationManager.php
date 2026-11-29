@@ -122,7 +122,7 @@ class SessionsRelationManager extends RelationManager
 
                         TextInput::make('venue_name')
                             ->label('Venue / Room / Field')
-                            ->helperText('Optional. Specify a different location for this session when needed.')
+                            ->helperText('Optional. Leave blank to inherit the event day or main event venue.')
                             ->maxLength(255),
 
                         TextInput::make('capacity')
@@ -170,7 +170,7 @@ class SessionsRelationManager extends RelationManager
         return $table
             ->modifyQueryUsing(
                 fn (Builder $query): Builder =>
-                    $query->with('eventDay')
+                    $query->with(['eventDay', 'event'])
             )
             ->columns([
                 TextColumn::make('eventDay.name')
@@ -205,6 +205,7 @@ class SessionsRelationManager extends RelationManager
                     ->sortable(),
 
                 TextColumn::make('venue_name')
+                    ->getStateUsing(fn (EventSession $record): ?string => $record->effectiveVenue())
                     ->label('Venue')
                     ->placeholder('—')
                     ->searchable(),
