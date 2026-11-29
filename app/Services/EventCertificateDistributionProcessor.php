@@ -44,22 +44,44 @@ final class EventCertificateDistributionProcessor
                 $attemptKey = ['event_certificate_id' => $item->id, 'channel' => $channel];
                 $attempts = DB::table('event_certificate_distribution_attempts');
                 $attempts->upsert([array_merge($attemptKey, [
-                    'activation' => $item->distribution_enabled_at, 'checked_at' => now(), 'status' => 'blocked',
-                ])], ['event_certificate_id', 'channel'], ['activation', 'checked_at', 'status']);
+                    'activation' => $item->distribution_enabled_at, 'checked_at' => now(), 'status' => 'blocked', 'reason_code' => 'check_interrupted',
+                ])], ['event_certificate_id', 'channel'], ['activation', 'checked_at', 'status', 'reason_code']);
+                $reason = 'authorization_unavailable';
                 try {
                     $actor = User::query()->findOrFail($item->distribution_actor_id);
                     $event = $access->authorize($actor, $item->event_id);
                     $certificate = EventCertificate::query()->findOrFail($item->id);
                     $activation = (string) $item->distribution_enabled_at;
+                    $reason = 'policy_unavailable';
                     if (! $policy->allows($event, $certificate, $actor, $channel, $activation)) {
                         $counts['blocked']++;
+                        (clone $attempts)->where($attemptKey)->where('activation', $activation)->update(['reason_code' => $reason]);
                         continue;
                     }
+                    $reason = 'attendee_unavailable';
+                    $attendee = $event->attendees()->whereKey($certificate->attendee_id)->firstOrFail();
+                    if ($attendee->full_name !== ($certificate->issuance_snapshot['attendee_name'] ?? null)) {
+                        $reason = 'identity_changed';
+                        throw new \RuntimeException('Identity changed.');
+                    }
+                    $contact = trim((string) ($channel === 'email' ? $attendee->email : $attendee->phone));
+                    if ($contact === '') {
+                        $reason = $channel === 'email' ? 'missing_email' : 'missing_phone';
+                        throw new \RuntimeException('Missing contact.');
+                    }
+                    $reason = $channel === 'email' ? 'invalid_email' : 'invalid_phone';
+                    if ($channel === 'email') {
+                        \Illuminate\Support\Facades\Validator::make(['recipient' => $contact], ['recipient' => ['required', 'email:rfc', 'max:254']])->validate();
+                    } elseif (! preg_match('/^255[67][0-9]{8}$/D', app(SmsService::class)->normalizeRecipient($contact))) {
+                        throw new \RuntimeException('Invalid contact.');
+                    }
+                    $reason = 'reservation_or_dispatch_unconfirmed';
                     app(EventCertificateDeliveryQueue::class)->queue($actor, $event->id, $certificate->id, $channel, $activation);
                     $counts['queued']++;
-                    (clone $attempts)->where($attemptKey)->where('activation', $activation)->update(['status' => 'queued']);
+                    (clone $attempts)->where($attemptKey)->where('activation', $activation)->update(['status' => 'queued', 'reason_code' => null]);
                 } catch (Throwable $exception) {
                     // Never log raw contacts, download URLs or provider credentials.
+                    (clone $attempts)->where($attemptKey)->where('activation', $item->distribution_enabled_at)->update(['reason_code' => $reason]);
                     $counts['blocked']++;
                 }
             }
