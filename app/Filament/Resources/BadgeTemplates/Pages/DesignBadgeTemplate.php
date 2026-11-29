@@ -38,6 +38,8 @@ class DesignBadgeTemplate extends Page
 
         $this->form->fill([
             'render_mode' => data_get($record->design_config, 'render_mode', 'legacy'),
+            'print_width_mm' => data_get($config, 'canvas.print_width_mm', 80),
+            'print_height_mm' => data_get($config, 'canvas.print_height_mm', 100),
             'background_image_path' => $record->background_image_path,
             'width' => data_get($config, 'canvas.width', $record->width ?? 420),
             'height' => data_get($config, 'canvas.height', $record->height ?? 620),
@@ -149,24 +151,54 @@ class DesignBadgeTemplate extends Page
                         \Filament\Forms\Components\Select::make('render_mode')
                             ->label('Rendering mode')
                             ->options(['legacy' => 'Legacy (preserve existing output)', 'custom_v1' => 'Custom (use saved positions)'])
-                            ->default('legacy')->required()->in(['legacy', 'custom_v1'])
+                            ->default('legacy')->required()->in(['legacy', 'custom_v1'])->live()
                             ->helperText('Custom mode changes generated output. Test with a sample before regenerating existing badges.'),
                         Grid::make(2)->schema([
                             TextInput::make('width')
-                                ->label('Width')
-                                ->numeric()
+                                ->label('Canvas width')
+                                ->numeric()->integer()->minValue(100)->maxValue(5000)->live(onBlur: true)
                                 ->default(420)
                                 ->required()
                                 ->suffix('px'),
 
                             TextInput::make('height')
-                                ->label('Height')
-                                ->numeric()
+                                ->label('Canvas height')
+                                ->numeric()->integer()->minValue(100)->maxValue(5000)->live(onBlur: true)
                                 ->default(620)
                                 ->required()
                                 ->suffix('px'),
                         ]),
                     ]),
+
+                Section::make('Physical Print Size')
+                    ->description('Custom mode only. Choose the final paper size independently of canvas pixels. Match the canvas aspect ratio for edge-to-edge output; otherwise the PDF will fit the artwork with white margins.')
+                    ->schema([
+                        \Filament\Forms\Components\Select::make('print_size_preset')
+                            ->label('Print size preset')
+                            ->options([
+                                '80x100' => '80 × 100 mm — Portrait',
+                                '100x80' => '100 × 80 mm — Landscape',
+                                '54x86' => '54 × 86 mm — Portrait',
+                                '86x54' => '86 × 54 mm — Landscape',
+                                '90x120' => '90 × 120 mm — Portrait',
+                                '120x90' => '120 × 90 mm — Landscape',
+                            ])
+                            ->placeholder('Custom / current dimensions')
+                            ->dehydrated(false)
+                            ->live()
+                            ->afterStateUpdated(function ($state, $set): void {
+                                if (in_array($state, ['80x100', '100x80', '54x86', '86x54', '90x120', '120x90'], true)) {
+                                    [$width, $height] = explode('x', $state);
+                                    $set('print_width_mm', (int) $width);
+                                    $set('print_height_mm', (int) $height);
+                                }
+                            }),
+                        Grid::make(2)->schema([
+                            TextInput::make('print_width_mm')->label('Print width')->numeric()->minValue(20)->maxValue(200)->default(80)->required()->suffix('mm')->live(onBlur: true),
+                            TextInput::make('print_height_mm')->label('Print height')->numeric()->minValue(20)->maxValue(200)->default(100)->required()->suffix('mm')->live(onBlur: true),
+                        ]),
+                    ])
+                    ->visible(fn ($get): bool => $get('render_mode') === 'custom_v1'),
 
                 Section::make('Element Library')
                     ->description('Choose which badge elements should appear on this template. Position them by dragging on the preview.')
@@ -427,6 +459,8 @@ class DesignBadgeTemplate extends Page
     {
         $this->form->fill([
             'render_mode' => $this->data['render_mode'] ?? data_get($this->record->design_config, 'render_mode', 'legacy'),
+            'print_width_mm' => $this->data['print_width_mm'] ?? data_get($this->record->design_config, 'canvas.print_width_mm', 80),
+            'print_height_mm' => $this->data['print_height_mm'] ?? data_get($this->record->design_config, 'canvas.print_height_mm', 100),
             'background_image_path' => $this->record->background_image_path,
             'width' => $this->record->width ?? 420,
             'height' => $this->record->height ?? 620,
@@ -481,6 +515,18 @@ class DesignBadgeTemplate extends Page
         $previous = $this->record->design_config ?? [];
         $mode = $data['render_mode'] ?? data_get($previous, 'render_mode', 'legacy');
         abort_unless(in_array($mode, ['legacy', 'custom_v1'], true), 422);
+        $width = (int) ($data['width'] ?? 420);
+        $height = (int) ($data['height'] ?? 620);
+        if ($mode === 'custom_v1' && ($width < 100 || $height < 100 || $width > 5000 || $height > 5000 || $width * $height > 16000000)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['data.width' => 'Canvas must be between 100 and 5000 pixels per side and no more than 16 megapixels.']);
+        }
+        $printSettings = [];
+        if ($mode === 'custom_v1') {
+            $printSettings = [
+                'print_width_mm' => (float) $data['print_width_mm'],
+                'print_height_mm' => (float) $data['print_height_mm'],
+            ];
+        }
         $fixedConfig = $this->buildFixedConfig($data, $enabledElements);
         $flexibleElements = $this->buildFlexibleElements($data, $enabledElements);
 
@@ -490,7 +536,7 @@ class DesignBadgeTemplate extends Page
             'height' => (int) ($data['height'] ?? 620),
             'design_config' => array_merge($previous, $fixedConfig, [
                 'render_mode' => $mode,
-                'canvas' => array_merge($previous['canvas'] ?? [], [
+                'canvas' => array_merge($previous['canvas'] ?? [], $printSettings, [
                     'width' => (int) ($data['width'] ?? 420),
                     'height' => (int) ($data['height'] ?? 620),
                     'background_image_path' => $backgroundImagePath,
