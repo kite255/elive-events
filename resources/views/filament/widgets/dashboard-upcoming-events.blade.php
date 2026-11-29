@@ -19,7 +19,11 @@
                     <span class="elive-upcoming-status">{{ ucfirst($event->status) }}</span>
                 </div>
             @empty
-                <p class="text-sm text-gray-500 dark:text-gray-400">No upcoming events.</p>
+                <div class="elive-dashboard-empty">
+                    <span class="elive-dashboard-event-icon"><x-filament::icon icon="heroicon-o-calendar-days" class="h-5 w-5" /></span>
+                    <strong>No upcoming events</strong>
+                    <p>Your upcoming scheduled events will appear here.</p>
+                </div>
             @endforelse
         </div>
     </x-filament::section>
