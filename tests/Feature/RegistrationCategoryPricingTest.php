@@ -241,4 +241,64 @@ class RegistrationCategoryPricingTest extends TestCase
         $attendee->update(['status' => 'registered']);
         $job->handle($badges);
     }
+
+    public function test_financial_report_preserves_fees_and_isolates_overpayments_and_currencies(): void
+    {
+        $event = $this->event();
+        $category = $this->category($event, 'Students', '20000.00');
+        foreach (['Paid student', 'Unpaid student', 'Cancelled student', 'Legacy student', 'Failed student'] as $name) {
+            $this->post(route('public.registration.store', $event->slug), [
+                'full_name' => $name, 'category_id' => $category->id,
+            ])->assertSessionHasNoErrors()->assertRedirect();
+        }
+        $attendees = $event->attendees()->get()->keyBy('full_name');
+        $paid = Payment::where('attendee_id', $attendees['Paid student']->id)->sole();
+        $paid->update(['status' => Payment::STATUS_COMPLETED, 'amount' => '30000.00']);
+        $foreign = $paid->replicate();
+        $foreign->forceFill(['reference' => 'TEST-USD-REPORT', 'currency' => 'USD', 'amount' => '10.00'])->save();
+        $attendees['Cancelled student']->update(['status' => 'cancelled']);
+        $attendees['Legacy student']->forceFill([
+            'registration_fee_snapshot' => null,
+            'registration_currency_snapshot' => null,
+            'registration_price_locked_at' => null,
+        ])->save();
+        Payment::where('attendee_id', $attendees['Failed student']->id)->update(['status' => Payment::STATUS_FAILED]);
+        $category->update(['registration_fee_override' => '90000.00']);
+
+        $admin = \App\Models\User::factory()->create(['is_super_admin' => true]);
+        $rows = collect(app(\App\Services\RegistrationCategoryFinancialReport::class)->rows($event, $admin))->keyBy('currency');
+        $this->assertCount(3, $rows);
+        $this->assertSame(4, $rows['TZS']['registered']);
+        $this->assertSame(1, $rows['TZS']['paid']);
+        $this->assertSame(2, $rows['TZS']['unpaid']);
+        $this->assertSame(6000000, $rows['TZS']['expected_cents']);
+        $this->assertSame(3000000, $rows['TZS']['completed_cents']);
+        $this->assertSame(4000000, $rows['TZS']['outstanding_cents']);
+        $this->assertSame(1000, $rows['USD']['completed_cents']);
+        $this->assertSame(0, $rows['USD']['registered']);
+        $this->assertSame(1, $rows['Unknown']['unknown_price']);
+        $this->assertSame(0, $rows['Unknown']['expected_cents']);
+    }
+
+    public function test_financial_report_counts_complimentary_attendees_without_debt(): void
+    {
+        $event = $this->event();
+        $this->registeredParticipant($event, '0.00');
+        $admin = \App\Models\User::factory()->create(['is_super_admin' => true]);
+        $rows = app(\App\Services\RegistrationCategoryFinancialReport::class)->rows($event, $admin);
+        $this->assertCount(1, $rows);
+        $this->assertSame(1, $rows[0]['registered']);
+        $this->assertSame(1, $rows[0]['complimentary']);
+        $this->assertSame(0, $rows[0]['expected_cents']);
+        $this->assertSame(0, $rows[0]['completed_cents']);
+        $this->assertSame(0, $rows[0]['outstanding_cents']);
+    }
+
+    public function test_financial_report_denies_unassigned_user(): void
+    {
+        $event = $this->event();
+        $user = \App\Models\User::factory()->create(['is_super_admin' => false]);
+        $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        app(\App\Services\RegistrationCategoryFinancialReport::class)->rows($event, $user);
+    }
 }
