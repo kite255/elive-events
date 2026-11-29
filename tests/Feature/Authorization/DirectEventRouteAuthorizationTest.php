@@ -87,6 +87,61 @@ class DirectEventRouteAuthorizationTest extends TestCase
         $this->actingAs($user)->get(route('admin.events.reports.download', $event->id))->assertForbidden();
     }
 
+    public function test_badge_pdf_download_rejects_cross_event_selection(): void
+    {
+        [$event, $other] = $this->events();
+        $user = $this->member($event, User::ORGANIZATION_ROLE_ADMIN);
+        $first = Attendee::create(['event_id' => $event->id, 'full_name' => 'Allowed']);
+        $second = Attendee::create(['event_id' => $other->id, 'full_name' => 'Restricted']);
+        $this->mock(BadgeGenerationService::class)->shouldNotReceive('generateForAttendee');
+        $this->mock(\App\Services\BadgeSheetPdf::class)->shouldNotReceive('render');
+
+        $this->actingAs($user)->get(route('badges.print', [
+            'ids' => $first->id.','.$second->id, 'event_id' => $event->id, 'format' => 'pdf',
+        ]))->assertForbidden();
+    }
+
+    public function test_badge_pdf_download_rejects_gate_staff(): void
+    {
+        [$event] = $this->events();
+        $user = $this->member($event, User::ORGANIZATION_ROLE_ADMIN);
+        $user->forceFill(['is_gate_staff' => true])->save();
+        $attendee = Attendee::create(['event_id' => $event->id, 'full_name' => 'Participant']);
+        $this->mock(BadgeGenerationService::class)->shouldNotReceive('generateForAttendee');
+        $this->mock(\App\Services\BadgeSheetPdf::class)->shouldNotReceive('render');
+
+        $this->actingAs($user)->get(route('badges.print', [
+            'ids' => $attendee->id, 'event_id' => $event->id, 'format' => 'pdf',
+        ]))->assertForbidden();
+    }
+
+    public function test_badge_pdf_download_never_generates_missing_badges(): void
+    {
+        [$event] = $this->events();
+        $user = $this->member($event, User::ORGANIZATION_ROLE_ADMIN);
+        $attendee = Attendee::create(['event_id' => $event->id, 'full_name' => 'Participant', 'status' => 'registered']);
+        $this->mock(BadgeGenerationService::class)->shouldNotReceive('generateForAttendee');
+        $this->mock(\App\Services\BadgeSheetPdf::class)->shouldNotReceive('render');
+
+        $this->actingAs($user)->get(route('badges.print', [
+            'ids' => $attendee->id, 'event_id' => $event->id, 'format' => 'pdf', 'ready_only' => 0,
+        ]))->assertUnprocessable();
+        $this->assertNull($attendee->fresh()->badge_path);
+    }
+
+    public function test_badge_pdf_download_rejects_invalid_orientation(): void
+    {
+        [$event] = $this->events();
+        $user = $this->member($event, User::ORGANIZATION_ROLE_ADMIN);
+        $attendee = Attendee::create(['event_id' => $event->id, 'full_name' => 'Participant']);
+        $this->mock(BadgeGenerationService::class)->shouldNotReceive('generateForAttendee');
+        $this->mock(\App\Services\BadgeSheetPdf::class)->shouldNotReceive('render');
+
+        $this->actingAs($user)->get(route('badges.print', [
+            'ids' => $attendee->id, 'event_id' => $event->id, 'format' => 'pdf', 'orientation' => 'invalid',
+        ]))->assertUnprocessable();
+    }
+
     private function events(): array
     {
         $a = Organization::create(['name' => 'Route Organization A']);
