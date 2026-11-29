@@ -40,6 +40,35 @@ class PublicAttendeeController extends Controller
         ]);
     }
 
+    public function badge(string $token): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $attendee = Attendee::query()->where('public_token', $token)->firstOrFail();
+        abort_unless(app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee), 403);
+
+        $path = $attendee->badgePngPath();
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+
+        if (! $path || ! $disk->exists($path)) {
+            $path = $attendee->badgeSvgPath();
+        }
+
+        abort_unless($path && str_starts_with($path, 'events/'.$attendee->event_id.'/badges/')
+            && ! str_contains($path, '..') && $disk->exists($path), 404);
+
+        $mime = match (strtolower(pathinfo($path, PATHINFO_EXTENSION))) {
+            'png' => 'image/png',
+            'svg' => 'image/svg+xml',
+            default => abort(404),
+        };
+
+        return $disk->response($path, basename($path), [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
+        ]);
+    }
+
     protected function branding($event): array
     {
         $organization = $event?->organization;
