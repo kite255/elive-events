@@ -205,12 +205,21 @@ class EventForm
                             ->nullable(),
 
                         TextInput::make('venue')
-                            ->label('Event venue')
+                            ->label('Main event venue')
                             ->placeholder('Enter venue name')
                             ->helperText(
-                                'Individual days and sessions may use different venues.'
+                                'Default location. For multiple venues, assign locations to individual event days or sessions after saving the draft.'
                             )
                             ->maxLength(255),
+
+                        TextInput::make('venue_address')
+                            ->label('Main venue address')
+                            ->maxLength(255),
+
+                        TextInput::make('map_url')
+                            ->label('Main venue map link')
+                            ->url()
+                            ->maxLength(2048),
 
                         Textarea::make('description')
                             ->label('Description')
@@ -290,15 +299,6 @@ class EventForm
                             ])
                             ->collapsible()
                             ->columnSpanFull(),
-
-                        TextInput::make('venue_address')
-                            ->label('Full Venue Address')
-                            ->maxLength(255),
-
-                        TextInput::make('map_url')
-                            ->label('Google Maps Link')
-                            ->url()
-                            ->maxLength(2048),
 
                         TextInput::make('ministry_years')
                             ->label('Years of Ministry / Experience')
@@ -1025,7 +1025,7 @@ class EventForm
 
                 Section::make('Event Structure')
                     ->description(
-                        'Configure multi-day events, sessions, activities, programs, games, workshops, or performances.'
+                        'Choose the schedule and session structure. After saving the draft, use Event days and Programme to assign different venues to dates or sessions.'
                     )
                     ->schema([
                         Select::make('schedule_mode')
@@ -1123,7 +1123,7 @@ class EventForm
                     ->columns(2)
                     ->visible(
                         fn (Get $get): bool =>
-                            self::showSessions($get)
+                            $schema->getOperation() === 'create' || self::showSessions($get)
                     )
                     ->collapsible(),
 
@@ -2132,10 +2132,10 @@ class EventForm
                     ->schema([$sections[2]]),
                 Step::make('Event details')
                     ->description('Set the name, schedule and venue')
-                    ->schema([$sections[0], $sections[4]]),
+                    ->schema([$sections[0], $sections[4], $sections[7]]),
                 Step::make('Admission and features')
                     ->description('Configure registration and ticketing')
-                    ->schema([$admission, $sections[8], $sections[5], $sections[7], $sections[3], $sections[11], $sections[12], $sections[6], $sections[13]]),
+                    ->schema([$admission, $sections[8], $sections[5], $sections[3], $sections[11], $sections[12], $sections[6], $sections[13]]),
                 Step::make('Appearance and communication')
                     ->description('Customize the public experience')
                     ->schema([$sections[14], $sections[1], $sections[15], $sections[9], $sections[10]]),
