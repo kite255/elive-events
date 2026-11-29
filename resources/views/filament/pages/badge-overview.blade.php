@@ -63,6 +63,18 @@
                         </x-filament::dropdown.list>
                     </x-filament::dropdown>
                     <x-filament::button size="sm" color="info" icon="heroicon-o-printer" wire:click="printSelected({{ $selectedEvent->id }})" wire:loading.attr="disabled">Print Selected</x-filament::button>
+                    <x-filament::dropdown placement="bottom-end">
+                        <x-slot name="trigger">
+                            <x-filament::button size="sm" color="gray" icon="heroicon-o-paper-airplane">Resend Selected</x-filament::button>
+                        </x-slot>
+                        <x-filament::dropdown.list>
+                            @foreach (['email' => 'Email', 'sms' => 'SMS', 'whatsapp' => 'WhatsApp'] as $channel => $label)
+                                <x-filament::dropdown.list.item wire:click="resendSelected({{ $selectedEvent->id }}, '{{ $channel }}')" wire:confirm="Request badge resend via {{ $label }} for {{ count($selectedAttendees) }} selected attendees? Missing badges, unavailable channels and recent requests will be skipped." wire:loading.attr="disabled">
+                                    {{ $label }}
+                                </x-filament::dropdown.list.item>
+                            @endforeach
+                        </x-filament::dropdown.list>
+                    </x-filament::dropdown>
                     <x-filament::button size="sm" color="gray" wire:click="clearSelection">Clear selection</x-filament::button>
                 </div>
             @endif
