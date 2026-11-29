@@ -128,8 +128,63 @@ class EventForm
 
     public static function configure(Schema $schema): Schema
     {
+        $venue = Section::make('Venue')
+            ->schema([
+                        TextInput::make('venue')
+                            ->label('Venue name')
+                            ->placeholder('Enter venue name')
+                            ->helperText(
+                                'Additional venues can be assigned after creation.'
+                            )
+                            ->maxLength(255),
+
+                        TextInput::make('venue_address')
+                            ->label('Venue address')
+                            ->maxLength(255),
+
+                        TextInput::make('map_url')
+                            ->label('Map link (optional)')
+                            ->columnSpanFull()
+                            ->placeholder('https://maps.google.com/...')
+                            ->url()
+                            ->maxLength(2048),
+
+            ])
+            ->columns(2);
+
+        $schedule = Section::make('Date and time')
+            ->schema([
+                        Select::make('schedule_mode')
+                            ->label('Schedule type')
+                            ->options([
+                                'single_day' =>
+                                    'Single-day Event',
+
+                                'multi_day' =>
+                                    'Multi-day Event',
+                            ])
+                            ->default('single_day')
+                            ->required()
+                            ->live()
+                            ->native(false)
+                            ->columnSpanFull(),
+
+                        DateTimePicker::make('starts_at')
+                            ->label('Start date & time')
+                            ->required(fn (string $operation): bool => $operation === 'create')
+                            ->seconds(false),
+
+                        DateTimePicker::make('ends_at')
+                            ->label('End date & time')
+                            ->required(fn (string $operation, Get $get): bool => $operation === 'create' && $get('schedule_mode') === 'multi_day')
+                            ->seconds(false)
+                            ->afterOrEqual('starts_at'),
+
+            ])
+            ->columns(2);
+
         $sections = [
-                Section::make('Event information')
+                Section::make('Basic information')
                     ->description(
                         'Provide the basic information about your event.'
                     )
@@ -214,23 +269,6 @@ class EventForm
                                         : null
                             )
                             ->nullable(),
-
-                        TextInput::make('venue')
-                            ->label('Main event venue')
-                            ->placeholder('Enter venue name')
-                            ->helperText(
-                                'Default location. For multiple venues, assign locations to individual event days or sessions after saving the draft.'
-                            )
-                            ->maxLength(255),
-
-                        TextInput::make('venue_address')
-                            ->label('Main venue address')
-                            ->maxLength(255),
-
-                        TextInput::make('map_url')
-                            ->label('Main venue map link')
-                            ->url()
-                            ->maxLength(2048),
 
                         Textarea::make('description')
                             ->label('Description')
@@ -689,20 +727,11 @@ class EventForm
                     )
                     ->collapsible(),
 
-                Section::make('Schedule and capacity')
+                Section::make('Capacity and status')
                     ->description(
-                        'Configure when the event takes place and its attendance limit.'
+                        'Set the overall attendance limit and public availability display.'
                     )
                     ->schema([
-                        DateTimePicker::make('starts_at')
-                            ->label('Start Date & Time')
-                            ->seconds(false),
-
-                        DateTimePicker::make('ends_at')
-                            ->label('End Date & Time')
-                            ->seconds(false)
-                            ->afterOrEqual('starts_at'),
-
                         TextInput::make('capacity')
                             ->label('Overall capacity')
                             ->placeholder('Optional')
@@ -976,23 +1005,9 @@ class EventForm
 
                 Section::make('Event Structure')
                     ->description(
-                        'Choose the schedule and session structure. After saving the draft, use Event days and Programme to assign different venues to dates or sessions.'
+                        'Configure day selection and session participation. Add individual days and sessions after creating the draft.'
                     )
                     ->schema([
-                        Select::make('schedule_mode')
-                            ->label('Schedule Mode')
-                            ->options([
-                                'single_day' =>
-                                    'Single-day Event',
-
-                                'multi_day' =>
-                                    'Multi-day Event',
-                            ])
-                            ->default('single_day')
-                            ->required()
-                            ->live()
-                            ->native(false),
-
                         Toggle::make(
                             'registration_allow_day_selection'
                         )
@@ -2042,7 +2057,7 @@ class EventForm
                     ->tabs([
                         Tab::make('General')
                             ->icon('heroicon-o-calendar-days')
-                            ->schema([$sections[2], $sections[0], $sections[4]]),
+                            ->schema([$sections[2], $sections[0], $schedule, $venue, $sections[4]]),
                         Tab::make('Registration')
                             ->icon('heroicon-o-clipboard-document-list')
                             ->schema([$sections[8], $registrationMessages, $sections[11], $sections[15]]),
@@ -2139,10 +2154,10 @@ class EventForm
                     ->schema([$sections[2]]),
                 Step::make('Event details')
                     ->description('Set the name, schedule and venue')
-                    ->schema([$sections[0], $sections[4], $sections[7]]),
+                    ->schema([$sections[0], $schedule, $venue]),
                 Step::make('Admission and features')
                     ->description('Configure registration and ticketing')
-                    ->schema([$admission, self::advancedFeaturesToggle(), $sections[8], $sections[5], $sections[3], $sections[11], $sections[12], $sections[6], $sections[13]]),
+                    ->schema([$admission, $sections[4], self::advancedFeaturesToggle(), $sections[7], $sections[8], $sections[5], $sections[3], $sections[11], $sections[12], $sections[6], $sections[13]]),
                 Step::make('Appearance and communication')
                     ->description('Customize the public experience')
                     ->schema([$sections[14], $sections[1], $registrationMessages, $sections[15], $sections[9], $sections[10], $draftNotice]),
