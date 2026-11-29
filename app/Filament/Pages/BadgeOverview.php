@@ -296,7 +296,7 @@ class BadgeOverview extends Page
                         ->where('purpose', \App\Models\CommunicationLog::PURPOSE_BADGE_RESEND)
                         ->where('channel', $channel)
                         ->where(function ($query) {
-                            $query->where('status', \App\Models\CommunicationLog::STATUS_QUEUED)
+                            $query->whereIn('status', [\App\Models\CommunicationLog::STATUS_PENDING, \App\Models\CommunicationLog::STATUS_QUEUED, \App\Models\CommunicationLog::STATUS_SENDING])
                                 ->orWhere('created_at', '>=', now()->subMinute());
                         })->exists();
                     if ($recent) {
@@ -370,7 +370,25 @@ class BadgeOverview extends Page
                 ->orderBy('full_name')->orderBy('id')->paginate(15);
         }
 
+        $latestResends = collect();
+        if ($event && $badges && $badges->isNotEmpty()) {
+            $latestIds = \App\Models\CommunicationLog::query()
+                ->where('event_id', $event->id)
+                ->whereIn('attendee_id', $badges->getCollection()->modelKeys())
+                ->where('purpose', \App\Models\CommunicationLog::PURPOSE_BADGE_RESEND)
+                ->whereIn('channel', ['email', 'sms', 'whatsapp'])
+                ->groupBy('attendee_id', 'channel')
+                ->selectRaw('MAX(id) as id');
+
+            $latestResends = \App\Models\CommunicationLog::query()
+                ->where('event_id', $event->id)
+                ->whereIn('id', $latestIds)
+                ->get(['id', 'attendee_id', 'channel', 'status', 'created_at', 'updated_at', 'sent_at', 'delivered_at', 'failed_at', 'error'])
+                ->groupBy('attendee_id');
+        }
+
         return [
+            'latestResends' => $latestResends,
             'badges' => $badges,
             'categories' => $categories,
             'badgeTypes' => $badgeTypes,
