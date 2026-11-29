@@ -32,6 +32,10 @@ class BadgePrintController extends Controller
             fn (Attendee $attendee): bool => $attendee->event?->canManageBadgesBy($user) === true
         ), 403);
 
+        abort_unless($attendees->every(fn (Attendee $attendee): bool =>
+            app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee)), 422,
+            'All attendees must be eligible before printing badges.');
+
         foreach ($attendees as $attendee) {
             if (blank($attendee->badge_path)) {
                 $badgeGenerationService->generateForAttendee($attendee);
