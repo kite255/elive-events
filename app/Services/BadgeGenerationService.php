@@ -537,6 +537,36 @@ SVG;
     |--------------------------------------------------------------------------
     */
 
+    /**
+     * Render the selected template in memory. No badge state, storage, QR token,
+     * or automatic communications are changed by a preview.
+     */
+    public function previewPng(BadgeTemplate $template, Attendee $attendee): string
+    {
+        if ($attendee->exists && (! $template->event_id || (int) $template->event_id !== (int) $attendee->event_id)) {
+            throw new RuntimeException('Attendee is outside the template event.');
+        }
+
+        $layout = $this->resolveLayout($template);
+        $width = (int) data_get($layout, 'canvas.width', $template->width ?: 1638);
+        $height = (int) data_get($layout, 'canvas.height', $template->height ?: 2048);
+
+        if ($width < 100 || $height < 100 || $width > 5000 || $height > 5000 || $width * $height > 16000000) {
+            throw new RuntimeException('Preview canvas dimensions are invalid.');
+        }
+
+        return $this->generatePngBadge(
+            attendee: $attendee,
+            layout: $layout,
+            pngPath: '',
+            width: $width,
+            height: $height,
+            backgroundImagePath: $template->backgroundImagePath(),
+            backgroundColor: $template->background_color ?: '#FFFFFF',
+            preview: true,
+        );
+    }
+
     protected function generatePngBadge(
         Attendee $attendee,
         array $layout,
@@ -544,7 +574,8 @@ SVG;
         int $width,
         int $height,
         ?string $backgroundImagePath,
-        string $backgroundColor
+        string $backgroundColor,
+        bool $preview = false
     ): string {
         if (
             ! class_exists(
@@ -849,27 +880,34 @@ SVG;
                     true
                 )
             ) {
-                $qrPath =
-                    sprintf(
-                        'events/%s/qr-codes/attendee-%s.svg',
-                        $attendee->event_id,
-                        $attendee->id
-                    );
+                if ($preview) {
+                    // Deliberately not a check-in URL or a real attendee token.
+                    $qrSvg = (string) QrCode::format('svg')->size(500)->margin(0)
+                        ->generate('eLive Events — SAMPLE PREVIEW ONLY — NOT VALID FOR CHECK-IN');
+                } else {
+                    $qrPath =
+                        sprintf(
+                            'events/%s/qr-codes/attendee-%s.svg',
+                            $attendee->event_id,
+                            $attendee->id
+                        );
 
-                if (
-                    ! Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->exists(
-                        $qrPath
-                    )
-                ) {
-                    throw new RuntimeException(
-                        'The attendee QR code could not be found for PNG generation.'
-                    );
+                    if (
+                        ! Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->exists(
+                            $qrPath
+                        )
+                    ) {
+                        throw new RuntimeException(
+                            'The attendee QR code could not be found for PNG generation.'
+                        );
+                    }
+
+                    $qrSvg =
+                        Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->get(
+                            $qrPath
+                        );
+
                 }
-
-                $qrSvg =
-                    Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->get(
-                        $qrPath
-                    );
 
                 /*
                 |--------------------------------------------------------------------------
@@ -1064,6 +1102,10 @@ SVG;
                 throw new RuntimeException(
                     'Imagick returned an empty PNG badge.'
                 );
+            }
+
+            if ($preview) {
+                return $png;
             }
 
             /*
