@@ -469,8 +469,9 @@ class PublicRegistrationController extends Controller
         ]);
 
         $attendee->load([
-            'eventDays',
+            'eventDays.event',
             'eventSessions.eventDay',
+            'eventSessions.event',
             'merchandiseSelections.merchandise',
             'merchandiseSelections.variant',
         ]);
@@ -1354,6 +1355,7 @@ class PublicRegistrationController extends Controller
         Event $event
     ): Collection {
         return $event->days()
+            ->with('event')
             ->where('status', 'active')
             ->where('is_registration_open', true)
             ->orderBy('display_order')
@@ -1384,7 +1386,7 @@ class PublicRegistrationController extends Controller
             ->where('status', EventSession::STATUS_ACTIVE)
             ->where('requires_registration', true)
             ->where('registration_is_open', true)
-            ->with('eventDay')
+            ->with(['eventDay', 'event'])
             ->withCount([
                 'registeredAttendees as registered_attendees_count',
             ])
