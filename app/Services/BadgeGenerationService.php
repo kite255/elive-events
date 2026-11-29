@@ -2480,6 +2480,35 @@ SVG;
     protected function resolveLayout(
         BadgeTemplate $template
     ): array {
+        if (data_get($template->design_config, 'render_mode') === 'custom_v1') {
+            $layout = $template->design_config;
+            $width = (int) data_get($layout, 'canvas.width', $template->width);
+            $height = (int) data_get($layout, 'canvas.height', $template->height);
+            if ($width < 100 || $height < 100 || $width > 5000 || $height > 5000 || $width * $height > 16000000) {
+                throw new RuntimeException('Custom badge canvas dimensions are invalid.');
+            }
+
+            // Designer text positions are centres; renderers expect baselines.
+            foreach (['name', 'category', 'organization', 'position', 'badge_number'] as $key) {
+                $config = (array) data_get($layout, $key, []);
+                $fontSize = max(1, (int) ($config['font_size'] ?? 14));
+                $config['y'] = (int) ($config['y'] ?? 0) + (int) round($fontSize * 0.35);
+                $config['width'] = max(100, (int) ($config['width'] ?? ($width - 40)));
+                $config['min_font_size'] = min($fontSize, (int) ($config['min_font_size'] ?? max(1, (int) round($fontSize * 0.6))));
+                data_set($layout, $key, $config);
+            }
+
+            // Designer QR coordinates are top-left; renderer X is centre.
+            $size = max(20, (int) data_get($layout, 'qr_code.size', 120));
+            data_set($layout, 'qr_code.x', (int) data_get($layout, 'qr_code.x', 0) + (int) round($size / 2));
+            data_set($layout, 'qr_code.size', $size);
+            data_set($layout, 'qr_code.padding', (int) data_get($layout, 'qr_code.padding', max(4, (int) round($size * 0.10))));
+            data_set($layout, 'qr_code.visible', in_array('qr_code', (array) data_get($layout, 'enabled_elements', []), true)
+                && (bool) data_get($layout, 'qr_code.visible', true));
+
+            return $layout;
+        }
+
         $layout =
             $template
                 ->getDesignConfigWithDefaults();
