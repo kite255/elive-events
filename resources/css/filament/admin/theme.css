@@ -640,3 +640,65 @@
     .fi-sidebar .fi-sidebar-item-button,
     .fi-sidebar .fi-sidebar-group-button { min-height: 2.75rem; }
 }
+
+/* Dashboard composition: scoped to the existing dashboard widget hooks. */
+.elive-dashboard-welcome {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 1.25rem;
+    padding: 1.25rem;
+    border-radius: var(--elive-radius-card);
+    background: var(--elive-navy);
+    color: #fff;
+}
+.elive-dashboard-welcome-copy { min-width: 0; }
+.elive-dashboard-welcome-copy h2 { font-size: 1.5rem; line-height: 1.25; font-weight: 700; margin-block: .25rem; }
+.elive-dashboard-welcome-copy p { color: #e7ecff; font-size: .875rem; }
+.elive-dashboard-welcome-copy .elive-dashboard-eyebrow { color: #bae6fd; font-size: .75rem; font-weight: 600; }
+.elive-dashboard-welcome .elive-dashboard-toolbar { align-items: end; }
+.elive-dashboard-welcome .elive-dashboard-toolbar > label { flex-basis: 100%; color: #e7ecff; }
+.elive-dashboard-welcome .elive-dashboard-primary.fi-btn { background: #007AB2; border-color: #007AB2; }
+.elive-dashboard-welcome .elive-dashboard-primary.fi-btn:hover { background: #00628f; }
+.elive-dashboard-section-title { font-size: 1rem; font-weight: 600; margin-block: .5rem .75rem; }
+.elive-operations-overview .elive-overview-stat {
+    padding: 1rem;
+    gap: .5rem;
+    min-height: 7rem;
+    border-radius: var(--elive-radius-card);
+    box-shadow: var(--elive-shadow-card);
+}
+.elive-dashboard-stat-icon, .elive-dashboard-event-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: .625rem;
+    color: #007AB2;
+    background: #eaf5fb;
+}
+.dark :is(.elive-dashboard-stat-icon, .elive-dashboard-event-icon) { background: #19354b; color: #7dd3fc; }
+.elive-operations-overview .elive-overview-value { font-size: 1.625rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.elive-dashboard-revenue-panel { padding: 1rem; height: 100%; }
+.elive-dashboard-panel-description { color: var(--elive-muted); font-size: .8125rem; margin-top: .25rem; }
+.elive-dashboard-currency-row { padding: .75rem 0; border-bottom: 1px solid var(--elive-border); }
+.elive-dashboard-event-details { min-width: 0; display: grid; gap: .25rem; }
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-dashboard-upcoming-panel .elive-upcoming-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding-block: .875rem;
+}
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-dashboard-upcoming-panel .elive-upcoming-name { grid-column: auto; }
+@media (min-width: 1024px) {
+    :is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-widgets:not(:has(.elive-dashboard-revenue-panel)) > .fi-wi:has(.elive-dashboard-upcoming-panel) { grid-column: 1 / -1; }
+}
+@media (max-width: 900px) {
+    .elive-dashboard-welcome { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+}
+@media (max-width: 480px) {
+    .elive-dashboard-welcome { padding: 1rem; }
+    .elive-dashboard-welcome .elive-dashboard-primary { width: 100%; }
+    :is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-dashboard-upcoming-panel .elive-upcoming-row { grid-template-columns: auto minmax(0, 1fr); }
+    .elive-dashboard-upcoming-panel .elive-upcoming-status { grid-column: 2; }
+}
