@@ -362,11 +362,10 @@ class PaymentFulfillmentService
             throw new RuntimeException('Registration is no longer eligible for fulfillment. Payment requires manual reconciliation.');
         }
 
-        $settings = $event->paymentSetting;
-
+        // A verified registration payment must repair missing automatic badges,
+        // regardless of whether earlier badge release was permitted.
         if (
             $event->registration_auto_generate_badge
-            && (! $settings || $settings->payment_required_before_badge)
             && (blank($attendee->badge_path) || ! Storage::disk('public')->exists($attendee->badge_path))
         ) {
             $this->badgeGenerationService->generateForAttendee($attendee);
