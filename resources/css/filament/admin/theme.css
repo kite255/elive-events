@@ -741,3 +741,27 @@
 .fi-btn.elive-dashboard-secondary:hover { border-color: var(--elive-blue); }
 .fi-btn.elive-dashboard-secondary:focus-visible { outline: 2px solid var(--elive-blue); outline-offset: 2px; }
 .elive-dashboard-upcoming-panel { height: 100%; }
+
+/* Event workspace overview: scoped to the overview page, not module forms. */
+:root:not(.dark) .fi-main:has(.elive-workspace-overview) { background: #fff; }
+.elive-workspace-overview { gap: 1rem; }
+.elive-workspace-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem; background: var(--elive-surface); border: 1px solid var(--elive-border); border-radius: var(--elive-radius-card); }
+.elive-workspace-summary-copy { display: grid; gap: .625rem; min-width: 0; }
+.elive-workspace-status, .elive-workspace-meta { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; font-size: .875rem; }
+.elive-workspace-status { font-weight: 600; }
+.elive-workspace-meta { color: var(--elive-muted); }
+.elive-workspace-meta > span { display: inline-flex; align-items: center; gap: .375rem; min-width: 0; overflow-wrap: anywhere; }
+.elive-workspace-meta .fi-icon { width: 1rem; height: 1rem; flex-shrink: 0; }
+.fi-btn.elive-workspace-settings-button { background: #007AB2; color: #fff; }
+.fi-btn.elive-workspace-settings-button:hover { background: #00638f; }
+.fi-btn.elive-workspace-settings-button .fi-icon { color: #fff; }
+.elive-workspace-overview .elive-overview-stat { min-height: 6rem; gap: .375rem; padding: .875rem; }
+.elive-workspace-shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .75rem; }
+.elive-workspace-shortcut { display: flex; align-items: center; gap: .75rem; min-width: 0; border: 1px solid var(--elive-border); border-radius: var(--elive-radius-card); padding: .875rem; background: var(--elive-surface); color: inherit; text-decoration: none; }
+.elive-workspace-shortcut:hover { border-color: var(--elive-blue); }
+.elive-workspace-shortcut:focus-visible { outline: 2px solid var(--elive-blue); outline-offset: 2px; }
+.elive-workspace-shortcut-copy { display: grid; gap: .25rem; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.elive-workspace-shortcut-copy strong { font-size: .875rem; font-weight: 600; }
+.elive-workspace-shortcut-copy > span { color: var(--elive-muted); font-size: .8125rem; }
+.elive-workspace-shortcut-arrow { width: 1rem; height: 1rem; color: var(--elive-muted); flex-shrink: 0; }
+@media (max-width: 640px) { .elive-workspace-summary { align-items: stretch; } .elive-workspace-summary-copy { width: 100%; } .elive-workspace-overview .elive-overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
