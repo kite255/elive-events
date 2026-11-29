@@ -15,17 +15,20 @@ final class EventCertificateDelivery
     /**
      * Reserve one delivery per channel. This does not dispatch or send a message.
      */
-    public function reserve(User $user, int $eventId, int $certificateId, string $channel): int
+    public function reserve(User $user, int $eventId, int $certificateId, string $channel, ?string $activation = null): int
     {
         $access = app(EventCertificateAccess::class);
         $access->authorize($user, $eventId);
         Validator::make(['channel' => $channel], ['channel' => ['required', 'in:email,sms']])->validate();
 
-        return DB::transaction(function () use ($access, $user, $eventId, $certificateId, $channel): int {
+        return DB::transaction(function () use ($access, $user, $eventId, $certificateId, $channel, $activation): int {
             Event::query()->whereKey($eventId)->lockForUpdate()->firstOrFail();
             $event = $access->authorize($user, $eventId);
             $certificate = $event->certificates()->whereKey($certificateId)->lockForUpdate()->firstOrFail();
             abort_unless($certificate->status === EventCertificate::STATUS_ISSUED && $certificate->issued_at && $certificate->pdf_path, 422, 'Only issued certificates can be delivered.');
+            if ($activation !== null) {
+                abort_unless(app(EventCertificateDistributionPolicy::class)->allows($event, $certificate, $user, $channel, $activation), 422);
+            }
             $attendee = $event->attendees()->whereKey($certificate->attendee_id)->lockForUpdate()->firstOrFail();
             abort_unless($attendee->full_name === ($certificate->issuance_snapshot['attendee_name'] ?? null), 422, 'Attendee identity changed after issuance.');
             $recipient = trim((string) ($channel === 'email' ? $attendee->email : $attendee->phone));
@@ -44,6 +47,7 @@ final class EventCertificateDelivery
                 'event_certificate_id' => $certificateId,
                 'actor_id' => $user->id,
                 'channel' => $channel,
+                'distribution_activation' => $activation,
                 'recipient_encrypted' => Crypt::encryptString($recipient),
                 'recipient_hash' => hash_hmac('sha256', $recipient, (string) config('app.key')),
                 'status' => 'queued',
