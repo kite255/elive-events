@@ -1800,11 +1800,21 @@ class EventForm
                                     )
                             ),
 
+                        Select::make('registration_pricing_mode')
+                            ->label('Registration pricing method')
+                            ->options(['fixed' => 'Fixed event fee', 'category' => 'Category-based fees'])
+                            ->default('fixed')
+                            ->required()
+                            ->rules(['in:fixed,category'])
+                            ->native(false)
+                            ->visible(fn (Get $get): bool => config('registration.category_pricing_enabled') && (bool) $get('payments_enabled'))
+                            ->helperText('Configure individual fees under Participant Types after saving the event.'),
+
                         TextInput::make(
                             'registration_fee'
                         )
                             ->label('Default Registration Fee')
-                            ->helperText('Fixed pricing is active. Category fee overrides can be prepared under Participant Types; they do not affect current charges.')
+                            ->helperText('The default fee applies to fixed pricing and categories without an override.')
                             ->prefix(
                                 fn (Get $get): string =>
                                     (string) (
