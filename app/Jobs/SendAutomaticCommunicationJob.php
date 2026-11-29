@@ -905,18 +905,10 @@ class SendAutomaticCommunicationJob implements ShouldQueue
 
             try {
                 if (
-                    Storage::disk(
-                        'public'
-                    )->exists(
-                        $normalizedBadgePath
-                    )
+                    \App\Services\BadgeStorage::exists($normalizedBadgePath)
                 ) {
                     $badgeAbsolutePath =
-                        Storage::disk(
-                            'public'
-                        )->path(
-                            $normalizedBadgePath
-                        );
+                        \App\Services\BadgeStorage::diskFor($normalizedBadgePath)->path($normalizedBadgePath);
 
                     $extension =
                         pathinfo(
