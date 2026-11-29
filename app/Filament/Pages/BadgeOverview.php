@@ -23,8 +23,22 @@ class BadgeOverview extends Page
     public string $search = '';
     public string $badgeFilter = 'all';
     public array $selectedAttendees = [];
+    public string $categoryFilter = 'all';
+    public string $badgeTypeFilter = 'all';
 
-    public function updatedEventId(): void { $this->selectedAttendees = []; $this->resetPage(); }
+    public function updatedEventId(): void { $this->categoryFilter = 'all'; $this->badgeTypeFilter = 'all'; $this->selectedAttendees = []; $this->resetPage(); }
+    public function updatedCategoryFilter(): void { $this->clearSelection(); $this->resetPage(); }
+    public function updatedBadgeTypeFilter(): void { $this->clearSelection(); $this->resetPage(); }
+
+    public function resetFilters(): void
+    {
+        $this->search = '';
+        $this->badgeFilter = 'all';
+        $this->categoryFilter = 'all';
+        $this->badgeTypeFilter = 'all';
+        $this->clearSelection();
+        $this->resetPage();
+    }
     public function updatedSearch(): void { $this->selectedAttendees = []; $this->resetPage(); }
     public function updatedBadgeFilter(): void { $this->selectedAttendees = []; $this->resetPage(); }
 
@@ -329,10 +343,22 @@ class BadgeOverview extends Page
         }
 
         abort_unless(in_array($this->badgeFilter, ['all', 'generated', 'printed', 'failed', 'missing'], true), 422);
+        $categories = $event ? $event->attendeeCategories()->orderBy('name')->pluck('name', 'id') : collect();
+        $badgeTypes = $event ? $event->badgeTypes()->orderBy('name')->pluck('name', 'id') : collect();
+
+        abort_unless(in_array($this->categoryFilter, ['all', 'none'], true)
+            || (ctype_digit($this->categoryFilter) && $categories->has((int) $this->categoryFilter)), 422);
+        abort_unless(in_array($this->badgeTypeFilter, ['all', 'none'], true)
+            || (ctype_digit($this->badgeTypeFilter) && $badgeTypes->has((int) $this->badgeTypeFilter)), 422);
+
         $badges = null;
         if ($event) {
             $badges = Attendee::query()->where('event_id', $event->id)
-                ->with(['event.paymentSetting', 'category'])
+                ->with(['event.paymentSetting', 'category', 'badgeType'])
+                ->when($this->categoryFilter === 'none', fn ($q) => $q->whereNull('category_id'))
+                ->when(ctype_digit($this->categoryFilter), fn ($q) => $q->where('category_id', (int) $this->categoryFilter))
+                ->when($this->badgeTypeFilter === 'none', fn ($q) => $q->whereNull('badge_type_id'))
+                ->when(ctype_digit($this->badgeTypeFilter), fn ($q) => $q->where('badge_type_id', (int) $this->badgeTypeFilter))
                 ->when($this->badgeFilter === 'generated', fn ($q) => $q->whereNotNull('badge_path')->where('badge_path', '!=', ''))
                 ->when(in_array($this->badgeFilter, ['printed', 'failed'], true), fn ($q) => $q->where('badge_status', $this->badgeFilter))
                 ->when($this->badgeFilter === 'missing', fn ($q) => $q->where(fn ($sub) => $sub->whereNull('badge_path')->orWhere('badge_path', '')))
@@ -346,6 +372,8 @@ class BadgeOverview extends Page
 
         return [
             'badges' => $badges,
+            'categories' => $categories,
+            'badgeTypes' => $badgeTypes,
             'events' => $events,
             'selectedEvent' => $event,
             'stats' => $stats,
