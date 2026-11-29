@@ -45,7 +45,7 @@ class AttendeeCategoriesRelationManager extends RelationManager
                     ->label('Participant Type')
                     ->required()
                     ->maxLength(255)
-                    ->placeholder('e.g. Church Member'),
+                    ->placeholder('e.g. Delegate, Speaker, Invited VIP'),
 
                 Select::make('group_name')
                     ->label('Category Group')
@@ -85,7 +85,7 @@ class AttendeeCategoriesRelationManager extends RelationManager
                     ),
 
                 TextInput::make('registration_fee_override')
-                    ->label('Category registration fee')
+                    ->label('Registration fee override')
                     ->numeric()
                     ->minValue(0)
                     ->maxValue(999999999999.99)
@@ -93,17 +93,19 @@ class AttendeeCategoriesRelationManager extends RelationManager
                     ->nullable()
                     ->rules(['decimal:0,2'])
                     ->prefix(fn (): string => $this->getOwnerRecord()->paymentCurrency())
-                    ->helperText('Leave blank to inherit the event fee; enter 0 for complimentary registration. Saved for future category pricing; fixed pricing remains active.')
+                    ->helperText(fn (): string => config('registration.category_pricing_enabled') && $this->getOwnerRecord()->paymentSetting?->registration_pricing_mode === 'category'
+                        ? 'Leave blank to use the default fee. Enter 0 for complimentary registration.'
+                        : 'Fixed pricing is active. This override is not applied until category pricing is enabled.')
                     ->visible(fn (): bool => $this->getOwnerRecord()->paymentsAreEnabled()),
 
                 ColorPicker::make('color')
                     ->label('Category Color'),
 
                 Toggle::make('is_public')
-                    ->label('Publicly Selectable')
+                    ->label('Available on public registration')
                     ->default(true)
                     ->helperText(
-                        'Allow this participant type to appear on the public registration form.'
+                        'Turn off for organizer-managed categories, such as invited VIPs, speakers and staff. This does not send an invitation.'
                     ),
 
                 Toggle::make('is_active')
@@ -150,7 +152,7 @@ class AttendeeCategoriesRelationManager extends RelationManager
                     ->sortable(),
 
                 TextColumn::make('registration_fee_override')
-                    ->label('Category fee (planned)')
+                    ->label(fn (): string => config('registration.category_pricing_enabled') && $this->getOwnerRecord()->paymentSetting?->registration_pricing_mode === 'category' ? 'Category fee' : 'Inactive fee override')
                     ->formatStateUsing(fn ($state): string => (float) $state === 0.0
                         ? 'Complimentary'
                         : $this->getOwnerRecord()->paymentCurrency().' '.number_format((float) $state, 2))
