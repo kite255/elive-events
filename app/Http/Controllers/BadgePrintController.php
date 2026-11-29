@@ -6,6 +6,7 @@ use App\Models\Attendee;
 use App\Models\User;
 use App\Services\BadgeGenerationService;
 use App\Services\BadgePrintLayout;
+use App\Services\BadgePrintDimensions;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -67,12 +68,13 @@ class BadgePrintController extends Controller
         $badges = [];
 
         foreach ($attendees as $attendee) {
-            $width = $attendee->badge_print_width_mm;
-            $height = $attendee->badge_print_height_mm;
-            if (! is_numeric($width) || ! is_numeric($height) || (float) $width <= 0 || (float) $height <= 0) {
+            $dimensions = app(BadgePrintDimensions::class)->resolve($attendee);
+            if ($dimensions === null) {
                 $unknown[] = $attendee;
                 continue;
             }
+            $width = $dimensions['width'];
+            $height = $dimensions['height'];
             $url = $attendee->badgePngUrl();
             abort_unless(filled($url), 422, 'A selected badge PNG is unavailable.');
             $badges[] = ['width' => (float) $width, 'height' => (float) $height, 'url' => $url, 'name' => $attendee->full_name];
