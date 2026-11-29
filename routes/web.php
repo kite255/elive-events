@@ -717,6 +717,10 @@ Route::get(
     'public.attendees.show'
 );
 
+Route::get('/a/{token}/badge', [PublicAttendeeController::class, 'badge'])
+    ->middleware('throttle:60,1')
+    ->name('public.attendees.badge');
+
 /*
 |--------------------------------------------------------------------------
 | Event Registration URL
