@@ -205,7 +205,7 @@ class DesignBadgeTemplate extends Page
                 Section::make('Element Library')
                     ->description('Choose which badge elements should appear on this template. Position them by dragging on the preview.')
                     ->schema([
-                        CheckboxList::make('enabled_elements')
+                        CheckboxList::make('enabled_elements')->live()
                             ->label('Visible Elements')
                             ->options($this->elementOptions())
                             ->columns(2)
@@ -227,19 +227,19 @@ class DesignBadgeTemplate extends Page
                     ->description('Style the attendee name. Drag it on the preview to change position.')
                     ->schema([
                         Grid::make(2)->schema([
-                            TextInput::make('name_font_size')
+                            TextInput::make('name_font_size')->live(onBlur: true)
                                 ->label('Font Size')
                                 ->numeric()->integer()->minValue(1)->maxValue(500)
                                 ->required(),
 
-                            ColorPicker::make('name_color')
+                            ColorPicker::make('name_color')->live()
                                 ->label('Color'),
-                            \Filament\Forms\Components\Select::make('name_font_family')->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
-                            \Filament\Forms\Components\Select::make('name_font_weight')->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
-                            \Filament\Forms\Components\Select::make('name_align')->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
-                            \Filament\Forms\Components\Toggle::make('name_uppercase')->label('Uppercase')->default(true),
-                            TextInput::make('name_max_width')->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
-                            TextInput::make('name_min_font_size')->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
+                            \Filament\Forms\Components\Select::make('name_font_family')->live()->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
+                            \Filament\Forms\Components\Select::make('name_font_weight')->live()->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
+                            \Filament\Forms\Components\Select::make('name_align')->live()->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
+                            \Filament\Forms\Components\Toggle::make('name_uppercase')->live()->label('Uppercase')->default(true),
+                            TextInput::make('name_max_width')->live(onBlur: true)->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
+                            TextInput::make('name_min_font_size')->live(onBlur: true)->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
                         ]),
                     ])
                     ->extraAttributes([
@@ -251,21 +251,21 @@ class DesignBadgeTemplate extends Page
                     ->description('Style the category label. Drag it on the preview to change position.')
                     ->schema([
                         Grid::make(3)->schema([
-                            TextInput::make('category_font_size')
+                            TextInput::make('category_font_size')->live(onBlur: true)
                                 ->label('Font Size')
                                 ->numeric()->integer()->minValue(1)->maxValue(500)
                                 ->required(),
 
-                            ColorPicker::make('category_color')
+                            ColorPicker::make('category_color')->live()
                                 ->label('Text Color'),
-                            \Filament\Forms\Components\Select::make('category_font_family')->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
-                            \Filament\Forms\Components\Select::make('category_font_weight')->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
-                            \Filament\Forms\Components\Select::make('category_align')->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
-                            \Filament\Forms\Components\Toggle::make('category_uppercase')->label('Uppercase')->default(true),
-                            TextInput::make('category_max_width')->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
-                            TextInput::make('category_min_font_size')->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
+                            \Filament\Forms\Components\Select::make('category_font_family')->live()->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
+                            \Filament\Forms\Components\Select::make('category_font_weight')->live()->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
+                            \Filament\Forms\Components\Select::make('category_align')->live()->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
+                            \Filament\Forms\Components\Toggle::make('category_uppercase')->live()->label('Uppercase')->default(true),
+                            TextInput::make('category_max_width')->live(onBlur: true)->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
+                            TextInput::make('category_min_font_size')->live(onBlur: true)->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
 
-                            ColorPicker::make('category_background')
+                            ColorPicker::make('category_background')->live()
                                 ->label('Background'),
                         ]),
                     ])
@@ -278,19 +278,19 @@ class DesignBadgeTemplate extends Page
                     ->description('Style the organization name. Drag it on the preview to change position.')
                     ->schema([
                         Grid::make(2)->schema([
-                            TextInput::make('organization_font_size')
+                            TextInput::make('organization_font_size')->live(onBlur: true)
                                 ->label('Font Size')
                                 ->numeric()->integer()->minValue(1)->maxValue(500)
                                 ->required(),
 
-                            ColorPicker::make('organization_color')
+                            ColorPicker::make('organization_color')->live()
                                 ->label('Color'),
-                            \Filament\Forms\Components\Select::make('organization_font_family')->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
-                            \Filament\Forms\Components\Select::make('organization_font_weight')->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
-                            \Filament\Forms\Components\Select::make('organization_align')->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
-                            \Filament\Forms\Components\Toggle::make('organization_uppercase')->label('Uppercase')->default(false),
-                            TextInput::make('organization_max_width')->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
-                            TextInput::make('organization_min_font_size')->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
+                            \Filament\Forms\Components\Select::make('organization_font_family')->live()->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
+                            \Filament\Forms\Components\Select::make('organization_font_weight')->live()->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
+                            \Filament\Forms\Components\Select::make('organization_align')->live()->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
+                            \Filament\Forms\Components\Toggle::make('organization_uppercase')->live()->label('Uppercase')->default(false),
+                            TextInput::make('organization_max_width')->live(onBlur: true)->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
+                            TextInput::make('organization_min_font_size')->live(onBlur: true)->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
                         ]),
                     ])
                     ->extraAttributes([
@@ -302,19 +302,19 @@ class DesignBadgeTemplate extends Page
                     ->description('Style the attendee position. Drag it on the preview to change position.')
                     ->schema([
                         Grid::make(2)->schema([
-                            TextInput::make('position_font_size')
+                            TextInput::make('position_font_size')->live(onBlur: true)
                                 ->label('Font Size')
                                 ->numeric()->integer()->minValue(1)->maxValue(500)
                                 ->required(),
 
-                            ColorPicker::make('position_color')
+                            ColorPicker::make('position_color')->live()
                                 ->label('Color'),
-                            \Filament\Forms\Components\Select::make('position_font_family')->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
-                            \Filament\Forms\Components\Select::make('position_font_weight')->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
-                            \Filament\Forms\Components\Select::make('position_align')->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
-                            \Filament\Forms\Components\Toggle::make('position_uppercase')->label('Uppercase')->default(false),
-                            TextInput::make('position_max_width')->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
-                            TextInput::make('position_min_font_size')->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
+                            \Filament\Forms\Components\Select::make('position_font_family')->live()->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
+                            \Filament\Forms\Components\Select::make('position_font_weight')->live()->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
+                            \Filament\Forms\Components\Select::make('position_align')->live()->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
+                            \Filament\Forms\Components\Toggle::make('position_uppercase')->live()->label('Uppercase')->default(false),
+                            TextInput::make('position_max_width')->live(onBlur: true)->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
+                            TextInput::make('position_min_font_size')->live(onBlur: true)->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
                         ]),
                     ])
                     ->extraAttributes([
@@ -326,19 +326,19 @@ class DesignBadgeTemplate extends Page
                     ->description('Style the badge number. Drag it on the preview to change position.')
                     ->schema([
                         Grid::make(2)->schema([
-                            TextInput::make('badge_number_font_size')
+                            TextInput::make('badge_number_font_size')->live(onBlur: true)
                                 ->label('Font Size')
                                 ->numeric()->integer()->minValue(1)->maxValue(500)
                                 ->required(),
 
-                            ColorPicker::make('badge_number_color')
+                            ColorPicker::make('badge_number_color')->live()
                                 ->label('Color'),
-                            \Filament\Forms\Components\Select::make('badge_number_font_family')->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
-                            \Filament\Forms\Components\Select::make('badge_number_font_weight')->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
-                            \Filament\Forms\Components\Select::make('badge_number_align')->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
-                            \Filament\Forms\Components\Toggle::make('badge_number_uppercase')->label('Uppercase')->default(false),
-                            TextInput::make('badge_number_max_width')->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
-                            TextInput::make('badge_number_min_font_size')->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
+                            \Filament\Forms\Components\Select::make('badge_number_font_family')->live()->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
+                            \Filament\Forms\Components\Select::make('badge_number_font_weight')->live()->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
+                            \Filament\Forms\Components\Select::make('badge_number_align')->live()->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
+                            \Filament\Forms\Components\Toggle::make('badge_number_uppercase')->live()->label('Uppercase')->default(false),
+                            TextInput::make('badge_number_max_width')->live(onBlur: true)->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
+                            TextInput::make('badge_number_min_font_size')->live(onBlur: true)->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
                         ]),
                     ])
                     ->extraAttributes([
@@ -350,7 +350,7 @@ class DesignBadgeTemplate extends Page
                     ->description('Set QR code size. Drag it on the preview to change position.')
                     ->schema([
                         Grid::make(1)->schema([
-                            TextInput::make('qr_code_size')
+                            TextInput::make('qr_code_size')->live(onBlur: true)
                                 ->label('Size')
                                 ->numeric()
                                 ->required()
@@ -822,9 +822,9 @@ class DesignBadgeTemplate extends Page
     protected function normalizeFileUploadPath(mixed $path): ?string
     {
         if (is_array($path)) {
-            return collect($path)->filter()->first();
+            $path = collect($path)->filter()->first();
         }
 
-        return filled($path) ? (string) $path : null;
+        return is_string($path) && filled($path) ? $path : null;
     }
 }
