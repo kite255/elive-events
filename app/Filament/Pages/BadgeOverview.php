@@ -17,7 +17,15 @@ class BadgeOverview extends Page
     protected static ?int $navigationSort = 0;
     protected string $view = 'filament.pages.badge-overview';
 
+    use \Livewire\WithPagination;
+
     public ?int $eventId = null;
+    public string $search = '';
+    public string $badgeFilter = 'generated';
+
+    public function updatedEventId(): void { $this->resetPage(); }
+    public function updatedSearch(): void { $this->resetPage(); }
+    public function updatedBadgeFilter(): void { $this->resetPage(); }
 
     public static function canAccess(): bool
     {
@@ -55,7 +63,24 @@ class BadgeOverview extends Page
             $stats['No badge record'] = $stats['Attendees'] - $stats['Badge records'];
         }
 
+        abort_unless(in_array($this->badgeFilter, ['all', 'generated', 'printed', 'failed', 'missing'], true), 422);
+        $badges = null;
+        if ($event) {
+            $badges = Attendee::query()->where('event_id', $event->id)
+                ->with(['event.paymentSetting', 'category'])
+                ->when($this->badgeFilter === 'generated', fn ($q) => $q->whereNotNull('badge_path')->where('badge_path', '!=', ''))
+                ->when(in_array($this->badgeFilter, ['printed', 'failed'], true), fn ($q) => $q->where('badge_status', $this->badgeFilter))
+                ->when($this->badgeFilter === 'missing', fn ($q) => $q->where(fn ($sub) => $sub->whereNull('badge_path')->orWhere('badge_path', '')))
+                ->when(trim($this->search) !== '', function ($q) {
+                    $term = '%'.mb_strtolower(mb_substr(trim($this->search), 0, 100)).'%';
+                    $q->where(fn ($sub) => $sub->whereRaw('LOWER(full_name) LIKE ?', [$term])
+                        ->orWhereRaw('LOWER(badge_number) LIKE ?', [$term]));
+                })
+                ->orderBy('full_name')->orderBy('id')->paginate(15);
+        }
+
         return [
+            'badges' => $badges,
             'events' => $events,
             'selectedEvent' => $event,
             'stats' => $stats,
