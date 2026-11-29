@@ -75,7 +75,7 @@ class EventWorkspaceNavigation
         ];
 
         foreach ([
-            'Event management' => ['Registration', 'Attendees', 'Programme'],
+            'Event management' => ['Registration', 'Attendees', 'Event days', 'Programme'],
             'Ticketing' => ['Ticket types', 'Ticket templates', 'Ticket orders'],
             'Operations' => ['Check-in station', 'Badge templates', 'Badge types', 'Badge printing', 'Certificates', 'Communications'],
             'Merchandise' => ['Merchandise products', 'Attendee merchandise', 'Shop products', 'Shop orders'],
