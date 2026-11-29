@@ -552,9 +552,7 @@ class BadgePrintStation extends Page
             return null;
         }
 
-        return asset(
-            'storage/' . ltrim((string) $attendee->badge_path, '/')
-        );
+        return $attendee->badgeUrl();
     }
 
     public function badgeStatusLabel(?string $status): string
