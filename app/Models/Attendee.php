@@ -913,11 +913,7 @@ class Attendee extends Model
             $this->badgeSvgPath();
 
         return filled($path)
-            && Storage::disk(
-                'public'
-            )->exists(
-                $path
-            );
+            && \App\Services\BadgeStorage::exists($path);
     }
 
     public function badgeSvgUrl(): ?string
@@ -927,11 +923,7 @@ class Attendee extends Model
 
         if (
             blank($path)
-            || ! Storage::disk(
-                'public'
-            )->exists(
-                $path
-            )
+            || ! \App\Services\BadgeStorage::exists($path)
         ) {
             return null;
         }
@@ -998,11 +990,7 @@ class Attendee extends Model
             $this->badgePngPath();
 
         return filled($path)
-            && Storage::disk(
-                'public'
-            )->exists(
-                $path
-            );
+            && \App\Services\BadgeStorage::exists($path);
     }
 
     public function badgePngUrl(): ?string
@@ -1012,11 +1000,7 @@ class Attendee extends Model
 
         if (
             blank($path)
-            || ! Storage::disk(
-                'public'
-            )->exists(
-                $path
-            )
+            || ! \App\Services\BadgeStorage::exists($path)
         ) {
             return null;
         }
@@ -1083,11 +1067,7 @@ class Attendee extends Model
             $this->badgePdfPath();
 
         return filled($path)
-            && Storage::disk(
-                'public'
-            )->exists(
-                $path
-            );
+            && \App\Services\BadgeStorage::exists($path);
     }
 
     public function badgePdfUrl(): ?string
@@ -1097,11 +1077,7 @@ class Attendee extends Model
 
         if (
             blank($path)
-            || ! Storage::disk(
-                'public'
-            )->exists(
-                $path
-            )
+            || ! \App\Services\BadgeStorage::exists($path)
         ) {
             return null;
         }
