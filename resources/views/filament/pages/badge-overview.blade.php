@@ -30,5 +30,57 @@
             <p class="text-sm text-gray-600 dark:text-gray-400 mb-4">Generate, inspect and print badges using the existing event-scoped print station.</p>
             <x-filament::button tag="a" :href="$printUrl" icon="heroicon-o-printer">Open Print Station</x-filament::button>
         </x-filament::section>
+        <x-filament::section>
+            <x-slot name="heading">Badge records</x-slot>
+            <div class="grid gap-3 sm:grid-cols-2 mb-4">
+                <x-filament::input.wrapper>
+                    <x-filament::input type="search" wire:model.live.debounce.400ms="search" placeholder="Search name or badge number" aria-label="Search badges" />
+                </x-filament::input.wrapper>
+                <x-filament::input.wrapper>
+                    <x-filament::input.select wire:model.live="badgeFilter" aria-label="Badge status">
+                        <option value="generated">With badge record</option>
+                        <option value="all">All attendees</option>
+                        <option value="printed">Printed status</option>
+                        <option value="failed">Failed status</option>
+                        <option value="missing">No badge record</option>
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-sm text-start">
+                    <thead><tr class="border-b border-gray-200 dark:border-gray-700">
+                        <th class="p-3 text-start">Attendee</th>
+                        <th class="p-3 text-start">Badge number</th>
+                        <th class="p-3 text-start">Status</th>
+                        <th class="p-3 text-start">File</th>
+                        <th class="p-3 text-start">Actions</th>
+                    </tr></thead>
+                    <tbody>
+                        @forelse ($badges as $attendee)
+                            @php
+                                $eligible = app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee);
+                                $exists = $attendee->badgeSvgExists();
+                                $url = $eligible && $exists ? $attendee->badgeUrl() : null;
+                            @endphp
+                            <tr wire:key="badge-{{ $attendee->id }}" class="border-b border-gray-200 dark:border-gray-700">
+                                <td class="p-3"><div class="font-medium">{{ $attendee->full_name }}</div><div class="text-xs text-gray-500">{{ $attendee->category?->name ?? 'Uncategorized' }}</div></td>
+                                <td class="p-3">{{ $attendee->badge_number ?: '—' }}</td>
+                                <td class="p-3">{{ \Illuminate\Support\Str::headline($attendee->badge_status ?: 'Not generated') }}</td>
+                                <td class="p-3">{{ $exists ? 'Available' : 'Missing' }}</td>
+                                <td class="p-3"><div class="flex flex-wrap gap-2">
+                                    @if ($url)
+                                        <x-filament::button size="xs" color="gray" tag="a" :href="$url" target="_blank" rel="noopener noreferrer" icon="heroicon-o-eye">View</x-filament::button>
+                                    @endif
+                                    <x-filament::button size="xs" tag="a" :href="\App\Filament\Pages\BadgePrintStation::getUrl(['event_id' => $selectedEvent->id, 'attendee' => $attendee->id])" icon="heroicon-o-printer">Manage</x-filament::button>
+                                </div></td>
+                            </tr>
+                        @empty
+                            <tr><td colspan="5" class="p-6 text-center text-gray-500">No matching badge records.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <div class="mt-4">{{ $badges->links() }}</div>
+        </x-filament::section>
     @endif
 </x-filament-panels::page>
