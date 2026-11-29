@@ -21,11 +21,19 @@ class BadgePrintController extends Controller
             ->unique()
             ->values();
 
+        if ($request->boolean('ready_only')) {
+            abort_unless($ids->isNotEmpty() && $ids->count() <= 100 && $request->integer('event_id') > 0, 422);
+        }
+
         $attendees = Attendee::query()
             ->with(['event', 'category', 'badgeType'])
             ->whereIn('id', $ids)
             ->orderBy('full_name')
             ->get();
+
+        if ($request->boolean('ready_only')) {
+            abort_unless($attendees->every(fn (Attendee $attendee) => (int) $attendee->event_id === $request->integer('event_id')), 403);
+        }
 
         // Authorize the entire batch before generating any badge.
         abort_unless($attendees->count() === $ids->count() && $attendees->every(
@@ -36,8 +44,12 @@ class BadgePrintController extends Controller
             app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee)), 422,
             'All attendees must be eligible before printing badges.');
 
+        if ($request->boolean('ready_only')) {
+            abort_unless($attendees->every(fn (Attendee $attendee) => $attendee->badgeSvgExists() && filled($attendee->badgeUrl())), 422, 'All selected badge files must be available.');
+        }
+
         foreach ($attendees as $attendee) {
-            if (! $attendee->badgeSvgExists()) {
+            if (! $attendee->badgeSvgExists() && ! $request->boolean('ready_only')) {
                 $badgeGenerationService->generateForAttendee($attendee);
                 $attendee->refresh();
             }
