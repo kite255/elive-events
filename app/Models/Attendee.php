@@ -50,6 +50,9 @@ class Attendee extends Model
 
             'checked_in_at' =>
                 'datetime',
+
+            'registration_fee_snapshot' => 'decimal:2',
+            'registration_price_locked_at' => 'datetime',
         ];
     }
 
