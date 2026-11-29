@@ -19,9 +19,7 @@ class RegistrationCommunicationEligibility
             return true;
         }
 
-        $settings = $attendee->event->paymentSetting;
-
-        if (! $settings?->payments_enabled || (float) $settings->registration_fee <= 0) {
+        if (app(RegistrationPricingService::class)->forAttendee($attendee)['amount'] === '0.00') {
             return true;
         }
 
