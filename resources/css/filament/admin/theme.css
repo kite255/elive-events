@@ -717,3 +717,21 @@
 .fi-resource-events.fi-resource-list-records-page .fi-ta-cell { padding-block: .625rem; }
 .fi-resource-events.fi-resource-list-records-page .fi-ta-text { padding-block: .5rem; }
 .fi-resource-events.fi-resource-list-records-page .fi-ta-text-item .fi-badge { font-size: .75rem; line-height: 1.25; }
+
+/* Explicit Events hooks avoid relying on generated resource page class names. */
+.fi-btn.elive-create-event-button:not(:disabled) { background: #007AB2; color: #fff; }
+.fi-btn.elive-create-event-button:not(:disabled):hover { background: #00638f; }
+.fi-btn.elive-create-event-button .fi-icon { color: #fff; }
+.fi-ta-row:has(.elive-event-name-cell) .fi-ta-cell { padding-block: 0; }
+.fi-ta-row:has(.elive-event-name-cell) .fi-ta-text { padding-block: .5rem; }
+.elive-event-name-cell { min-width: min(18rem, 45vw); }
+.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button { min-height: 2.25rem; padding-block: .375rem; }
+.fi-sidebar .fi-sidebar-group-button { min-height: 2rem; }
+.fi-sidebar .fi-sidebar-item.fi-active .fi-sidebar-item-button,
+.fi-sidebar .fi-sidebar-item.fi-active > a,
+.fi-sidebar .fi-sidebar-item.fi-sidebar-item-active .fi-sidebar-item-button,
+.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button[aria-current="page"] { background: #006b9e !important; }
+@media (max-width: 640px) {
+    .fi-sidebar .fi-sidebar-item .fi-sidebar-item-button,
+    .fi-sidebar .fi-sidebar-group-button { min-height: 2.75rem; }
+}
