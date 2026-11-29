@@ -12,7 +12,7 @@ class ListEvents extends ListRecords
 
     public function getSubheading(): ?string
     {
-        return 'Create, organize and manage your events.';
+        return 'Manage your events in one place.';
     }
 
     protected function getHeaderActions(): array
