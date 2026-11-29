@@ -35,7 +35,7 @@
                     Generate Missing Badges
                 </x-filament::button>
             </x-slot>
-            <div class="grid gap-3 sm:grid-cols-2 mb-4">
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 mb-4">
                 <x-filament::input.wrapper>
                     <x-filament::input type="search" wire:model.live.debounce.400ms="search" placeholder="Search name or badge number" aria-label="Search badges" />
                 </x-filament::input.wrapper>
@@ -48,7 +48,30 @@
                         <option value="missing">No badge record</option>
                     </x-filament::input.select>
                 </x-filament::input.wrapper>
+                <x-filament::input.wrapper>
+                    <x-filament::input.select wire:model.live="categoryFilter" aria-label="Attendee category">
+                        <option value="all">All categories</option>
+                        <option value="none">Uncategorized</option>
+                        @foreach ($categories as $id => $name)
+                            <option value="{{ $id }}">{{ $name }}</option>
+                        @endforeach
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+                <x-filament::input.wrapper>
+                    <x-filament::input.select wire:model.live="badgeTypeFilter" aria-label="Assigned badge type">
+                        <option value="all">All badge types</option>
+                        <option value="none">No assigned type</option>
+                        @foreach ($badgeTypes as $id => $name)
+                            <option value="{{ $id }}">{{ $name }}</option>
+                        @endforeach
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
             </div>
+            @if ($search !== '' || $badgeFilter !== 'all' || $categoryFilter !== 'all' || $badgeTypeFilter !== 'all')
+                <div class="mb-3">
+                    <x-filament::button size="xs" color="gray" icon="heroicon-o-x-mark" wire:click="resetFilters">Clear filters</x-filament::button>
+                </div>
+            @endif
             @if (count($selectedAttendees))
                 <div class="flex flex-wrap items-center gap-3 mb-4">
                     <span class="text-sm font-medium">{{ count($selectedAttendees) }} selected (maximum 100)</span>
@@ -104,7 +127,7 @@
                                 <td class="p-3">
                                     <x-filament::input.checkbox wire:model.live="selectedAttendees" value="{{ $attendee->id }}" :disabled="! $eligible" aria-label="Select {{ $attendee->full_name }}" />
                                 </td>
-                                <td class="p-3"><div class="font-medium">{{ $attendee->full_name }}</div><div class="text-xs text-gray-500">{{ $attendee->category?->name ?? 'Uncategorized' }}</div></td>
+                                <td class="p-3"><div class="font-medium">{{ $attendee->full_name }}</div><div class="text-xs text-gray-500">{{ $attendee->category?->name ?? 'Uncategorized' }}</div><div class="text-xs text-gray-500">{{ $attendee->badgeType?->name ?? 'No assigned badge type' }}</div></td>
                                 <td class="p-3">{{ $attendee->badge_number ?: '—' }}</td>
                                 <td class="p-3"><x-filament::badge :color="$statusColor">{{ \Illuminate\Support\Str::headline($attendee->badge_status ?: 'Not generated') }}</x-filament::badge></td>
                                 <td class="p-3"><span class="inline-flex items-center gap-1">
