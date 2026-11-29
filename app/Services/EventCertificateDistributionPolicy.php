@@ -8,7 +8,7 @@ use App\Models\User;
 
 final class EventCertificateDistributionPolicy
 {
-    public function allows(Event $event, EventCertificate $certificate, User $actor, string $channel, string $activation): bool
+    public function allows(Event $event, EventCertificate $certificate, User $actor, string $channel, string $activation, ?string $version = null): bool
     {
         $settings = $event->certificateSettings()->first();
         return (bool) config('queue.certificate_distribution_enabled', false)
@@ -18,6 +18,7 @@ final class EventCertificateDistributionPolicy
             && $settings->{'distribution_'.$channel}
             && (int) $settings->distribution_actor_id === (int) $actor->id
             && $settings->distribution_enabled_at
+            && filled($version) && $settings->distribution_version === $version
             && $settings->distribution_enabled_at->toDateTimeString() === $activation
             && (int) $certificate->event_id === (int) $event->id
             && $certificate->status === EventCertificate::STATUS_ISSUED
