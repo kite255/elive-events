@@ -660,3 +660,10 @@
 @media (min-width: 768px) {
     .fi-page:has(.elive-create-event-button) .fi-ta-search-field { width: min(19rem, 100%); }
 }
+
+/* Native Events toolbar, scoped by its count hook (including empty tables). */
+.elive-events-toolbar-count { font-size: .875rem; font-weight: 600; white-space: nowrap; }
+.fi-ta-header-toolbar:has(.elive-events-toolbar-count) { gap: .75rem; align-items: center; flex-wrap: wrap; }
+@media (min-width: 768px) {
+    .fi-ta-header-toolbar:has(.elive-events-toolbar-count) .fi-ta-search-field { width: 19rem; max-width: 100%; }
+}
