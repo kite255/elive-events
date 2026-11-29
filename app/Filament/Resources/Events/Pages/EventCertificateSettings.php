@@ -21,6 +21,10 @@ class EventCertificateSettings extends Page
 
     public bool $enabled = false;
     public string $eligibilityRule = 'checked_in';
+    public string $distributionMode = 'manual';
+    public bool $distributionEmail = false;
+    public bool $distributionSms = false;
+    public ?string $distributionScheduledAt = null;
 
     public function mount(int|string $record): void
     {
@@ -29,6 +33,15 @@ class EventCertificateSettings extends Page
         $settings = $this->event()->certificateSettings()->first();
         $this->enabled = (bool) $settings?->enabled;
         $this->eligibilityRule = $settings?->eligibility_rule ?? 'checked_in';
+        $this->loadDistribution($settings);
+    }
+
+    private function loadDistribution(?\App\Models\EventCertificateSetting $settings): void
+    {
+        $this->distributionMode = $settings?->distribution_mode ?? 'manual';
+        $this->distributionEmail = (bool) $settings?->distribution_email;
+        $this->distributionSms = (bool) $settings?->distribution_sms;
+        $this->distributionScheduledAt = $settings?->distribution_scheduled_at?->copy()->setTimezone('Africa/Dar_es_Salaam')->format('Y-m-d\TH:i');
     }
 
     protected function user(): User
@@ -46,9 +59,11 @@ class EventCertificateSettings extends Page
 
     public function saveSettings(): void
     {
-        app(EventCertificateAccess::class)->configure(
-            $this->user(), $this->eventId, $this->enabled, $this->eligibilityRule
+        $settings = app(\App\Services\EventCertificateDistributionSettings::class)->configure(
+            $this->user(), $this->eventId, $this->enabled, $this->eligibilityRule,
+            $this->distributionMode, $this->distributionEmail, $this->distributionSms, $this->distributionScheduledAt
         );
+        $this->loadDistribution($settings);
 
         Notification::make()->title('Certificate settings saved')->success()->send();
     }
