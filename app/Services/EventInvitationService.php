@@ -81,6 +81,74 @@ final class EventInvitationService
         });
     }
 
+    /**
+     * Resolve an invitation for registration while holding the event lock.
+     * Call only inside the existing attendee registration transaction.
+     */
+    public function lockForRegistration(Event $event, string $token): EventInvitation
+    {
+        if (DB::transactionLevel() < 1) {
+            throw new \LogicException('Invitation redemption requires a registration transaction.');
+        }
+
+        $invitation = preg_match('/\A[a-f0-9]{64}\z/', $token)
+            ? EventInvitation::query()
+                ->where('event_id', $event->getKey())
+                ->where('token_hash', hash('sha256', $token))
+                ->lockForUpdate()->first()
+            : null;
+
+        if (! $event->isActive() || ! $event->registration_is_open
+            || ! $invitation?->isPending()
+            || $invitation->registration_fee_snapshot === null
+            || $invitation->registration_currency_snapshot === null
+            || $invitation->registration_price_locked_at === null) {
+            throw ValidationException::withMessages(['invitation' => 'This invitation is no longer available. Please contact the organizer.']);
+        }
+
+        $category = AttendeeCategory::query()
+            ->where('event_id', $event->getKey())
+            ->where('is_active', true)
+            ->lockForUpdate()
+            ->find($invitation->attendee_category_id);
+
+        if (! $category) {
+            throw ValidationException::withMessages(['invitation' => 'The assigned participant type is no longer available.']);
+        }
+
+        $invitation->setRelation('category', $category);
+
+        return $invitation;
+    }
+
+    /**
+     * Complete redemption in the same transaction that creates the attendee.
+     * The caller must first enforce all ordinary registration rules.
+     */
+    public function markAccepted(EventInvitation $invitation, \App\Models\Attendee $attendee): void
+    {
+        if (DB::transactionLevel() < 1) {
+            throw new \LogicException('Invitation redemption requires a registration transaction.');
+        }
+
+        $locked = EventInvitation::query()->lockForUpdate()->findOrFail($invitation->getKey());
+
+        if (! $locked->isPending()
+            || (int) $locked->event_id !== (int) $attendee->event_id
+            || (int) $locked->attendee_category_id !== (int) $attendee->category_id
+            || $locked->registration_fee_snapshot === null
+            || $locked->registration_currency_snapshot === null
+            || $locked->registration_price_locked_at === null
+            || $locked->registration_fee_snapshot !== $attendee->registration_fee_snapshot
+            || $locked->registration_currency_snapshot !== $attendee->registration_currency_snapshot
+            || $attendee->registration_price_locked_at === null
+            || ! $attendee->exists) {
+            throw ValidationException::withMessages(['invitation' => 'Invitation registration could not be verified.']);
+        }
+
+        $locked->forceFill(['accepted_at' => now(), 'attendee_id' => $attendee->getKey()])->save();
+    }
+
     /** Read-only lookup, not authorization to register or accept an invitation. */
     public function findPending(Event $event, string $token): ?EventInvitation
     {
