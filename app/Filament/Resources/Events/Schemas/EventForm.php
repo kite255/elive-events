@@ -573,6 +573,7 @@ class EventForm
                     )
                     ->schema([
                         Select::make('event_type')
+                            ->extraFieldWrapperAttributes(['class' => 'elive-event-type-field'])
                             ->label('Event Type')
                             ->options(
                                 EventPresetService::groupedEventTypes()
@@ -638,6 +639,7 @@ class EventForm
                             'event_profile_information'
                         )
                             ->label('Recommended Setup')
+                            ->extraFieldWrapperAttributes(['class' => 'elive-event-profile-info'])
                             ->content(
                                 function (
                                     Get $get
@@ -703,10 +705,10 @@ class EventForm
                             'show_advanced_features'
                         )
                             ->label(
-                                'Show Advanced / Optional Features'
+                                'Show advanced features'
                             )
                             ->helperText(
-                                'Temporarily reveal modules that are normally hidden for this event type.'
+                                'Reveal additional configuration options when needed.'
                             )
                             ->default(false)
                             ->live()
@@ -2134,7 +2136,7 @@ class EventForm
                     ->description('Customize the public experience')
                     ->schema([$sections[1], $sections[15], $sections[9], $sections[10]]),
             ])
-                ->nextAction(fn (\Filament\Actions\Action $action) => $action->color('info'))
+                ->nextAction(fn (\Filament\Actions\Action $action) => $action->color('info')->icon('heroicon-o-arrow-right'))
                 ->cancelAction(new \Illuminate\Support\HtmlString(
                     \Illuminate\Support\Facades\Blade::render('<x-filament::button tag="a" color="gray" :href="$url">Cancel</x-filament::button>', [
                         'url' => \App\Filament\Resources\Events\EventResource::getUrl('index'),
