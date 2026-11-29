@@ -1803,7 +1803,8 @@ class EventForm
                         TextInput::make(
                             'registration_fee'
                         )
-                            ->label('Registration Fee')
+                            ->label('Default Registration Fee')
+                            ->helperText('Fixed pricing is active. Category fee overrides can be prepared under Participant Types; they do not affect current charges.')
                             ->prefix(
                                 fn (Get $get): string =>
                                     (string) (
