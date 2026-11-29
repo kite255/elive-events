@@ -1150,7 +1150,7 @@ class EventForm
                             ->autocomplete('new-password')
                             ->minLength(8)
                             ->maxLength(72)
-                            ->helperText('Optional for free or paid registration. Leave blank to preserve an existing code; enter a new code to rotate access.')
+                            ->helperText(fn (string $operation): string => $operation === 'create' ? 'Optional. Enter at least 8 characters to restrict registration.' : 'Leave blank to preserve the existing code; enter a new code to rotate access.')
                             ->afterStateHydrated(fn (TextInput $component) => $component->state(null))
                             ->dehydrated(fn ($state): bool => filled($state))
                             ->dehydrateStateUsing(fn ($state): string => \Illuminate\Support\Facades\Hash::make($state)),
@@ -1177,47 +1177,6 @@ class EventForm
                             ->label('Enable Waitlist')
                             ->default(false),
 
-                        TextInput::make(
-                            'registration_welcome_title'
-                        )
-                            ->label('Welcome Title')
-                            ->maxLength(255)
-                            ->placeholder(
-                                fn (Get $get): string =>
-                                    self::showGuestRsvp($get)
-                                        ? 'RSVP for this event'
-                                        : 'Register for this event'
-                            ),
-
-                        Textarea::make(
-                            'registration_welcome_message'
-                        )
-                            ->label('Welcome Message')
-                            ->rows(3)
-                            ->placeholder(
-                                'Complete the form below.'
-                            )
-                            ->columnSpanFull(),
-
-                        Textarea::make(
-                            'registration_success_message'
-                        )
-                            ->label('Success Message')
-                            ->rows(3)
-                            ->placeholder(
-                                'Thank you. Your response has been received.'
-                            )
-                            ->columnSpanFull(),
-
-                        Textarea::make(
-                            'registration_waitlist_message'
-                        )
-                            ->label('Waitlist Message')
-                            ->rows(3)
-                            ->placeholder(
-                                'This event is currently full. You have been added to the waitlist.'
-                            )
-                            ->columnSpanFull(),
                     ])
                     ->columns(3)
                     ->visible(
@@ -2066,6 +2025,55 @@ class EventForm
                     ->collapsed(),
         ];
 
+        $registrationMessages = Section::make('Registration messages')
+            ->description('Customize the messages attendees see during registration.')
+            ->schema([
+                        TextInput::make(
+                            'registration_welcome_title'
+                        )
+                            ->label('Welcome Title')
+                            ->maxLength(255)
+                            ->placeholder(
+                                fn (Get $get): string =>
+                                    self::showGuestRsvp($get)
+                                        ? 'RSVP for this event'
+                                        : 'Register for this event'
+                            ),
+
+                        Textarea::make(
+                            'registration_welcome_message'
+                        )
+                            ->label('Welcome Message')
+                            ->rows(3)
+                            ->placeholder(
+                                'Complete the form below.'
+                            )
+                            ->columnSpanFull(),
+
+                        Textarea::make(
+                            'registration_success_message'
+                        )
+                            ->label('Success Message')
+                            ->rows(3)
+                            ->placeholder(
+                                'Thank you. Your response has been received.'
+                            )
+                            ->columnSpanFull(),
+
+                        Textarea::make(
+                            'registration_waitlist_message'
+                        )
+                            ->label('Waitlist Message')
+                            ->rows(3)
+                            ->placeholder(
+                                'This event is currently full. You have been added to the waitlist.'
+                            )
+                            ->columnSpanFull(),
+            ])
+            ->columns(2)
+            ->visible(fn (Get $get): bool => self::showRegistration($get))
+            ->collapsible();
+
         // Use the same field definitions for editing, organized into task-based tabs.
         if ($schema->getOperation() !== 'create') {
             return $schema->components([
@@ -2077,7 +2085,7 @@ class EventForm
                             ->schema([$sections[2], $sections[0], $sections[4]]),
                         Tab::make('Registration')
                             ->icon('heroicon-o-clipboard-document-list')
-                            ->schema([$sections[8], $sections[11], $sections[15]]),
+                            ->schema([$sections[8], $registrationMessages, $sections[11], $sections[15]]),
                         Tab::make('Tickets and payments')
                             ->icon('heroicon-o-ticket')
                             ->schema([$sections[5], $sections[12], $sections[6], $sections[13], $sections[3]]),
@@ -2098,7 +2106,7 @@ class EventForm
         $admission = Section::make('Admission method')
             ->description('Choose a starting configuration. Review the registration and ticket settings below before saving.')
             ->schema([
-                Select::make('admission_mode')
+                \Filament\Forms\Components\Radio::make('admission_mode')
                     ->label('Admission method')
                     ->options([
                         'free_registration' => 'Free public registration',
@@ -2108,9 +2116,18 @@ class EventForm
                         'paid_combined' => 'Paid registration and ticket sales',
                         'manual' => 'Manual attendee management',
                     ])
+                    ->descriptions([
+                        'free_registration' => 'Attendees register without paying.',
+                        'paid_registration' => 'Attendees pay a registration fee.',
+                        'tickets' => 'Attendees purchase event tickets.',
+                        'combined' => 'Free registration and separate ticket sales.',
+                        'paid_combined' => 'Separate registration fees and ticket purchases.',
+                        'manual' => 'Manage attendees without public registration or ticket sales.',
+                    ])
+                    ->columns(['default' => 1, 'md' => 2])
+                    ->extraAttributes(['class' => 'elive-admission-options'])
                     ->default('manual')
                     ->required()
-                    ->native(false)
                     ->live()
                     ->dehydrated(false)
                     ->afterStateUpdated(function ($state, Set $set): void {
@@ -2138,7 +2155,7 @@ class EventForm
                     ->schema([$admission, $sections[8], $sections[5], $sections[3], $sections[11], $sections[12], $sections[6], $sections[13]]),
                 Step::make('Appearance and communication')
                     ->description('Customize the public experience')
-                    ->schema([$sections[14], $sections[1], $sections[15], $sections[9], $sections[10]]),
+                    ->schema([$sections[14], $sections[1], $registrationMessages, $sections[15], $sections[9], $sections[10]]),
             ])
                 ->nextAction(fn (\Filament\Actions\Action $action) => $action->color('info')->icon('heroicon-o-arrow-right'))
                 ->cancelAction(new \Illuminate\Support\HtmlString(
