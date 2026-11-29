@@ -26,9 +26,7 @@ class PublicAttendeeController extends Controller
 
         // Public registration badges must not be released before required payment.
         if ($event && in_array($attendee->registration_source, ['public', 'public_form', 'public_registration'], true)) {
-            $settings = $event->paymentSetting;
-            $requiresPayment = $settings?->payments_enabled
-                && (float) $settings->registration_fee > 0;
+            $requiresPayment = app(\App\Services\RegistrationPricingService::class)->forAttendee($attendee)['amount'] !== '0.00';
 
             $paid = ! $requiresPayment || Payment::query()
                 ->where('event_id', $event->id)
