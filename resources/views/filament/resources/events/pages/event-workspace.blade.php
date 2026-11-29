@@ -2,24 +2,80 @@
     @php
         $event = $this->event();
         $stats = $this->metrics();
+        $links = collect($this->moduleLinks())->keyBy('label');
+        $shortcuts = [
+            'Registration' => 'Configure event registration.',
+            'Attendees' => 'Manage registered attendees.',
+            'Ticket orders' => 'Review ticket purchases.',
+            'Ticket types' => 'Manage ticket categories.',
+            'Check-in station' => 'Manage event check-in.',
+            'Communications' => 'Communicate with attendees.',
+            'Certificates' => 'Manage event certificates.',
+            'Finance overview' => 'Review event finances.',
+            'Event performance' => 'Review event performance.',
+        ];
+        $statusColor = match ($event->status) {
+            'active' => 'success',
+            'completed' => 'info',
+            'cancelled' => 'danger',
+            default => 'gray',
+        };
     @endphp
-    <div class="elive-workspace-content">
-        <section class="elive-sales-panel">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <p class="text-sm font-medium">{{ $event->eventTypeLabel() }} · {{ ucfirst($event->status) }}</p>
-                <p class="text-sm text-gray-500 dark:text-gray-400">{{ $event->starts_at?->format('d M Y, H:i') }} @if ($event->venue) · {{ $event->venue }} @endif</p>
+
+    <div class="elive-workspace-content elive-workspace-overview">
+        <section class="elive-workspace-summary">
+            <div class="elive-workspace-summary-copy">
+                <div class="elive-workspace-status">
+                    <span>{{ $event->eventTypeLabel() }}</span>
+                    <x-filament::badge :color="$statusColor">{{ ucfirst($event->status) }}</x-filament::badge>
+                </div>
+                <div class="elive-workspace-meta">
+                    @if ($event->starts_at)
+                        <span><x-filament::icon icon="heroicon-o-calendar-days" />{{ $event->starts_at->format('d M Y, H:i') }}</span>
+                    @endif
+                    @if ($event->venue)
+                        <span><x-filament::icon icon="heroicon-o-map-pin" />{{ $event->venue }}</span>
+                    @endif
+                </div>
             </div>
+            @if ($settings = $links->get('Event settings'))
+                <x-filament::button tag="a" color="info" icon="heroicon-o-cog-6-tooth" :href="$settings['url']" class="elive-workspace-settings-button">Event settings</x-filament::button>
+            @endif
         </section>
+
         @if ($stats !== [])
-            <div class="elive-overview-grid">
-                @foreach ($stats as $stat)
-                    <div class="elive-overview-stat">
-                        <x-filament::icon :icon="$stat['icon']" class="elive-overview-icon" />
-                        <span class="elive-overview-label">{{ $stat['label'] }}</span>
-                        <span class="elive-overview-value">{{ number_format($stat['value']) }}</span>
-                    </div>
-                @endforeach
-            </div>
+            <section aria-labelledby="elive-workspace-stats-heading">
+                <h2 id="elive-workspace-stats-heading" class="elive-dashboard-section-title">Event overview</h2>
+                <div class="elive-overview-grid">
+                    @foreach ($stats as $stat)
+                        <div class="elive-overview-stat">
+                            <span class="elive-dashboard-stat-icon"><x-filament::icon :icon="$stat['icon']" class="elive-overview-icon" /></span>
+                            <span class="elive-overview-label">{{ $stat['label'] }}</span>
+                            <span class="elive-overview-value">{{ number_format($stat['value']) }}</span>
+                        </div>
+                    @endforeach
+                </div>
+            </section>
+        @endif
+
+        @if ($links->only(array_keys($shortcuts))->isNotEmpty())
+            <section aria-labelledby="elive-workspace-actions-heading">
+                <h2 id="elive-workspace-actions-heading" class="elive-dashboard-section-title">Quick actions</h2>
+                <div class="elive-workspace-shortcuts">
+                    @foreach ($shortcuts as $label => $description)
+                        @if ($link = $links->get($label))
+                            <a href="{{ $link['url'] }}" class="elive-workspace-shortcut">
+                                <span class="elive-dashboard-stat-icon"><x-filament::icon :icon="$link['icon']" class="elive-overview-icon" /></span>
+                                <span class="elive-workspace-shortcut-copy">
+                                    <strong>{{ $label }}</strong>
+                                    <span>{{ $description }}</span>
+                                </span>
+                                <x-filament::icon icon="heroicon-o-arrow-right" class="elive-workspace-shortcut-arrow" />
+                            </a>
+                        @endif
+                    @endforeach
+                </div>
+            </section>
         @endif
     </div>
 </x-filament-panels::page>
