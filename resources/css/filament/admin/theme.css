@@ -518,25 +518,26 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: center;
-    gap: 1.25rem;
-    padding: 1.25rem;
+    gap: 1rem;
+    padding: 1rem;
     border-radius: var(--elive-radius-card);
-    background: var(--elive-navy);
-    color: #fff;
+    background: var(--elive-surface);
+    border: 1px solid var(--elive-border);
+    color: var(--elive-navy);
 }
 .elive-dashboard-welcome-copy { min-width: 0; }
 .elive-dashboard-welcome-copy h2 { font-size: 1.5rem; line-height: 1.25; font-weight: 700; margin-block: .25rem; }
-.elive-dashboard-welcome-copy p { color: #e7ecff; font-size: .875rem; }
-.elive-dashboard-welcome-copy .elive-dashboard-eyebrow { color: #bae6fd; font-size: .75rem; font-weight: 600; }
+.elive-dashboard-welcome-copy p { color: var(--elive-muted); font-size: .875rem; }
+.elive-dashboard-welcome-copy .elive-dashboard-eyebrow { color: var(--elive-blue); font-size: .75rem; font-weight: 600; }
 .elive-dashboard-welcome .elive-dashboard-toolbar { align-items: end; }
-.elive-dashboard-welcome .elive-dashboard-toolbar > label { flex-basis: 100%; color: #e7ecff; }
+.elive-dashboard-welcome .elive-dashboard-toolbar > label { flex-basis: 100%; color: var(--elive-muted); }
 .elive-dashboard-welcome .elive-dashboard-primary.fi-btn { background: #007AB2; border-color: #007AB2; }
 .elive-dashboard-welcome .elive-dashboard-primary.fi-btn:hover { background: #00628f; }
 .elive-dashboard-section-title { font-size: 1rem; font-weight: 600; margin-block: .5rem .75rem; }
 .elive-operations-overview .elive-overview-stat {
     padding: 1rem;
     gap: .5rem;
-    min-height: 7rem;
+    min-height: 6rem;
     border-radius: var(--elive-radius-card);
     box-shadow: var(--elive-shadow-card);
 }
@@ -574,6 +575,25 @@
     :is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-dashboard-upcoming-panel .elive-upcoming-row { grid-template-columns: auto minmax(0, 1fr); }
     .elive-dashboard-upcoming-panel .elive-upcoming-status { grid-column: 2; }
 }
+
+.dark .elive-dashboard-welcome { color: #f1f5f9; }
+.dark .elive-dashboard-welcome-copy .elive-dashboard-eyebrow { color: #7dd3fc; }
+:root:not(.dark) .fi-main:has(.elive-dashboard-welcome) { background: #fff; }
+.fi-page:has(.elive-dashboard-welcome) { max-width: none; }
+.fi-page:has(.elive-dashboard-welcome) .fi-widgets > .fi-wi { min-width: 0; }
+@media (min-width: 1280px) {
+    .fi-page:has(.elive-dashboard-welcome) .fi-widgets { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+    .fi-page:has(.elive-dashboard-welcome) .fi-widgets:has(.elive-dashboard-revenue-panel):has(.elive-dashboard-upcoming-panel) > .fi-wi:has(:is(.elive-dashboard-revenue-panel, .elive-dashboard-upcoming-panel)) { grid-column: span 1 / span 1; }
+    .fi-page:has(.elive-dashboard-welcome) .fi-widgets:has(.elive-dashboard-revenue-panel):not(:has(.elive-dashboard-upcoming-panel)) > .fi-wi:has(.elive-dashboard-revenue-panel) { grid-column: 1 / -1; }
+}
+@media (max-width: 1279px) {
+    .fi-page:has(.elive-dashboard-welcome) .fi-widgets > .fi-wi:has(.elive-dashboard-compact-panel) { grid-column: 1 / -1; }
+}
+.fi-page:has(.elive-dashboard-welcome) .elive-sales-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.fi-page:has(.elive-dashboard-welcome) .elive-sales-row > div:first-child { grid-column: 1 / -1; }
+.fi-page:has(.elive-dashboard-welcome) .elive-sales-row > div:first-child strong { font-size: 1.625rem; font-variant-numeric: tabular-nums; }
+.fi-page:has(.elive-dashboard-welcome) .elive-dashboard-upcoming-panel .fi-section { height: 100%; }
+.fi-page:has(.elive-dashboard-welcome) .elive-quick-actions-compact { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
 
 /* Unified global sidebar: white in light mode, navy in dark mode. */
 .fi-sidebar {
