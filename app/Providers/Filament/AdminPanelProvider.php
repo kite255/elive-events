@@ -10,6 +10,7 @@ use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use App\Filament\Pages\Dashboard;
 use Filament\Panel;
+use Filament\Navigation\NavigationGroup;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -133,16 +134,17 @@ class AdminPanelProvider extends PanelProvider
             })
 
             ->navigationGroups([
-                'Events & Registration',
-                'Ticketing',
-                'Check-in & Attendance',
-                'Badges',
-                'Communications',
-                'Merchandise',
-                'Finance',
-                'Donations',
-                'Reports',
-                'Administration',
+                NavigationGroup::make('General')->collapsible(false),
+                NavigationGroup::make('Events & Registration')->collapsed(),
+                NavigationGroup::make('Ticketing')->collapsed(),
+                NavigationGroup::make('Check-in & Attendance')->collapsed(),
+                NavigationGroup::make('Badges')->collapsed(),
+                NavigationGroup::make('Communications')->collapsed(),
+                NavigationGroup::make('Merchandise')->collapsed(),
+                NavigationGroup::make('Finance')->collapsed(),
+                NavigationGroup::make('Donations')->collapsed(),
+                NavigationGroup::make('Reports')->collapsed(),
+                NavigationGroup::make('Administration')->collapsed(),
             ])
 
             ->pages([
