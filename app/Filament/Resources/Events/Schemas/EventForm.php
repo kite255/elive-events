@@ -2064,6 +2064,7 @@ class EventForm
         if ($schema->getOperation() !== 'create') {
             return $schema->components([
                 Tabs::make('Event configuration')
+                    ->extraAttributes(['class' => 'elive-event-configuration'])
                     ->tabs([
                         Tab::make('General')
                             ->icon('heroicon-o-calendar-days')
@@ -2121,14 +2122,18 @@ class EventForm
         return $schema->components([
             Wizard::make([
                 Step::make('Event type')
+                    ->description('Choose the event category')
                     ->schema([$sections[2]]),
                 Step::make('Event details')
+                    ->description('Set the name, schedule and venue')
                     ->schema([$sections[0], $sections[4], $sections[14]]),
                 Step::make('Admission and features')
+                    ->description('Configure registration and ticketing')
                     ->schema([$admission, $sections[8], $sections[5], $sections[7], $sections[3], $sections[11], $sections[12], $sections[6], $sections[13]]),
                 Step::make('Appearance and communication')
+                    ->description('Customize the public experience')
                     ->schema([$sections[1], $sections[15], $sections[9], $sections[10]]),
-            ])->columnSpanFull(),
+            ])->extraAttributes(['class' => 'elive-event-creation-wizard'])->columnSpanFull(),
         ]);
     }
 }
