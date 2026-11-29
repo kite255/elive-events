@@ -19,7 +19,8 @@ class RegistrationCommunicationEligibility
             return true;
         }
 
-        if (app(RegistrationPricingService::class)->forAttendee($attendee)['amount'] === '0.00') {
+        $quote = app(RegistrationPricingService::class)->forAttendee($attendee);
+        if ($quote['amount'] === '0.00') {
             return true;
         }
 
@@ -31,6 +32,9 @@ class RegistrationCommunicationEligibility
             ->whereNull('donation_id')
             ->whereNull('merchandise_order_id')
             ->where('status', Payment::STATUS_COMPLETED)
+            ->when($attendee->registration_price_locked_at !== null, fn ($query) => $query
+                ->where('currency', $quote['currency'])
+                ->where('amount', '>=', $quote['amount']))
             ->exists();
     }
 }
