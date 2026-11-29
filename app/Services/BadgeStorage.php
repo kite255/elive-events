@@ -7,6 +7,18 @@ use Illuminate\Support\Facades\Storage;
 
 class BadgeStorage
 {
+    public static function belongsToAttendee(?string $path, int $eventId, int $attendeeId): bool
+    {
+        if ($path === null || $eventId <= 0 || $attendeeId <= 0) {
+            return false;
+        }
+
+        return preg_match(
+            '~\Aevents/'.$eventId.'/badges/(png|pdf|svg)/attendee-'.$attendeeId.'-[\p{L}\p{N}_-]+\.\1\z~u',
+            $path
+        ) === 1;
+    }
+
     public static function diskFor(string $path): FilesystemAdapter
     {
         $private = Storage::disk('badges');
