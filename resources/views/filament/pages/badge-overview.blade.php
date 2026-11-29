@@ -47,11 +47,11 @@
             <div class="overflow-x-auto">
                 <table class="w-full text-sm text-start">
                     <thead><tr class="border-b border-gray-200 dark:border-gray-700">
-                        <th class="p-3 text-start">Attendee</th>
-                        <th class="p-3 text-start">Badge number</th>
-                        <th class="p-3 text-start">Status</th>
-                        <th class="p-3 text-start">File</th>
-                        <th class="p-3 text-start">Actions</th>
+                        <th class="p-3 text-left">Attendee</th>
+                        <th class="p-3 text-left">Badge number</th>
+                        <th class="p-3 text-left">Status</th>
+                        <th class="p-3 text-left">File</th>
+                        <th class="p-3 text-left">Actions</th>
                     </tr></thead>
                     <tbody>
                         @forelse ($badges as $attendee)
@@ -59,25 +59,42 @@
                                 $eligible = app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee);
                                 $exists = $attendee->badgeSvgExists();
                                 $url = $eligible && $exists ? $attendee->badgeUrl() : null;
+                                $hasPng = $eligible && $attendee->badgePngExists();
+                                $hasPdf = $eligible && $attendee->badgePdfExists();
+                                $statusColor = match ($attendee->badge_status) { 'generated', 'printed' => 'success', 'failed' => 'danger', 'generating' => 'warning', default => 'gray' };
                                 $channels = $eligible && \App\Filament\Resources\Attendees\AttendeeResource::canManageBadge($attendee)
                                     ? app(\App\Services\BadgeDeliveryService::class)->availableChannels($attendee) : [];
                             @endphp
                             <tr wire:key="badge-{{ $attendee->id }}" class="border-b border-gray-200 dark:border-gray-700">
                                 <td class="p-3"><div class="font-medium">{{ $attendee->full_name }}</div><div class="text-xs text-gray-500">{{ $attendee->category?->name ?? 'Uncategorized' }}</div></td>
                                 <td class="p-3">{{ $attendee->badge_number ?: '—' }}</td>
-                                <td class="p-3">{{ \Illuminate\Support\Str::headline($attendee->badge_status ?: 'Not generated') }}</td>
-                                <td class="p-3">{{ $exists ? 'Available' : 'Missing' }}</td>
+                                <td class="p-3"><x-filament::badge :color="$statusColor">{{ \Illuminate\Support\Str::headline($attendee->badge_status ?: 'Not generated') }}</x-filament::badge></td>
+                                <td class="p-3"><span class="inline-flex items-center gap-1">
+                                    <x-filament::icon :icon="$exists ? 'heroicon-o-check-circle' : 'heroicon-o-exclamation-circle'" @class(['h-4 w-4', 'text-success-600' => $exists, 'text-gray-400' => ! $exists]) />
+                                    {{ $exists ? 'Available' : 'Missing' }}
+                                </span></td>
                                 <td class="p-3"><div class="flex flex-wrap gap-2">
                                     @if ($url)
                                         <x-filament::button size="xs" color="gray" tag="a" :href="$url" target="_blank" rel="noopener noreferrer" icon="heroicon-o-eye">View</x-filament::button>
                                     @endif
-                                    @if ($eligible && $attendee->badgePngExists())
-                                        <x-filament::button size="xs" color="gray" wire:click="downloadBadge({{ $attendee->id }}, 'png')" wire:loading.attr="disabled" icon="heroicon-o-arrow-down-tray">PNG</x-filament::button>
+                                    @if ($hasPng || $hasPdf)
+                                        <x-filament::dropdown placement="bottom-end">
+                                            <x-slot name="trigger">
+                                                <x-filament::button size="xs" color="gray" icon="heroicon-o-arrow-down-tray">Download</x-filament::button>
+                                            </x-slot>
+                                            <x-filament::dropdown.list>
+                                                @if ($hasPng)
+                                                    <x-filament::dropdown.list.item icon="heroicon-o-photo" wire:click="downloadBadge({{ $attendee->id }}, 'png')" wire:loading.attr="disabled">PNG</x-filament::dropdown.list.item>
+                                                @endif
+                                                @if ($hasPdf)
+                                                    <x-filament::dropdown.list.item icon="heroicon-o-document" wire:click="downloadBadge({{ $attendee->id }}, 'pdf')" wire:loading.attr="disabled">PDF</x-filament::dropdown.list.item>
+                                                @endif
+                                            </x-filament::dropdown.list>
+                                        </x-filament::dropdown>
                                     @endif
-                                    @if ($eligible && $attendee->badgePdfExists())
-                                        <x-filament::button size="xs" color="gray" wire:click="downloadBadge({{ $attendee->id }}, 'pdf')" wire:loading.attr="disabled" icon="heroicon-o-arrow-down-tray">PDF</x-filament::button>
+                                    @if ($eligible)
+                                        <x-filament::button size="xs" color="info" tag="a" :href="\App\Filament\Pages\BadgePrintStation::getUrl(['event_id' => $selectedEvent->id, 'attendee' => $attendee->id])" icon="heroicon-o-printer">Print</x-filament::button>
                                     @endif
-                                    <x-filament::button size="xs" tag="a" :href="\App\Filament\Pages\BadgePrintStation::getUrl(['event_id' => $selectedEvent->id, 'attendee' => $attendee->id])" icon="heroicon-o-printer">Manage</x-filament::button>
                                     @if ($eligible)
                                         <x-filament::dropdown placement="bottom-end">
                                             <x-slot name="trigger">
@@ -87,6 +104,9 @@
                                                 <x-filament::dropdown.list.item icon="heroicon-o-arrow-path" wire:click="generateBadge({{ $attendee->id }})" wire:confirm="Generate or replace this attendee's badge?" wire:loading.attr="disabled">
                                                     {{ $exists ? 'Regenerate badge' : 'Generate badge' }}
                                                 </x-filament::dropdown.list.item>
+                                                @if ($url)
+                                                    <x-filament::dropdown.list.item icon="heroicon-o-link" x-on:click="navigator.clipboard.writeText(@js($url))">Copy badge link</x-filament::dropdown.list.item>
+                                                @endif
                                                 @foreach ($channels as $channel => $label)
                                                     <x-filament::dropdown.list.item icon="heroicon-o-paper-airplane" wire:click="resendBadge({{ $attendee->id }}, '{{ $channel }}')" wire:confirm="Queue badge delivery via {{ $label }} to this attendee?" wire:loading.attr="disabled">
                                                         Resend via {{ $label }}
