@@ -106,6 +106,24 @@ class BadgeOverview extends Page
         }
     }
 
+    public function generateMissingBadges(int $eventId): void
+    {
+        abort_unless(static::canAccess() && $this->eventId === $eventId, 403);
+        $event = BadgePrintStation::authorizedBadgeEvents(auth()->user())->whereKey($eventId)->first();
+        abort_unless($event && $event->canManageBadgesBy(auth()->user()), 403);
+
+        try {
+            \App\Jobs\GenerateEventBadgesJob::dispatch($event->id, true);
+            \Filament\Notifications\Notification::make()
+                ->title('Missing badge generation requested')
+                ->body('Eligible attendees without an available badge will be processed. Existing badges are retained.')
+                ->success()->send();
+        } catch (\Throwable $exception) {
+            report($exception);
+            \Filament\Notifications\Notification::make()->title('Could not request badge generation')->danger()->send();
+        }
+    }
+
     protected function getViewData(): array
     {
         abort_unless(static::canAccess(), 403);
