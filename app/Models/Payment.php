@@ -53,7 +53,17 @@ class Payment extends Model
             'failed_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'metadata' => 'array',
+            'registration_financial_snapshot' => 'array',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::updating(function (self $payment): void {
+            if ($payment->isDirty('registration_financial_snapshot')) {
+                throw new \LogicException('Registration financial snapshots cannot be modified.');
+            }
+        });
     }
 
     public function organization(): BelongsTo
