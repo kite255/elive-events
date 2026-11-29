@@ -1234,6 +1234,12 @@
                                     ?? $event->registrationSectionLabels();
 
                                 $availableCategories = collect($categories ?? []);
+                                $categoryPricing = config('registration.category_pricing_enabled')
+                                    && $event->paymentsAreEnabled()
+                                    && $event->paymentSetting?->registration_pricing_mode === 'category';
+                                if ($categoryPricing) {
+                                    $standardFields['category'] = ['show' => true, 'required' => true];
+                                }
                                 $availableBadgeTypes = collect($badgeTypes ?? []);
 
                                 $isChurchLikeEvent = in_array(
@@ -1443,7 +1449,7 @@
                                                                 value="{{ $category->id }}"
                                                                 @selected((string) old('category_id') === (string) $category->id)
                                                             >
-                                                                {{ $category->name }}
+                                                                {{ $category->name }}@if ($categoryPricing) — {{ ($categoryQuote = app(\App\Services\RegistrationPricingService::class)->quote($event, $category, true))['amount'] === '0.00' ? 'Complimentary' : $categoryQuote['currency'].' '.number_format((float) $categoryQuote['amount'], 2) }}@endif
                                                             </option>
                                                         @endforeach
                                                     </select>
@@ -2643,6 +2649,27 @@
                                         @endif
                                     </div>
                                 </div>
+                            @endif
+
+                            @if ($categoryPricing)
+                                <div style="margin-top:22px;padding:16px;border:1px solid #dbe4ec;border-radius:14px;background:#f8fafc;">
+                                    <div style="font-weight:800;">Registration fee</div>
+                                    <div id="category-registration-price" aria-live="polite" style="font-size:22px;font-weight:900;color:var(--elive-primary);margin-top:4px;">Select a participant type</div>
+                                    <div style="font-size:13px;color:var(--elive-muted);margin-top:6px;">Payment, if required, follows registration and any required approval. Merchandise charges are separate.</div>
+                                </div>
+                                <script>
+                                    (() => {
+                                        const select = document.getElementById('registration-category-id');
+                                        const output = document.getElementById('category-registration-price');
+                                        const prices = @json($availableCategories->mapWithKeys(function ($category) use ($event) {
+                                            $quote = app(\App\Services\RegistrationPricingService::class)->quote($event, $category, true);
+                                            return [$category->id => $quote['amount'] === '0.00' ? 'Complimentary' : $quote['currency'].' '.number_format((float) $quote['amount'], 2)];
+                                        }));
+                                        const update = () => { output.textContent = prices[select?.value] ?? 'Select a participant type'; };
+                                        select?.addEventListener('change', update);
+                                        update();
+                                    })();
+                                </script>
                             @endif
 
                             @if ($event->paymentsAreEnabled() && ($event->paymentSetting?->registration_pricing_mode ?? 'fixed') === 'fixed' && (float) $event->registrationFee() > 0)
