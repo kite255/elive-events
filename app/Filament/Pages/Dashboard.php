@@ -23,6 +23,11 @@ class Dashboard extends BaseDashboard
         return 'Manage your events and monitor platform performance.';
     }
 
+    public function getColumns(): int | array
+    {
+        return ['default' => 1, 'xl' => 5];
+    }
+
     public function getWidgets(): array
     {
         return [
