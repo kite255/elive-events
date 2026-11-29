@@ -1299,10 +1299,7 @@ SVG;
                 $defaultFontFamily;
         }
 
-        $fontPath =
-            $this->resolveImagickFontPath(
-                $preferredFontFamily
-            );
+        $fontPath = $this->resolveImagickFontPath($preferredFontFamily, (int) data_get($config, 'font_weight', $defaultWeight));
 
         $fontWeight =
             (int) data_get(
@@ -1381,9 +1378,11 @@ SVG;
             $fontWeight
         );
 
-        $draw->setTextAlignment(
-            Imagick::ALIGN_CENTER
-        );
+        $draw->setTextAlignment(match (data_get($config, 'align', 'center')) {
+            'left' => Imagick::ALIGN_LEFT,
+            'right' => Imagick::ALIGN_RIGHT,
+            default => Imagick::ALIGN_CENTER,
+        });
 
         $draw->setFillColor(
             new ImagickPixel(
@@ -1409,9 +1408,20 @@ SVG;
     */
 
     protected function resolveImagickFontPath(
-        string $preferredFontFamily
+        string $preferredFontFamily,
+        int $weight = 400
     ): string {
+        $creatoWeight = match (true) {
+            $weight >= 900 => 'Black',
+            $weight >= 800 => 'ExtraBold',
+            $weight >= 700 => 'Bold',
+            $weight >= 600 => 'Bold',
+            $weight >= 500 => 'Medium',
+            default => 'Regular',
+        };
         $fontMap = [
+            'creato display' => public_path('fonts/creato-display/CreatoDisplay-'.$creatoWeight.'.otf'),
+            'dejavu sans' => '/usr/share/fonts/truetype/dejavu/DejaVuSans'.($weight >= 600 ? '-Bold' : '').'.ttf',
             'bebas neue' =>
                 public_path(
                     'fonts/bebas-neue/BebasNeue-Regular.ttf'
