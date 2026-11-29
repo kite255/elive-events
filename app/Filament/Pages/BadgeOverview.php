@@ -130,7 +130,7 @@ class BadgeOverview extends Page
         $this->selectedAttendees = [];
     }
 
-    public function generateSelectedBadges(int $eventId): void
+    private function selectedRecords(int $eventId): \Illuminate\Database\Eloquent\Collection
     {
         abort_unless(static::canAccess() && $this->eventId === $eventId, 403);
         $event = BadgePrintStation::authorizedBadgeEvents(auth()->user())->whereKey($eventId)->first();
@@ -142,6 +142,12 @@ class BadgeOverview extends Page
         $ids = array_map('intval', $this->selectedAttendees);
         $attendees = Attendee::query()->where('event_id', $event->id)->whereIn('id', $ids)->get();
         abort_unless($attendees->count() === count($ids), 403);
+        return $attendees;
+    }
+
+    public function generateSelectedBadges(int $eventId): void
+    {
+        $attendees = $this->selectedRecords($eventId);
         $eligibleIds = $attendees->filter(fn (Attendee $attendee) =>
             app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee)
             && ! $attendee->badgeSvgExists())->modelKeys();
@@ -152,7 +158,7 @@ class BadgeOverview extends Page
         }
 
         try {
-            \App\Jobs\GenerateEventBadgesJob::dispatch($event->id, true, $eligibleIds);
+            \App\Jobs\GenerateEventBadgesJob::dispatch($eventId, true, $eligibleIds);
             $this->clearSelection();
             \Filament\Notifications\Notification::make()
                 ->title('Selected badge generation requested')
@@ -161,6 +167,89 @@ class BadgeOverview extends Page
         } catch (\Throwable $exception) {
             report($exception);
             \Filament\Notifications\Notification::make()->title('Could not request badge generation')->danger()->send();
+        }
+    }
+
+    private function readySelectedRecords(int $eventId): \Illuminate\Database\Eloquent\Collection
+    {
+        $attendees = $this->selectedRecords($eventId);
+        abort_unless($attendees->every(fn (Attendee $attendee) =>
+            app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee)), 403);
+
+        return $attendees;
+    }
+
+    public function printSelected(int $eventId)
+    {
+        $attendees = $this->readySelectedRecords($eventId);
+        if (! $attendees->every(fn (Attendee $attendee) => $attendee->badgeSvgExists() && filled($attendee->badgeUrl()))) {
+            \Filament\Notifications\Notification::make()->title('Generate all selected badges before printing')->warning()->send();
+            return;
+        }
+
+        return redirect()->route('badges.print', [
+            'ids' => implode(',', $attendees->modelKeys()),
+            'event_id' => $eventId,
+            'ready_only' => 1,
+        ]);
+    }
+
+    public function downloadSelected(int $eventId, string $format)
+    {
+        abort_unless(in_array($format, ['png', 'pdf'], true), 422);
+        $attendees = $this->readySelectedRecords($eventId);
+        $files = [];
+        $bytes = 0;
+        foreach ($attendees as $attendee) {
+            $path = $format === 'png' ? $attendee->badgePngPath() : $attendee->badgePdfPath();
+            if (! $path || ! str_starts_with($path, 'events/'.$eventId.'/badges/'.$format.'/')
+                || str_contains($path, '..') || ! \App\Services\BadgeStorage::exists($path)) {
+                \Filament\Notifications\Notification::make()->title('Selected badges are not all available in '.strtoupper($format))->warning()->send();
+                return;
+            }
+
+            $disk = \App\Services\BadgeStorage::diskFor($path);
+            $bytes += $disk->size($path);
+            $files['attendee-'.$attendee->id.'.'.$format] = $disk->path($path);
+        }
+
+        if ($bytes > 32 * 1024 * 1024) {
+            \Filament\Notifications\Notification::make()->title('Select a smaller batch (32 MB limit)')->warning()->send();
+            return;
+        }
+
+        abort_unless(class_exists(\ZipArchive::class), 503);
+        $temporary = tempnam(sys_get_temp_dir(), 'elive-badges-');
+        abort_unless($temporary !== false, 500);
+        $zip = new \ZipArchive();
+        try {
+            if ($zip->open($temporary, \ZipArchive::OVERWRITE) !== true) {
+                throw new \RuntimeException('Cannot create badge archive.');
+            }
+            foreach ($files as $name => $file) {
+                if (! $zip->addFile($file, $name)) {
+                    $zip->close();
+                    throw new \RuntimeException('Cannot add badge to archive.');
+                }
+            }
+            if (! $zip->close()) {
+                throw new \RuntimeException('Cannot finalize badge archive.');
+            }
+
+            return response()->streamDownload(function () use ($temporary) {
+                try {
+                    readfile($temporary);
+                } finally {
+                    @unlink($temporary);
+                }
+            }, 'event-'.$eventId.'-badges-'.$format.'.zip', [
+                'Content-Type' => 'application/zip',
+                'Cache-Control' => 'private, no-store',
+            ]);
+        } catch (\Throwable $exception) {
+            @unlink($temporary);
+            report($exception);
+            \Filament\Notifications\Notification::make()->title('Badge archive could not be created')->danger()->send();
         }
     }
 
