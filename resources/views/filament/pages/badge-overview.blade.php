@@ -49,9 +49,17 @@
                     </x-filament::input.select>
                 </x-filament::input.wrapper>
             </div>
+            @if (count($selectedAttendees))
+                <div class="flex flex-wrap items-center gap-3 mb-4">
+                    <span class="text-sm font-medium">{{ count($selectedAttendees) }} selected (maximum 100)</span>
+                    <x-filament::button size="sm" color="info" icon="heroicon-o-plus" wire:click="generateSelectedBadges({{ $selectedEvent->id }})" wire:confirm="Generate missing badges for the selected attendees only? Existing badges will be retained." wire:loading.attr="disabled">Generate Selected</x-filament::button>
+                    <x-filament::button size="sm" color="gray" wire:click="clearSelection">Clear selection</x-filament::button>
+                </div>
+            @endif
             <div class="overflow-x-auto">
                 <table class="w-full text-sm text-start">
                     <thead><tr class="border-b border-gray-200 dark:border-gray-700">
+                        <th class="p-3 text-left"><span class="sr-only">Select attendee</span></th>
                         <th class="p-3 text-left">Attendee</th>
                         <th class="p-3 text-left">Badge number</th>
                         <th class="p-3 text-left">Status</th>
@@ -71,6 +79,9 @@
                                     ? app(\App\Services\BadgeDeliveryService::class)->availableChannels($attendee) : [];
                             @endphp
                             <tr wire:key="badge-{{ $attendee->id }}" class="border-b border-gray-200 dark:border-gray-700">
+                                <td class="p-3">
+                                    <x-filament::input.checkbox wire:model.live="selectedAttendees" value="{{ $attendee->id }}" :disabled="! $eligible || $exists" aria-label="Select {{ $attendee->full_name }}" />
+                                </td>
                                 <td class="p-3"><div class="font-medium">{{ $attendee->full_name }}</div><div class="text-xs text-gray-500">{{ $attendee->category?->name ?? 'Uncategorized' }}</div></td>
                                 <td class="p-3">{{ $attendee->badge_number ?: '—' }}</td>
                                 <td class="p-3"><x-filament::badge :color="$statusColor">{{ \Illuminate\Support\Str::headline($attendee->badge_status ?: 'Not generated') }}</x-filament::badge></td>
@@ -123,7 +134,7 @@
                                 </div></td>
                             </tr>
                         @empty
-                            <tr><td colspan="5" class="p-6 text-center text-gray-500">No matching badge records.</td></tr>
+                            <tr><td colspan="6" class="p-6 text-center text-gray-500">No matching badge records.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
