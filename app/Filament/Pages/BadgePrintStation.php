@@ -338,6 +338,9 @@ class BadgePrintStation extends Page
             return;
         }
 
+        abort_unless(app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee), 422,
+            'Attendee is not eligible for badge printing.');
+
         $previousPrintCount = $this->authorizedPrintLogQuery()
             ->where('attendee_id', $attendee->getKey())
             ->count();
@@ -544,7 +547,8 @@ class BadgePrintStation extends Page
 
     public function badgeUrl(Attendee $attendee): ?string
     {
-        if (! $this->badgeExists($attendee)) {
+        if (! app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee)
+            || ! $this->badgeExists($attendee)) {
             return null;
         }
 
