@@ -7,6 +7,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class EventPaymentSetting extends Model
 {
+    public const REGISTRATION_PRICING_FIXED = 'fixed';
+    public const REGISTRATION_PRICING_CATEGORY = 'category';
+
     public const GATEWAY_FEE_BEARER_ORGANIZER = 'organizer';
     public const GATEWAY_FEE_BEARER_ELIVE = 'elive';
     public const GATEWAY_FEE_BEARER_CUSTOMER = 'customer';
