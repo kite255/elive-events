@@ -46,6 +46,36 @@ class BadgeOverview extends Page
         }
     }
 
+    private function authorizedAttendee(int $id): Attendee
+    {
+        abort_unless(static::canAccess() && $this->eventId !== null, 403);
+        $event = BadgePrintStation::authorizedBadgeEvents(auth()->user())->whereKey($this->eventId)->first();
+        abort_unless($event && $event->canManageBadgesBy(auth()->user()), 403);
+
+        $attendee = Attendee::query()->where('event_id', $event->id)->findOrFail($id);
+        abort_unless(app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee), 403);
+
+        return $attendee;
+    }
+
+    public function downloadBadge(int $id, string $format)
+    {
+        $attendee = $this->authorizedAttendee($id);
+        $path = match ($format) {
+            'png' => $attendee->badgePngPath(),
+            'pdf' => $attendee->badgePdfPath(),
+            default => abort(422),
+        };
+
+        abort_unless($path && str_starts_with($path, 'events/'.$attendee->event_id.'/badges/')
+            && ! str_contains($path, '..') && \App\Services\BadgeStorage::exists($path), 404);
+
+        return \App\Services\BadgeStorage::diskFor($path)->download($path, basename($path), [
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
     protected function getViewData(): array
     {
         abort_unless(static::canAccess(), 403);
