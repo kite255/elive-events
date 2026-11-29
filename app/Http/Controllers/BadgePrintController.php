@@ -9,14 +9,20 @@ use App\Services\BadgePrintLayout;
 use App\Services\BadgePrintDimensions;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
+use Illuminate\Http\Response;
+use App\Services\BadgeSheetPdf;
 
 class BadgePrintController extends Controller
 {
-    public function __invoke(Request $request, BadgeGenerationService $badgeGenerationService): View
+    public function __invoke(Request $request, BadgeGenerationService $badgeGenerationService): View|Response
     {
         $user = $request->user();
         abort_unless($user instanceof User && ! $user->is_gate_staff, 403);
 
+        $download = $request->query('format') === 'pdf';
+        $readyOnly = $download || $request->boolean('ready_only');
+        $orientation = $request->query('orientation', 'portrait');
+        abort_unless(in_array($orientation, ['portrait', 'landscape'], true), 422);
         $rawIds = (string) $request->query('ids');
         abort_unless(strlen($rawIds) <= 2200 && preg_match('/\A[1-9][0-9]*(,[1-9][0-9]*){0,99}\z/', $rawIds), 422, 'Select between 1 and 100 valid attendees.');
         $ids = collect(explode(',', $rawIds))
@@ -25,7 +31,7 @@ class BadgePrintController extends Controller
             ->unique()
             ->values();
 
-        if ($request->boolean('ready_only')) {
+        if ($readyOnly) {
             abort_unless($ids->isNotEmpty() && $ids->count() <= 100 && $request->integer('event_id') > 0, 422);
         }
 
@@ -35,7 +41,7 @@ class BadgePrintController extends Controller
             ->orderBy('full_name')
             ->get();
 
-        if ($request->boolean('ready_only')) {
+        if ($readyOnly) {
             abort_unless($attendees->every(fn (Attendee $attendee) => (int) $attendee->event_id === $request->integer('event_id')), 403);
         }
 
@@ -48,20 +54,18 @@ class BadgePrintController extends Controller
             app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee)), 422,
             'All attendees must be eligible before printing badges.');
 
-        if ($request->boolean('ready_only')) {
+        if ($readyOnly) {
             abort_unless($attendees->every(fn (Attendee $attendee) => $attendee->badgeSvgExists() && filled($attendee->badgeUrl())), 422, 'All selected badge files must be available.');
         }
 
         foreach ($attendees as $attendee) {
-            if (! $attendee->badgeSvgExists() && ! $request->boolean('ready_only')) {
+            if (! $attendee->badgeSvgExists() && ! $readyOnly) {
                 $badgeGenerationService->generateForAttendee($attendee);
                 $attendee->refresh();
             }
             abort_unless($attendee->badgeSvgExists(), 422, 'Badge file is unavailable.');
         }
 
-        $orientation = $request->query('orientation', 'portrait');
-        abort_unless(in_array($orientation, ['portrait', 'landscape'], true), 422);
         $landscape = $orientation === 'landscape';
         $guides = $request->boolean('guides', true);
         $unknown = [];
@@ -77,7 +81,7 @@ class BadgePrintController extends Controller
             $height = $dimensions['height'];
             $url = $attendee->badgePngUrl();
             abort_unless(filled($url), 422, 'A selected badge PNG is unavailable.');
-            $badges[] = ['width' => (float) $width, 'height' => (float) $height, 'url' => $url, 'name' => $attendee->full_name];
+            $badges[] = ['width' => (float) $width, 'height' => (float) $height, 'url' => $url, 'name' => $attendee->full_name, 'path' => $attendee->badgePngPath(), 'event_id' => (int) $attendee->event_id, 'attendee_id' => (int) $attendee->id];
         }
 
         $layoutError = null;
@@ -86,6 +90,23 @@ class BadgePrintController extends Controller
         } catch (\InvalidArgumentException $exception) {
             $sheets = [];
             $layoutError = $exception->getMessage();
+        }
+
+        if ($download) {
+            abort_unless($unknown === [] && $layoutError === null && $sheets !== [], 422, 'Resolve print layout warnings before downloading.');
+            try {
+                $pdf = app(BadgeSheetPdf::class)->render($sheets, $landscape, $guides);
+            } catch (\RuntimeException $exception) {
+                report($exception);
+                abort(422, 'Unable to export this badge batch. Verify badge files or select fewer badges.');
+            }
+
+            return response($pdf, 200, [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'attachment; filename="elive-badges-a4-'.$orientation.'.pdf"',
+                'Cache-Control' => 'private, no-store',
+                'X-Content-Type-Options' => 'nosniff',
+            ]);
         }
 
         return view('badges.print', compact('attendees', 'sheets', 'unknown', 'orientation', 'landscape', 'guides', 'layoutError'));
