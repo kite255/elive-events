@@ -53,6 +53,16 @@
                 <div class="flex flex-wrap items-center gap-3 mb-4">
                     <span class="text-sm font-medium">{{ count($selectedAttendees) }} selected (maximum 100)</span>
                     <x-filament::button size="sm" color="info" icon="heroicon-o-plus" wire:click="generateSelectedBadges({{ $selectedEvent->id }})" wire:confirm="Generate missing badges for the selected attendees only? Existing badges will be retained." wire:loading.attr="disabled">Generate Selected</x-filament::button>
+                    <x-filament::dropdown placement="bottom-end">
+                        <x-slot name="trigger">
+                            <x-filament::button size="sm" color="gray" icon="heroicon-o-arrow-down-tray">Download Selected</x-filament::button>
+                        </x-slot>
+                        <x-filament::dropdown.list>
+                            <x-filament::dropdown.list.item wire:click="downloadSelected({{ $selectedEvent->id }}, 'png')" wire:loading.attr="disabled">PNG ZIP</x-filament::dropdown.list.item>
+                            <x-filament::dropdown.list.item wire:click="downloadSelected({{ $selectedEvent->id }}, 'pdf')" wire:loading.attr="disabled">PDF ZIP</x-filament::dropdown.list.item>
+                        </x-filament::dropdown.list>
+                    </x-filament::dropdown>
+                    <x-filament::button size="sm" color="info" icon="heroicon-o-printer" wire:click="printSelected({{ $selectedEvent->id }})" wire:loading.attr="disabled">Print Selected</x-filament::button>
                     <x-filament::button size="sm" color="gray" wire:click="clearSelection">Clear selection</x-filament::button>
                 </div>
             @endif
@@ -80,7 +90,7 @@
                             @endphp
                             <tr wire:key="badge-{{ $attendee->id }}" class="border-b border-gray-200 dark:border-gray-700">
                                 <td class="p-3">
-                                    <x-filament::input.checkbox wire:model.live="selectedAttendees" value="{{ $attendee->id }}" :disabled="! $eligible || $exists" aria-label="Select {{ $attendee->full_name }}" />
+                                    <x-filament::input.checkbox wire:model.live="selectedAttendees" value="{{ $attendee->id }}" :disabled="! $eligible" aria-label="Select {{ $attendee->full_name }}" />
                                 </td>
                                 <td class="p-3"><div class="font-medium">{{ $attendee->full_name }}</div><div class="text-xs text-gray-500">{{ $attendee->category?->name ?? 'Uncategorized' }}</div></td>
                                 <td class="p-3">{{ $attendee->badge_number ?: '—' }}</td>
