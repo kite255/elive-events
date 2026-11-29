@@ -36,10 +36,16 @@ class EventCertificateAccess
             Event::query()->whereKey($eventId)->lockForUpdate()->firstOrFail();
             $event = $this->authorize($user, $eventId);
 
-            return $event->certificateSettings()->updateOrCreate([], [
+            $settings = $event->certificateSettings()->updateOrCreate([], [
                 'enabled' => $enabled,
                 'eligibility_rule' => $rule,
             ]);
+            if (! $enabled) {
+                $settings->forceFill(['distribution_mode' => 'manual', 'distribution_email' => false,
+                    'distribution_sms' => false, 'distribution_scheduled_at' => null, 'distribution_enabled_at' => null,
+                    'distribution_actor_id' => null, 'distribution_version' => null])->save();
+            }
+            return $settings;
         });
     }
 
