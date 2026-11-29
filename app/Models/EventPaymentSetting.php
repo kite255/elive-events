@@ -19,6 +19,7 @@ class EventPaymentSetting extends Model
         'payments_enabled',
         'currency',
         'registration_fee',
+        'registration_pricing_mode',
 
         'platform_commission_rate',
         'gateway_fee_rate',
