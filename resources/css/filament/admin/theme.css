@@ -702,3 +702,18 @@
     :is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-dashboard-upcoming-panel .elive-upcoming-row { grid-template-columns: auto minmax(0, 1fr); }
     .elive-dashboard-upcoming-panel .elive-upcoming-status { grid-column: 2; }
 }
+
+/* Compact global navigation and Events listing, without hiding controls. */
+.fi-sidebar-nav { scrollbar-width: thin; scrollbar-color: #66739a var(--elive-navy); }
+.fi-sidebar-nav-groups { gap: .75rem; }
+.fi-sidebar .fi-sidebar-group-items { gap: .125rem; }
+.fi-sidebar .fi-sidebar-group-button { padding-block: .25rem; }
+.fi-sidebar .fi-sidebar-item.fi-active .fi-sidebar-item-button,
+.fi-sidebar .fi-sidebar-item.fi-sidebar-item-active .fi-sidebar-item-button,
+.fi-sidebar .fi-sidebar-item-button[aria-current="page"] {
+    background: #006b9e !important;
+    box-shadow: inset 3px 0 0 #bae6fd !important;
+}
+.fi-resource-events.fi-resource-list-records-page .fi-ta-cell { padding-block: .625rem; }
+.fi-resource-events.fi-resource-list-records-page .fi-ta-text { padding-block: .5rem; }
+.fi-resource-events.fi-resource-list-records-page .fi-ta-text-item .fi-badge { font-size: .75rem; line-height: 1.25; }
