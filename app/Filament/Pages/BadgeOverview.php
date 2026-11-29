@@ -21,7 +21,7 @@ class BadgeOverview extends Page
 
     public ?int $eventId = null;
     public string $search = '';
-    public string $badgeFilter = 'generated';
+    public string $badgeFilter = 'all';
 
     public function updatedEventId(): void { $this->resetPage(); }
     public function updatedSearch(): void { $this->resetPage(); }
@@ -42,7 +42,7 @@ class BadgeOverview extends Page
             abort_unless((clone $events)->whereKey((int) $id)->exists(), 403);
             $this->eventId = (int) $id;
         } else {
-            $this->eventId = $events->orderByDesc('id')->value('id');
+            $this->eventId = (clone $events)->has('attendees')->orderByDesc('id')->value('id') ?? $events->orderByDesc('id')->value('id');
         }
     }
 
@@ -113,13 +113,13 @@ class BadgeOverview extends Page
         $event = $events->firstWhere('id', $this->eventId);
         abort_unless($this->eventId === null || $event instanceof Event, 403);
 
-        $stats = ['Attendees' => 0, 'Badge records' => 0, 'Printed status' => 0, 'Failed status' => 0, 'No badge record' => 0];
+        $stats = ['Attendees' => 0, 'Badge records' => 0, 'Printed' => 0, 'Failed' => 0, 'No badge record' => 0];
         if ($event) {
             $query = Attendee::query()->where('event_id', $event->id);
             $stats['Attendees'] = (clone $query)->count();
             $stats['Badge records'] = (clone $query)->whereNotNull('badge_path')->where('badge_path', '!=', '')->count();
-            $stats['Printed status'] = (clone $query)->where('badge_status', 'printed')->count();
-            $stats['Failed status'] = (clone $query)->where('badge_status', 'failed')->count();
+            $stats['Printed'] = (clone $query)->where('badge_status', 'printed')->count();
+            $stats['Failed'] = (clone $query)->where('badge_status', 'failed')->count();
             $stats['No badge record'] = $stats['Attendees'] - $stats['Badge records'];
         }
 
