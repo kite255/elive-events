@@ -236,3 +236,27 @@ Artisan::command('certificates:inspect-orphan-pdfs {event : Event ID}', function
 
     return 0;
 })->purpose('Inspect aged unreferenced certificate PDFs for one event');
+
+
+Artisan::command('certificates:sync-sms-deliveries {event? : Event ID} {--limit=20 : Maximum records per invocation}', function () {
+    $argument = $this->argument('event');
+    $eventId = $argument === null ? null : filter_var($argument, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+    $limit = filter_var($this->option('limit'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 20]]);
+    if ($eventId === false || ($eventId !== null && ! \App\Models\Event::query()->whereKey($eventId)->exists()) || $limit === false) {
+        $this->error('Provide a valid event ID if needed and a limit between 1 and 20.');
+
+        return 1;
+    }
+
+    $result = app(\App\Services\EventCertificateSmsDeliverySync::class)->sync($eventId, $limit);
+    $this->info('SMS delivery report synchronization completed. No messages were sent.');
+    $this->table(['Metric', 'Count'], collect($result)->map(fn ($count, $key) => [$key, $count])->values()->all());
+
+    return $result['unavailable'] > 0 || $result['mismatched'] > 0 ? 1 : 0;
+})->purpose('Synchronize submitted certificate SMS delivery reports without resending');
+
+Schedule::command('certificates:sync-sms-deliveries --limit=20')
+    ->everyFiveMinutes()
+    ->when(fn () => (bool) config('services.elive_sms.certificate_sync_enabled', false))
+    ->withoutOverlapping(10)
+    ->runInBackground();
