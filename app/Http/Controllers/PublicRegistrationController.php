@@ -532,12 +532,8 @@ class PublicRegistrationController extends Controller
                 'attendee' => $attendee,
                 'payment' => $payment,
 
-                'paymentRequired' =>
-                    (bool) (
-                        $event->paymentSetting?->payments_enabled
-                        && (float) $event->paymentSetting
-                            ->registration_fee > 0
-                    ),
+                'registrationQuote' => app(\App\Services\RegistrationPricingService::class)->forAttendee($attendee),
+                'paymentRequired' => app(\App\Services\RegistrationPricingService::class)->forAttendee($attendee)['amount'] !== '0.00',
 
                 'branding' =>
                     $this->branding(
