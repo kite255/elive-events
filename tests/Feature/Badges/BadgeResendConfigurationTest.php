@@ -86,17 +86,20 @@ class BadgeResendConfigurationTest extends TestCase
     private function attendeeWithBadgePath(): Attendee
     {
         Storage::fake('public');
+        Storage::fake('badges');
         Queue::fake();
         $org = Organization::create(['name' => 'Badge recovery organization']);
         $event = Event::create(['organization_id' => $org->id, 'name' => 'Badge recovery event', 'status' => Event::STATUS_ACTIVE]);
 
-        return Attendee::create([
+        $attendee = Attendee::create([
             'event_id' => $event->id,
             'full_name' => 'Badge participant',
             'email' => 'participant@example.test',
             'status' => 'registered',
-            'badge_path' => 'events/'.$event->id.'/badges/png/participant.png',
         ]);
+        $attendee->forceFill(['badge_path' => 'events/'.$event->id.'/badges/png/attendee-'.$attendee->id.'-participant.png'])->save();
+
+        return $attendee;
     }
 
     public function test_resend_service_reuses_existing_badge_before_generating(): void
