@@ -46,6 +46,10 @@ class BadgeDeliveryService
             );
         }
 
+        if (! app(RegistrationCommunicationEligibility::class)->allows($attendee)) {
+            throw new RuntimeException('Registration payment must be completed before badge delivery.');
+        }
+
         if (blank($attendee->badge_path)) {
             $this->badgeGenerationService->generateForAttendee(
                 $attendee
