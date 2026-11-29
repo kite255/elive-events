@@ -44,27 +44,57 @@ class DesignBadgeTemplate extends Page
 
             'enabled_elements' => $this->resolveEnabledElements($config),
 
+            'name_font_family' => data_get($config, 'name.font_family', 'Bebas Neue'),
+            'name_font_weight' => in_array((string) data_get($config, 'name.font_weight'), ['400', '500', '700', '800', '900'], true) ? (string) data_get($config, 'name.font_weight') : '700',
+            'name_align' => data_get($config, 'name.align', 'center'),
+            'name_uppercase' => (bool) data_get($config, 'name.uppercase', true),
+            'name_max_width' => data_get($config, 'name.width', max(100, (int) data_get($config, 'canvas.width', $record->width ?? 420) - 40)),
+            'name_min_font_size' => data_get($config, 'name.min_font_size', 8),
             'name_x' => data_get($config, 'name.x', 210),
             'name_y' => data_get($config, 'name.y', 250),
             'name_font_size' => data_get($config, 'name.font_size', 30),
             'name_color' => data_get($config, 'name.color', '#FFFFFF'),
 
+            'category_font_family' => data_get($config, 'category.font_family', 'Bebas Neue'),
+            'category_font_weight' => in_array((string) data_get($config, 'category.font_weight'), ['400', '500', '700', '800', '900'], true) ? (string) data_get($config, 'category.font_weight') : '700',
+            'category_align' => data_get($config, 'category.align', 'center'),
+            'category_uppercase' => (bool) data_get($config, 'category.uppercase', true),
+            'category_max_width' => data_get($config, 'category.width', max(100, (int) data_get($config, 'canvas.width', $record->width ?? 420) - 40)),
+            'category_min_font_size' => data_get($config, 'category.min_font_size', 8),
             'category_x' => data_get($config, 'category.x', 210),
             'category_y' => data_get($config, 'category.y', 315),
             'category_font_size' => data_get($config, 'category.font_size', 18),
             'category_color' => data_get($config, 'category.color', '#FFFFFF'),
             'category_background' => data_get($config, 'category.background', '#F99A12'),
 
+            'organization_font_family' => data_get($config, 'organization.font_family', 'Bebas Neue'),
+            'organization_font_weight' => in_array((string) data_get($config, 'organization.font_weight'), ['400', '500', '700', '800', '900'], true) ? (string) data_get($config, 'organization.font_weight') : '700',
+            'organization_align' => data_get($config, 'organization.align', 'center'),
+            'organization_uppercase' => (bool) data_get($config, 'organization.uppercase', false),
+            'organization_max_width' => data_get($config, 'organization.width', max(100, (int) data_get($config, 'canvas.width', $record->width ?? 420) - 40)),
+            'organization_min_font_size' => data_get($config, 'organization.min_font_size', 8),
             'organization_x' => data_get($config, 'organization.x', 210),
             'organization_y' => data_get($config, 'organization.y', 360),
             'organization_font_size' => data_get($config, 'organization.font_size', 14),
             'organization_color' => data_get($config, 'organization.color', '#DBEAFE'),
 
+            'position_font_family' => data_get($config, 'position.font_family', 'Bebas Neue'),
+            'position_font_weight' => in_array((string) data_get($config, 'position.font_weight'), ['400', '500', '700', '800', '900'], true) ? (string) data_get($config, 'position.font_weight') : '700',
+            'position_align' => data_get($config, 'position.align', 'center'),
+            'position_uppercase' => (bool) data_get($config, 'position.uppercase', false),
+            'position_max_width' => data_get($config, 'position.width', max(100, (int) data_get($config, 'canvas.width', $record->width ?? 420) - 40)),
+            'position_min_font_size' => data_get($config, 'position.min_font_size', 8),
             'position_x' => data_get($config, 'position.x', 210),
             'position_y' => data_get($config, 'position.y', 385),
             'position_font_size' => data_get($config, 'position.font_size', 13),
             'position_color' => data_get($config, 'position.color', '#E0F2FE'),
 
+            'badge_number_font_family' => data_get($config, 'badge_number.font_family', 'Bebas Neue'),
+            'badge_number_font_weight' => in_array((string) data_get($config, 'badge_number.font_weight'), ['400', '500', '700', '800', '900'], true) ? (string) data_get($config, 'badge_number.font_weight') : '700',
+            'badge_number_align' => data_get($config, 'badge_number.align', 'center'),
+            'badge_number_uppercase' => (bool) data_get($config, 'badge_number.uppercase', false),
+            'badge_number_max_width' => data_get($config, 'badge_number.width', max(100, (int) data_get($config, 'canvas.width', $record->width ?? 420) - 40)),
+            'badge_number_min_font_size' => data_get($config, 'badge_number.min_font_size', 8),
             'badge_number_x' => data_get($config, 'badge_number.x', 210),
             'badge_number_y' => data_get($config, 'badge_number.y', 420),
             'badge_number_font_size' => data_get($config, 'badge_number.font_size', 13),
@@ -165,11 +195,17 @@ class DesignBadgeTemplate extends Page
                         Grid::make(2)->schema([
                             TextInput::make('name_font_size')
                                 ->label('Font Size')
-                                ->numeric()
+                                ->numeric()->integer()->minValue(1)->maxValue(500)
                                 ->required(),
 
                             ColorPicker::make('name_color')
                                 ->label('Color'),
+                            \Filament\Forms\Components\Select::make('name_font_family')->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
+                            \Filament\Forms\Components\Select::make('name_font_weight')->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
+                            \Filament\Forms\Components\Select::make('name_align')->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
+                            \Filament\Forms\Components\Toggle::make('name_uppercase')->label('Uppercase')->default(true),
+                            TextInput::make('name_max_width')->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
+                            TextInput::make('name_min_font_size')->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
                         ]),
                     ])
                     ->extraAttributes([
@@ -183,11 +219,17 @@ class DesignBadgeTemplate extends Page
                         Grid::make(3)->schema([
                             TextInput::make('category_font_size')
                                 ->label('Font Size')
-                                ->numeric()
+                                ->numeric()->integer()->minValue(1)->maxValue(500)
                                 ->required(),
 
                             ColorPicker::make('category_color')
                                 ->label('Text Color'),
+                            \Filament\Forms\Components\Select::make('category_font_family')->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
+                            \Filament\Forms\Components\Select::make('category_font_weight')->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
+                            \Filament\Forms\Components\Select::make('category_align')->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
+                            \Filament\Forms\Components\Toggle::make('category_uppercase')->label('Uppercase')->default(true),
+                            TextInput::make('category_max_width')->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
+                            TextInput::make('category_min_font_size')->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
 
                             ColorPicker::make('category_background')
                                 ->label('Background'),
@@ -204,11 +246,17 @@ class DesignBadgeTemplate extends Page
                         Grid::make(2)->schema([
                             TextInput::make('organization_font_size')
                                 ->label('Font Size')
-                                ->numeric()
+                                ->numeric()->integer()->minValue(1)->maxValue(500)
                                 ->required(),
 
                             ColorPicker::make('organization_color')
                                 ->label('Color'),
+                            \Filament\Forms\Components\Select::make('organization_font_family')->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
+                            \Filament\Forms\Components\Select::make('organization_font_weight')->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
+                            \Filament\Forms\Components\Select::make('organization_align')->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
+                            \Filament\Forms\Components\Toggle::make('organization_uppercase')->label('Uppercase')->default(false),
+                            TextInput::make('organization_max_width')->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
+                            TextInput::make('organization_min_font_size')->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
                         ]),
                     ])
                     ->extraAttributes([
@@ -222,11 +270,17 @@ class DesignBadgeTemplate extends Page
                         Grid::make(2)->schema([
                             TextInput::make('position_font_size')
                                 ->label('Font Size')
-                                ->numeric()
+                                ->numeric()->integer()->minValue(1)->maxValue(500)
                                 ->required(),
 
                             ColorPicker::make('position_color')
                                 ->label('Color'),
+                            \Filament\Forms\Components\Select::make('position_font_family')->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
+                            \Filament\Forms\Components\Select::make('position_font_weight')->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
+                            \Filament\Forms\Components\Select::make('position_align')->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
+                            \Filament\Forms\Components\Toggle::make('position_uppercase')->label('Uppercase')->default(false),
+                            TextInput::make('position_max_width')->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
+                            TextInput::make('position_min_font_size')->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
                         ]),
                     ])
                     ->extraAttributes([
@@ -240,11 +294,17 @@ class DesignBadgeTemplate extends Page
                         Grid::make(2)->schema([
                             TextInput::make('badge_number_font_size')
                                 ->label('Font Size')
-                                ->numeric()
+                                ->numeric()->integer()->minValue(1)->maxValue(500)
                                 ->required(),
 
                             ColorPicker::make('badge_number_color')
                                 ->label('Color'),
+                            \Filament\Forms\Components\Select::make('badge_number_font_family')->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
+                            \Filament\Forms\Components\Select::make('badge_number_font_weight')->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
+                            \Filament\Forms\Components\Select::make('badge_number_align')->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
+                            \Filament\Forms\Components\Toggle::make('badge_number_uppercase')->label('Uppercase')->default(false),
+                            TextInput::make('badge_number_max_width')->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
+                            TextInput::make('badge_number_min_font_size')->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
                         ]),
                     ])
                     ->extraAttributes([
@@ -531,7 +591,7 @@ class DesignBadgeTemplate extends Page
 
     protected function buildFixedConfig(array $data, array $enabledElements): array
     {
-        return [
+        $config = [
             'name' => [
                 'x' => (int) ($data['name_x'] ?? 210),
                 'y' => (int) ($data['name_y'] ?? 250),
@@ -585,11 +645,22 @@ class DesignBadgeTemplate extends Page
                 'visible' => in_array('qr_code', $enabledElements, true),
             ],
         ];
+        foreach (['name', 'category', 'organization', 'position', 'badge_number'] as $key) {
+            $config[$key]['font_family'] = $data[$key.'_font_family'] ?? 'Bebas Neue';
+            $config[$key]['font_weight'] = (string) ($data[$key.'_font_weight'] ?? '700');
+            $config[$key]['align'] = $data[$key.'_align'] ?? 'center';
+            $config[$key]['uppercase'] = (bool) ($data[$key.'_uppercase'] ?? in_array($key, ['name', 'category'], true));
+            $config[$key]['width'] = (int) ($data[$key.'_max_width'] ?? max(100, (int) ($data['width'] ?? 420) - 40));
+            $config[$key]['min_font_size'] = min((int) $config[$key]['font_size'], (int) ($data[$key.'_min_font_size'] ?? 8));
+        }
+        return $config;
+
     }
 
     protected function buildFlexibleElements(array $data, array $enabledElements): array
     {
         $elements = [];
+        $fixed = $this->buildFixedConfig($data, $enabledElements);
 
         foreach (array_keys($this->elementOptions()) as $index => $key) {
             if (! in_array($key, $enabledElements, true)) {
@@ -627,7 +698,7 @@ class DesignBadgeTemplate extends Page
                 $element['width'] = 360;
             }
 
-            $elements[] = $element;
+            $elements[] = array_replace($element, $fixed[$key]);
         }
 
         return $elements;
