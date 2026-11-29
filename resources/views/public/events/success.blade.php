@@ -959,6 +959,41 @@
         </p>
 
 
+        @if (! in_array($attendee->status, ['rejected', 'cancelled'], true))
+            @php
+                $selectedDays = $attendee->eventDays->where('event_id', $event->id)->sortBy('event_date');
+                $selectedSessions = $attendee->eventSessions->where('event_id', $event->id)->sortBy('starts_at');
+            @endphp
+            @if ($selectedDays->isNotEmpty() || $selectedSessions->isNotEmpty() || filled($event->venue))
+                <section class="payment-card neutral" aria-labelledby="registration-programme-heading">
+                    <h2 class="payment-title" id="registration-programme-heading">Event locations</h2>
+                    <p class="payment-subtitle">Locations for your registration. Follow the organizer's confirmation and attendance instructions.</p>
+                    <div class="payment-details">
+                        @if ($selectedDays->isEmpty() && $selectedSessions->isEmpty())
+                            <div class="payment-row">
+                                <div class="payment-label">Main event venue</div>
+                                <div class="payment-value">{{ $event->venue }}</div>
+                            </div>
+                        @endif
+                        @foreach ($selectedDays as $day)
+                            <div class="payment-row">
+                                <div class="payment-label">{{ $day->event_date?->format('D, d M Y') }}</div>
+                                <div class="payment-value">{{ $day->name }}</div>
+                                <p class="payment-subtitle">{{ $day->effectiveVenue() ?: 'Venue to be announced' }}</p>
+                            </div>
+                        @endforeach
+                        @foreach ($selectedSessions as $session)
+                            <div class="payment-row">
+                                <div class="payment-label">Session · {{ $session->starts_at?->format('d M Y, H:i') }}</div>
+                                <div class="payment-value">{{ $session->name }}</div>
+                                <p class="payment-subtitle">{{ $session->effectiveVenue() ?: 'Venue to be announced' }}</p>
+                            </div>
+                        @endforeach
+                    </div>
+                </section>
+            @endif
+        @endif
+
         {{-- Registration payment through Pesapal --}}
         @if ($registrationPayment)
 
