@@ -71,6 +71,12 @@
                                     @if ($url)
                                         <x-filament::button size="xs" color="gray" tag="a" :href="$url" target="_blank" rel="noopener noreferrer" icon="heroicon-o-eye">View</x-filament::button>
                                     @endif
+                                    @if ($eligible && $attendee->badgePngExists())
+                                        <x-filament::button size="xs" color="gray" wire:click="downloadBadge({{ $attendee->id }}, 'png')" wire:loading.attr="disabled" icon="heroicon-o-arrow-down-tray">PNG</x-filament::button>
+                                    @endif
+                                    @if ($eligible && $attendee->badgePdfExists())
+                                        <x-filament::button size="xs" color="gray" wire:click="downloadBadge({{ $attendee->id }}, 'pdf')" wire:loading.attr="disabled" icon="heroicon-o-arrow-down-tray">PDF</x-filament::button>
+                                    @endif
                                     <x-filament::button size="xs" tag="a" :href="\App\Filament\Pages\BadgePrintStation::getUrl(['event_id' => $selectedEvent->id, 'attendee' => $attendee->id])" icon="heroicon-o-printer">Manage</x-filament::button>
                                 </div></td>
                             </tr>
