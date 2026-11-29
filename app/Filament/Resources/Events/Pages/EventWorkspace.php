@@ -9,6 +9,7 @@ use App\Models\Event;
 use App\Models\TicketOrder;
 use App\Models\User;
 use Filament\Resources\Pages\Page;
+use Filament\Support\Enums\Width;
 use Illuminate\Contracts\Support\Htmlable;
 use Livewire\Attributes\Locked;
 
@@ -17,6 +18,8 @@ class EventWorkspace extends Page
     protected static string $resource = EventResource::class;
 
     protected string $view = 'filament.resources.events.pages.event-workspace';
+
+    protected Width | string | null $maxContentWidth = Width::Full;
 
     #[Locked]
     public int $eventId;
