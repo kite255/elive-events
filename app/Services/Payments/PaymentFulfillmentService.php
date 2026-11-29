@@ -366,7 +366,7 @@ class PaymentFulfillmentService
         // regardless of whether earlier badge release was permitted.
         if (
             $event->registration_auto_generate_badge
-            && (blank($attendee->badge_path) || ! Storage::disk('public')->exists($attendee->badge_path))
+            && ! $attendee->badgeSvgExists()
         ) {
             $this->badgeGenerationService->generateForAttendee($attendee);
             $attendee->refresh();
