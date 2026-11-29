@@ -253,6 +253,64 @@ class BadgeOverview extends Page
         }
     }
 
+    public function resendSelected(int $eventId, string $channel): void
+    {
+        abort_unless(in_array($channel, ['email', 'sms', 'whatsapp'], true), 422);
+        $attendees = $this->readySelectedRecords($eventId);
+        $delivery = app(\App\Services\BadgeDeliveryService::class);
+        abort_unless($attendees->every(fn (Attendee $attendee) =>
+            \App\Filament\Resources\Attendees\AttendeeResource::canManageBadge($attendee)), 403);
+
+        $requested = 0;
+        $skipped = 0;
+        $failed = 0;
+        foreach ($attendees as $attendee) {
+            if (! $attendee->badgeSvgExists() || ! array_key_exists($channel, $delivery->availableChannels($attendee))) {
+                $skipped++;
+                continue;
+            }
+
+            try {
+                $lock = \Illuminate\Support\Facades\Cache::lock('badge-bulk-resend:'.$attendee->id.':'.$channel, 60);
+                if (! $lock->get()) {
+                    $skipped++;
+                    continue;
+                }
+                try {
+                    $recent = \App\Models\CommunicationLog::query()
+                        ->where('event_id', $eventId)->where('attendee_id', $attendee->id)
+                        ->where('purpose', \App\Models\CommunicationLog::PURPOSE_BADGE_RESEND)
+                        ->where('channel', $channel)
+                        ->where(function ($query) {
+                            $query->where('status', \App\Models\CommunicationLog::STATUS_QUEUED)
+                                ->orWhere('created_at', '>=', now()->subMinute());
+                        })->exists();
+                    if ($recent) {
+                        $skipped++;
+                        continue;
+                    }
+                    $delivery->resend($attendee, $channel);
+                    $requested++;
+                } finally {
+                    $lock->release();
+                }
+            } catch (\Throwable $exception) {
+                report($exception);
+                $failed++;
+            }
+        }
+
+        $notification = \Filament\Notifications\Notification::make()
+            ->title('Bulk badge resend results')
+            ->body("Requested: {$requested}. Skipped: {$skipped}. Errors: {$failed}. Check communication logs for delivery status.");
+        if ($failed || $skipped) {
+            $notification->warning();
+        } else {
+            $notification->success();
+        }
+        $notification->send();
+    }
+
     protected function getViewData(): array
     {
         abort_unless(static::canAccess(), 403);
