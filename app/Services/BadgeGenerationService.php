@@ -71,6 +71,12 @@ class BadgeGenerationService
             'qrToken',
         ]);
 
+        // Keep administrative generation consistent with public registration restrictions.
+        if (! app(RegistrationCommunicationEligibility::class)->allows($attendee)
+            && in_array($attendee->registration_source, ['public', 'public_form', 'public_registration'], true)) {
+            throw new RuntimeException('Registration must be approved and required payment completed before badge generation.');
+        }
+
         $this->updateBadgeState(
             $attendee,
             [
