@@ -8,12 +8,20 @@ use App\Filament\Widgets\DashboardRevenueSummary;
 use App\Filament\Widgets\DashboardUpcomingEvents;
 use App\Filament\Widgets\EventOperationsOverview;
 use Filament\Pages\Dashboard as BaseDashboard;
+use Filament\Support\Enums\Width;
 
 class Dashboard extends BaseDashboard
 {
     protected static string|\UnitEnum|null $navigationGroup = 'General';
 
     protected static ?int $navigationSort = 0;
+
+    protected Width | string | null $maxContentWidth = Width::Full;
+
+    public function getSubheading(): ?string
+    {
+        return 'Manage your events and monitor platform performance.';
+    }
 
     public function getWidgets(): array
     {
