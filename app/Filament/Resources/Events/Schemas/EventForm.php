@@ -118,9 +118,9 @@ class EventForm
     public static function configure(Schema $schema): Schema
     {
         $sections = [
-                Section::make('Event Information')
+                Section::make('Event information')
                     ->description(
-                        'Choose the event category and configure admission and operational features separately.'
+                        'Provide the basic information about your event.'
                     )
                     ->schema([
                         Select::make('organization_id')
@@ -156,7 +156,8 @@ class EventForm
                             ),
 
                         TextInput::make('name')
-                            ->label('Event Name')
+                            ->label('Event name')
+                            ->placeholder('Enter event name')
                             ->required()
                             ->maxLength(255),
 
@@ -204,15 +205,17 @@ class EventForm
                             ->nullable(),
 
                         TextInput::make('venue')
-                            ->label('Main Venue')
+                            ->label('Event venue')
+                            ->placeholder('Enter venue name')
                             ->helperText(
-                                'General event venue. Individual event days and sessions may use different venues.'
+                                'Individual days and sessions may use different venues.'
                             )
                             ->maxLength(255),
 
                         Textarea::make('description')
                             ->label('Description')
-                            ->rows(4)
+                            ->placeholder('Briefly describe your event')
+                            ->rows(3)
                             ->columnSpanFull(),
                     ])
                     ->columns(2),
@@ -735,9 +738,9 @@ class EventForm
                     )
                     ->collapsible(),
 
-                Section::make('Schedule and Capacity')
+                Section::make('Schedule and capacity')
                     ->description(
-                        'Set the overall event dates, capacity, and publishing status.'
+                        'Configure when the event takes place and its attendance limit.'
                     )
                     ->schema([
                         DateTimePicker::make('starts_at')
@@ -750,9 +753,10 @@ class EventForm
                             ->afterOrEqual('starts_at'),
 
                         TextInput::make('capacity')
-                            ->label('Overall Capacity')
+                            ->label('Overall capacity')
+                            ->placeholder('Optional')
                             ->helperText(
-                                'Leave empty when there is no strict overall capacity. Ticket types and sessions may have their own capacity limits.'
+                                'Leave empty for no overall limit. Ticket and session limits still apply.'
                             )
                             ->numeric()
                             ->minValue(1),
@@ -775,7 +779,7 @@ class EventForm
                             ->required()
                             ->native(false)
                             ->helperText(
-                                'Use Active when the event is ready for public operations.'
+                                'Save your settings and use Publish event to activate a draft.'
                             ),
                     ])
                     ->columns(2),
@@ -2128,13 +2132,13 @@ class EventForm
                     ->schema([$sections[2]]),
                 Step::make('Event details')
                     ->description('Set the name, schedule and venue')
-                    ->schema([$sections[0], $sections[4], $sections[14]]),
+                    ->schema([$sections[0], $sections[4]]),
                 Step::make('Admission and features')
                     ->description('Configure registration and ticketing')
                     ->schema([$admission, $sections[8], $sections[5], $sections[7], $sections[3], $sections[11], $sections[12], $sections[6], $sections[13]]),
                 Step::make('Appearance and communication')
                     ->description('Customize the public experience')
-                    ->schema([$sections[1], $sections[15], $sections[9], $sections[10]]),
+                    ->schema([$sections[14], $sections[1], $sections[15], $sections[9], $sections[10]]),
             ])
                 ->nextAction(fn (\Filament\Actions\Action $action) => $action->color('info')->icon('heroicon-o-arrow-right'))
                 ->cancelAction(new \Illuminate\Support\HtmlString(
