@@ -802,3 +802,30 @@
 
 .elive-event-creation-wizard .elive-admission-summary { padding: .75rem 1rem; border: 1px solid #dce2e9; border-radius: .5rem; background: #f8fafc; }
 .dark .elive-event-creation-wizard .elive-admission-summary { background: #1e293b; border-color: #475569; }
+
+
+/* Shared eLive solid action colors. Keep outlined, neutral and semantic actions native. */
+.fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-btn-outlined):not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--elive-navy);
+    color: #fff;
+}
+.fi-btn.fi-color-info:not(.fi-outlined):not(.fi-btn-outlined):not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--elive-blue);
+    color: #fff;
+}
+.fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-btn-outlined):not(:disabled):not([aria-disabled="true"]):hover {
+    background-color: #303e74;
+}
+.fi-btn.fi-color-info:not(.fi-outlined):not(.fi-btn-outlined):not(:disabled):not([aria-disabled="true"]):hover {
+    background-color: #00638f;
+}
+.fi-btn:is(.fi-color-primary, .fi-color-info):not(.fi-outlined):not(.fi-btn-outlined):not(:disabled):not([aria-disabled="true"]) .fi-icon {
+    color: #fff;
+}
+.fi-btn:is(.fi-color-primary, .fi-color-info):focus-visible {
+    outline: 2px solid var(--elive-blue);
+    outline-offset: 2px;
+}
+.dark .fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-btn-outlined):not(:disabled):not([aria-disabled="true"]) {
+    border: 1px solid #596080;
+}
