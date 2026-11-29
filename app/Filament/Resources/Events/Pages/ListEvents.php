@@ -21,6 +21,7 @@ class ListEvents extends ListRecords
             CreateAction::make()
                 ->label('Create event')
                 ->color('info')
+                ->extraAttributes(['class' => 'elive-create-event-button'])
                 ->icon('heroicon-o-plus'),
         ];
     }
