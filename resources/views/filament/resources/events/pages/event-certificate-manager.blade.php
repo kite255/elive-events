@@ -189,13 +189,34 @@
                                         @php($deliveryState = $deliveryStatuses[$certificate->id][$channel] ?? [])
                                         @php($deliveryStatus = $deliveryState['status'] ?? null)
                                         <div class="mb-1 flex flex-wrap items-center gap-2">
-                                            <span class="text-xs">{{ $label }}: {{ $deliveryStatus ? ucfirst($deliveryStatus) : 'Not sent' }}</span>
+                                            <span class="text-xs font-medium">{{ $label }}:</span>
+                                            <x-filament::badge :color="match ($deliveryStatus) {
+                                                'delivered' => 'success',
+                                                'undelivered', 'failed' => 'danger',
+                                                'submitted', 'uncertain', 'processing' => 'warning',
+                                                default => 'gray',
+                                            }">{{ $deliveryStatus ? ucfirst($deliveryStatus) : 'Not sent' }}</x-filament::badge>
+                                            @if ($channel === 'sms' && ($deliveryState['refreshable'] ?? false))
+                                                <x-filament::button size="xs" color="gray" wire:click="refreshSmsDelivery({{ $certificate->id }})" wire:loading.attr="disabled" wire:target="refreshSmsDelivery">Check status</x-filament::button>
+                                            @endif
                                             @if ($certificate->status === 'issued' && ! $deliveryStatus)
                                                 <x-filament::button size="xs" color="gray" wire:click="sendCertificate({{ $certificate->id }}, '{{ $channel }}')" wire:confirm="Send this certificate by {{ $label }} to the attendee's recorded contact?" wire:loading.attr="disabled" wire:target="sendCertificate">Send</x-filament::button>
                                             @elseif ($certificate->status === 'issued' && ($deliveryState['retryable'] ?? false))
                                                 <x-filament::button size="xs" color="gray" wire:click="retryDelivery({{ $certificate->id }}, '{{ $channel }}')" wire:confirm="Retry this confirmed pre-submission failure using the original recipient contact?" wire:loading.attr="disabled" wire:target="retryDelivery">Retry</x-filament::button>
                                             @endif
                                         </div>
+                                        @if ($channel === 'sms' && $deliveryStatus)
+                                            <div class="mb-2 space-y-0.5 text-xs text-gray-500">
+                                                @if ($deliveryState['confirmed_at'] ?? null)
+                                                    <div>Confirmed: {{ \Illuminate\Support\Carbon::parse($deliveryState['confirmed_at'])->format('d M Y, H:i') }}</div>
+                                                @endif
+                                                @if ($deliveryState['checked_at'] ?? null)
+                                                    <div>Last check: {{ \Illuminate\Support\Carbon::parse($deliveryState['checked_at'])->format('d M Y, H:i') }} · {{ $deliveryState['attempts'] }} attempts</div>
+                                                @elseif ($deliveryStatus === 'submitted')
+                                                    <div>Awaiting first status check</div>
+                                                @endif
+                                            </div>
+                                        @endif
                                     @endforeach
                                 </td>
                                 <td class="p-3"><div class="flex flex-wrap gap-2">
