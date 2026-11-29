@@ -57,6 +57,7 @@ RUN apt-get update \
         imagemagick \
         libmagickwand-dev \
         librsvg2-bin \
+        poppler-utils \
         pkg-config \
     && docker-php-ext-configure gd --with-freetype --with-jpeg \
     && docker-php-ext-install -j2 \
