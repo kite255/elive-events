@@ -22,7 +22,10 @@ final class DeliverEventCertificate implements ShouldQueue
     public int $tries = 1;
     public int $timeout = 60;
 
-    public function __construct(public int $deliveryId) {}
+    public function __construct(public int $deliveryId)
+    {
+        $this->onQueue(config('queue.certificate_delivery_queue', 'default'));
+    }
 
     public function handle(): void
     {
