@@ -21,15 +21,21 @@ class EventsTable
             ->columns([
                 TextColumn::make('name')
                     ->label('Event / Organization')
-                    ->searchable()
+                    ->searchable(['name', 'event_code'])
                     ->sortable()
                     ->weight('medium')
                     ->wrap()
                     ->extraAttributes(['class' => 'elive-event-name-cell'])
                     ->description(
                         fn ($record): ?string =>
-                            collect([$record->organization?->name, filled($record->event_code) ? 'Code: ' . $record->event_code : null])->filter()->implode(' · ') ?: null
+                            $record->organization?->name
                     ),
+
+                TextColumn::make('event_code')
+                    ->label('Event code')
+                    ->searchable()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('organization.name')
                     ->label('Organization')
