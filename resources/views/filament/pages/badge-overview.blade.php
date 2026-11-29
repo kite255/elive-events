@@ -30,10 +30,14 @@
         <p class="text-xs text-gray-500 dark:text-gray-400">Recorded status counts. File availability and eligibility are checked individually below.</p>
         <x-filament::section>
             <x-slot name="heading">Badges</x-slot>
+            <x-slot name="description">Delivery shows the latest recorded badge resend per channel, not initial registration messages. Sent does not mean delivered.</x-slot>
             <x-slot name="headerEnd">
+                <div class="flex flex-wrap items-center gap-2">
+                <x-filament::button size="sm" color="gray" icon="heroicon-o-arrow-path" wire:click="$refresh" wire:loading.attr="disabled">Refresh</x-filament::button>
                 <x-filament::button size="sm" color="info" icon="heroicon-o-plus" wire:click="generateMissingBadges({{ $selectedEvent->id }})" wire:confirm="Generate missing badges for all eligible attendees in this event? Existing available badges will be retained." wire:loading.attr="disabled">
                     Generate Missing Badges
                 </x-filament::button>
+                </div>
             </x-slot>
             <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-4 mb-4">
                 <x-filament::input.wrapper>
@@ -109,6 +113,7 @@
                         <th class="p-3 text-left">Badge number</th>
                         <th class="p-3 text-left">Status</th>
                         <th class="p-3 text-left">File</th>
+                        <th class="p-3 text-left">Latest resend</th>
                         <th class="p-3 text-left">Actions</th>
                     </tr></thead>
                     <tbody>
@@ -134,6 +139,32 @@
                                     <x-filament::icon :icon="$exists ? 'heroicon-o-check-circle' : 'heroicon-o-exclamation-circle'" @class(['h-4 w-4', 'text-success-600' => $exists, 'text-gray-400' => ! $exists]) />
                                     {{ $exists ? 'Available' : 'Missing' }}
                                 </span></td>
+                                <td class="p-3">
+                                    <div class="flex flex-col items-start gap-1">
+                                        @forelse ($latestResends->get($attendee->id, collect())->sortBy('channel') as $log)
+                                            @php
+                                                $deliveryColor = match ($log->status) {
+                                                    'delivered' => 'success',
+                                                    'sent' => 'info',
+                                                    'pending', 'queued', 'sending' => 'warning',
+                                                    'failed' => 'danger',
+                                                    default => 'gray',
+                                                };
+                                                $deliveryLabel = $log->status === 'sending' && filled($log->error) ? 'Needs review' : $log->statusLabel();
+                                                $deliveryTime = match ($log->status) {
+                                                    'delivered' => $log->delivered_at,
+                                                    'sent' => $log->sent_at,
+                                                    'failed' => $log->failed_at,
+                                                    default => $log->updated_at,
+                                                };
+                                            @endphp
+                                            <x-filament::badge :color="$deliveryColor">{{ $log->channelLabel() }}: {{ $deliveryLabel }}</x-filament::badge>
+                                            <span class="text-xs text-gray-500">{{ ($deliveryTime ?? $log->created_at)?->format('d M Y, H:i') }}</span>
+                                        @empty
+                                            <span class="text-xs text-gray-500">No resend recorded</span>
+                                        @endforelse
+                                    </div>
+                                </td>
                                 <td class="p-3"><div class="flex flex-wrap gap-2">
                                     @if ($url)
                                         <x-filament::button size="xs" color="gray" tag="a" :href="$url" target="_blank" rel="noopener noreferrer" icon="heroicon-o-eye">View</x-filament::button>
@@ -179,7 +210,7 @@
                                 </div></td>
                             </tr>
                         @empty
-                            <tr><td colspan="6" class="p-6 text-center text-gray-500">No matching badge records.</td></tr>
+                            <tr><td colspan="7" class="p-6 text-center text-gray-500">No matching badge records.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
