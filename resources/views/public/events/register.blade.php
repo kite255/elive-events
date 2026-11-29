@@ -2661,10 +2661,11 @@
                                     (() => {
                                         const select = document.getElementById('registration-category-id');
                                         const output = document.getElementById('category-registration-price');
-                                        const prices = @json($availableCategories->mapWithKeys(function ($category) use ($event) {
-                                            $quote = app(\App\Services\RegistrationPricingService::class)->quote($event, $category, true);
-                                            return [$category->id => $quote['amount'] === '0.00' ? 'Complimentary' : $quote['currency'].' '.number_format((float) $quote['amount'], 2)];
-                                        }));
+                                        const prices = {};
+                                        @foreach ($availableCategories as $category)
+                                            @php($priceQuote = app(\App\Services\RegistrationPricingService::class)->quote($event, $category, true))
+                                            prices[@json($category->id)] = @json($priceQuote['amount'] === '0.00' ? 'Complimentary' : $priceQuote['currency'].' '.number_format((float) $priceQuote['amount'], 2));
+                                        @endforeach
                                         const update = () => { output.textContent = prices[select?.value] ?? 'Select a participant type'; };
                                         select?.addEventListener('change', update);
                                         update();
