@@ -778,3 +778,11 @@
 .elive-event-creation-wizard .fi-sc-wizard-footer .fi-btn:focus-visible { outline: 2px solid #007AB2; outline-offset: 2px; }
 .elive-event-creation-wizard .fi-section { box-shadow: none; }
 @media (min-width: 768px) { .elive-event-creation-wizard .fi-sc-wizard-header-step-description { font-size: .8125rem; } }
+
+/* Final guided creation refinements, scoped to the create wizard. */
+.elive-event-creation-wizard .fi-sc-wizard-header-step:is(.fi-active, .fi-completed) .fi-sc-wizard-header-step-number { color: #fff; }
+.elive-event-creation-wizard .elive-event-type-field { width: 100%; max-width: 30rem; }
+.elive-event-creation-wizard .elive-event-profile-info { padding: .875rem 1rem; border-radius: .5rem; border: 1px solid #cce5f3; background: #f0f7fc; }
+.dark .elive-event-creation-wizard .elive-event-profile-info { background: #19354b; border-color: #34536a; }
+.elive-event-creation-wizard .fi-section-header { padding-block: .875rem; }
+.elive-event-creation-wizard .fi-sc-wizard-footer { gap: .75rem; }
