@@ -127,7 +127,8 @@ class DesignBadgeTemplate extends Page
                 Hidden::make('qr_code_y')->default(465),
 
                 Section::make('Canvas Settings')
-                    ->description('Upload badge background and set badge size.')
+                    ->description('Set artwork and canvas dimensions.')
+                    ->collapsible()
                     ->schema([
                         FileUpload::make('background_image_path')
                             ->label('Badge Background')
@@ -142,17 +143,17 @@ class DesignBadgeTemplate extends Page
                             ])
                             ->maxSize(5120)
                             ->previewable(true)
-                            ->imagePreviewHeight('180')
+                            ->imagePreviewHeight('100')
                             ->downloadable()
                             ->openable()
                             ->preserveFilenames(false)
-                            ->helperText('Recommended size: 420px × 620px.'),
+                            ->helperText(fn ($get): string => 'Match the artwork to the current canvas: '.(int) $get('width').' × '.(int) $get('height').' px.'),
 
                         \Filament\Forms\Components\Select::make('render_mode')
                             ->label('Rendering mode')
                             ->options(['legacy' => 'Legacy (preserve existing output)', 'custom_v1' => 'Custom (use saved positions)'])
                             ->default('legacy')->required()->in(['legacy', 'custom_v1'])->live()
-                            ->helperText('Custom mode changes generated output. Test with a sample before regenerating existing badges.'),
+                            ->helperText('Legacy output remains 80 × 100 mm with fixed rendering positions. Custom mode uses the saved design. Preview before regenerating.'),
                         Grid::make(2)->schema([
                             TextInput::make('width')
                                 ->label('Canvas width')
@@ -198,7 +199,8 @@ class DesignBadgeTemplate extends Page
                             TextInput::make('print_height_mm')->label('Print height')->numeric()->minValue(20)->maxValue(200)->default(100)->required()->suffix('mm')->live(onBlur: true),
                         ]),
                     ])
-                    ->visible(fn ($get): bool => $get('render_mode') === 'custom_v1'),
+                    ->visible(fn ($get): bool => $get('render_mode') === 'custom_v1')
+                    ->collapsible(),
 
                 Section::make('Element Library')
                     ->description('Choose which badge elements should appear on this template. Position them by dragging on the preview.')
@@ -368,7 +370,7 @@ class DesignBadgeTemplate extends Page
             Action::make('add_default_elements')
                 ->label('Add Default Elements')
                 ->icon('heroicon-o-plus-circle')
-                ->color('success')
+                ->color('gray')
                 ->action('addDefaultElements'),
 
             Action::make('save_design')
@@ -380,7 +382,7 @@ class DesignBadgeTemplate extends Page
             Action::make('reset_design')
                 ->label('Reset Layout')
                 ->icon('heroicon-o-arrow-path')
-                ->color('warning')
+                ->color('gray')
                 ->requiresConfirmation()
                 ->modalHeading('Reset badge layout?')
                 ->modalDescription('This will reset the badge element positions to the recommended default layout. Click Save Design afterward to keep the reset.')
@@ -389,7 +391,7 @@ class DesignBadgeTemplate extends Page
             Action::make('preview_badge')
                 ->label('Preview Badge')
                 ->icon('heroicon-o-eye')
-                ->color('info')
+                ->color('gray')
                 ->url(fn (): string => BadgeTemplateResource::getUrl('preview', [
                     'record' => $this->record,
                 ])),
