@@ -195,7 +195,7 @@
                                     text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
                                 "
                             >
-                                Kitenken Lucas
+                                Sample Attendee
                             </div>
                         @endif
 
@@ -253,7 +253,7 @@
                                     text-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
                                 "
                             >
-                                Elcone Technical Solutions
+                                Sample Organization
                             </div>
                         @endif
 
@@ -281,7 +281,7 @@
                                     text-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
                                 "
                             >
-                                ICT Officer
+                                Event Delegate
                             </div>
                         @endif
 
@@ -403,20 +403,17 @@
         .elive-preview-column {
             min-width: 0;
             position: sticky;
-            top: 24px;
+            top: 88px;
         }
 
         .elive-preview-card {
             position: relative;
             overflow: hidden;
-            border-radius: 24px;
-            padding: 18px;
-            background:
-                radial-gradient(circle at top left, rgba(59, 130, 246, 0.16), transparent 34%),
-                radial-gradient(circle at top right, rgba(249, 154, 18, 0.16), transparent 34%),
-                #ffffff;
+            border-radius: 12px;
+            padding: 14px;
+            background: #ffffff;
             border: 1px solid rgba(148, 163, 184, 0.28);
-            box-shadow: 0 22px 50px rgba(15, 23, 42, 0.10);
+            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
         }
 
         .elive-preview-card::before {
@@ -427,6 +424,7 @@
                 linear-gradient(rgba(15, 23, 42, 0.035) 1px, transparent 1px),
                 linear-gradient(90deg, rgba(15, 23, 42, 0.035) 1px, transparent 1px);
             background-size: 22px 22px;
+            opacity: .35;
             mask-image: linear-gradient(to bottom, black, transparent 70%);
             pointer-events: none;
         }
@@ -528,15 +526,16 @@
         .elive-preview-stage {
             width: 100%;
             overflow: auto;
-            border-radius: 22px;
-            padding: 26px;
+            border-radius: 10px;
+            padding: 16px;
+            max-height: clamp(260px, calc(100dvh - 330px), 650px);
             background:
                 linear-gradient(135deg, #f8fafc, #eef2ff),
                 #f3f4f6;
             border: 1px solid #e2e8f0;
         }
 
-        .elive-scaled-frame { position: relative; margin: 0 auto; }
+        .elive-scaled-frame { position: relative; margin: 0 auto; overflow: hidden; }
 
         .elive-badge-canvas {
             transform-origin: top left;
@@ -547,7 +546,7 @@
             margin-right: auto;
             overflow: hidden;
             background: #f8fafc;
-            border-radius: 22px;
+            border-radius: 0;
             box-shadow:
                 0 28px 45px rgba(15, 23, 42, 0.20),
                 0 0 0 1px rgba(15, 23, 42, 0.08);
@@ -756,8 +755,9 @@
                 destroy() { this.observer?.disconnect(); },
                 fitCanvas() {
                     this.fitMode = true;
-                    const available = Math.max(1, this.$refs.stage.clientWidth - 54);
-                    this.scale = Math.min(1, available / Math.max(1, this.width), 650 / Math.max(1, this.height));
+                    const available = Math.max(1, this.$refs.stage.clientWidth - 34);
+                    const availableHeight = Math.max(226, Math.min(616, window.innerHeight - 364));
+                    this.scale = Math.min(1, available / Math.max(1, this.width), availableHeight / Math.max(1, this.height));
                 },
                 zoomTo(value) { this.fitMode = false; this.scale = Math.max(0.05, Math.min(2, value)); },
                 changeZoom(delta) { this.zoomTo(this.scale + delta); },
@@ -853,8 +853,7 @@
                     element.x = newX;
                     element.y = newY;
 
-                    this.syncField(element.xField, newX);
-                    this.syncField(element.yField, newY);
+                    // Persist the final position on pointer release, not every movement.
                 },
 
                 dragEnd() {
