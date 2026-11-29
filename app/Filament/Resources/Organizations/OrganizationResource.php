@@ -33,9 +33,9 @@ class OrganizationResource extends Resource
         'Organizations';
 
     protected static string|UnitEnum|null $navigationGroup =
-        'Events & Registration';
+        'General';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 2;
 
     /*
     |--------------------------------------------------------------------------
