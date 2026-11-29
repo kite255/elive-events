@@ -90,6 +90,7 @@
                 qr_code: { x: {{ $qrX }}, y: {{ $qrY }}, xField: 'qr_code_x', yField: 'qr_code_y', mode: 'top-left', visible: {{ $showQrCode ? 'true' : 'false' }} },
             }
         })"
+        x-init="initCanvas()"
         class="elive-designer-shell"
     >
         <div class="elive-designer-form-panel">
@@ -131,21 +132,26 @@
                     </div>
                 </div>
 
-                <div class="elive-preview-stage">
+                <div class="flex flex-wrap items-center gap-2 mb-3 relative z-10">
+                    <x-filament::button size="sm" color="gray" type="button" x-on:click="changeZoom(-0.1)" aria-label="Zoom out" icon="heroicon-o-minus"/>
+                    <span class="text-sm tabular-nums" x-text="Math.round(scale * 100) + '%'"></span>
+                    <x-filament::button size="sm" color="gray" type="button" x-on:click="changeZoom(0.1)" aria-label="Zoom in" icon="heroicon-o-plus"/>
+                    <x-filament::button size="sm" color="gray" type="button" x-on:click="fitCanvas()">Fit</x-filament::button>
+                    <x-filament::button size="sm" color="gray" type="button" x-on:click="zoomTo(1)">100%</x-filament::button>
+                </div>
+                <div class="elive-preview-stage" x-ref="stage">
+                    <div class="elive-scaled-frame" :style="{width: width * scale + 'px', height: height * scale + 'px'}">
                     <div
                         x-ref="canvas"
+                        :style="{width: width + 'px', height: height + 'px', transform: `scale(${scale})`}"
                         @click.self="clearSelection()"
-                        @mousemove.window="dragMove($event)"
-                        @mouseup.window="dragEnd()"
-                        @mouseleave.window="dragEnd()"
+                        @pointermove.window="dragMove($event)"
+                        @pointerup.window="dragEnd()"
+                        @pointercancel.window="dragEnd()"
                         class="elive-badge-canvas"
                         style="
                             width: {{ $width }}px;
                             height: {{ $height }}px;
-                            min-width: {{ $width }}px;
-                            max-width: {{ $width }}px;
-                            min-height: {{ $height }}px;
-                            max-height: {{ $height }}px;
                         "
                     >
                         @if ($backgroundUrl)
@@ -168,20 +174,22 @@
                         @if ($showName)
                             <div
                                 @click.stop="selectElement('name')"
-                                @mousedown.prevent="dragStart($event, 'name')"
+                                @pointerdown.prevent="dragStart($event, 'name')"
                                 :style="elementStyle('name')"
                                 :class="elementClass('name')"
                                 data-element-label="Attendee Name"
                                 class="elive-draggable-badge-element"
                                 style="
-                                    width: {{ $safeTextWidth }}px;
-                                    max-width: {{ $safeTextWidth }}px;
+                                    width: {{ (int) ($name['width'] ?? $safeTextWidth) }}px;
+                                    max-width: {{ (int) ($name['width'] ?? $safeTextWidth) }}px;
                                     overflow: hidden;
                                     white-space: nowrap;
                                     text-overflow: ellipsis;
-                                    text-align: center;
+                                    text-align: {{ $name['align'] ?? 'center' }};
                                     font-size: {{ $nameFontSize }}px;
-                                    font-weight: 800;
+                                    font-weight: {{ (int) ($name['font_weight'] ?? 700) }};
+                                    font-family: {{ $name['font_family'] ?? 'Bebas Neue' }}, sans-serif;
+                                    text-transform: {{ ($name['uppercase'] ?? false) ? 'uppercase' : 'none' }};
                                     line-height: 1.1;
                                     color: {{ $nameColor }};
                                     text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
@@ -194,23 +202,24 @@
                         @if ($showCategory)
                             <div
                                 @click.stop="selectElement('category')"
-                                @mousedown.prevent="dragStart($event, 'category')"
+                                @pointerdown.prevent="dragStart($event, 'category')"
                                 :style="elementStyle('category')"
                                 :class="elementClass('category')"
                                 data-element-label="Category"
                                 class="elive-draggable-badge-element"
                                 style="
-                                    max-width: {{ $safeTextWidth }}px;
+                                    max-width: {{ (int) ($category['width'] ?? $safeTextWidth) }}px;
                                     overflow: hidden;
                                     white-space: nowrap;
                                     text-overflow: ellipsis;
-                                    text-align: center;
+                                    text-align: {{ $category['align'] ?? 'center' }};
                                     padding: 8px 20px;
                                     border-radius: 999px;
                                     font-size: {{ $categoryFontSize }}px;
-                                    font-weight: 800;
+                                    font-weight: {{ (int) ($category['font_weight'] ?? 700) }};
+                                    font-family: {{ $category['font_family'] ?? 'Bebas Neue' }}, sans-serif;
+                                    text-transform: {{ ($category['uppercase'] ?? false) ? 'uppercase' : 'none' }};
                                     line-height: 1;
-                                    text-transform: uppercase;
                                     color: {{ $categoryColor }};
                                     background: {{ $categoryBackground }};
                                     box-shadow: 0 8px 18px rgba(0, 0, 0, 0.22);
@@ -223,20 +232,22 @@
                         @if ($showOrganization)
                             <div
                                 @click.stop="selectElement('organization')"
-                                @mousedown.prevent="dragStart($event, 'organization')"
+                                @pointerdown.prevent="dragStart($event, 'organization')"
                                 :style="elementStyle('organization')"
                                 :class="elementClass('organization')"
                                 data-element-label="Organization"
                                 class="elive-draggable-badge-element"
                                 style="
-                                    width: {{ $safeTextWidth }}px;
-                                    max-width: {{ $safeTextWidth }}px;
+                                    width: {{ (int) ($organization['width'] ?? $safeTextWidth) }}px;
+                                    max-width: {{ (int) ($organization['width'] ?? $safeTextWidth) }}px;
                                     overflow: hidden;
                                     white-space: nowrap;
                                     text-overflow: ellipsis;
-                                    text-align: center;
+                                    text-align: {{ $organization['align'] ?? 'center' }};
                                     font-size: {{ $organizationFontSize }}px;
-                                    font-weight: 600;
+                                    font-weight: {{ (int) ($organization['font_weight'] ?? 700) }};
+                                    font-family: {{ $organization['font_family'] ?? 'Bebas Neue' }}, sans-serif;
+                                    text-transform: {{ ($organization['uppercase'] ?? false) ? 'uppercase' : 'none' }};
                                     line-height: 1.2;
                                     color: {{ $organizationColor }};
                                     text-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
@@ -249,20 +260,22 @@
                         @if ($showPosition)
                             <div
                                 @click.stop="selectElement('position')"
-                                @mousedown.prevent="dragStart($event, 'position')"
+                                @pointerdown.prevent="dragStart($event, 'position')"
                                 :style="elementStyle('position')"
                                 :class="elementClass('position')"
                                 data-element-label="Position"
                                 class="elive-draggable-badge-element"
                                 style="
-                                    width: {{ $safeTextWidth }}px;
-                                    max-width: {{ $safeTextWidth }}px;
+                                    width: {{ (int) ($position['width'] ?? $safeTextWidth) }}px;
+                                    max-width: {{ (int) ($position['width'] ?? $safeTextWidth) }}px;
                                     overflow: hidden;
                                     white-space: nowrap;
                                     text-overflow: ellipsis;
-                                    text-align: center;
+                                    text-align: {{ $position['align'] ?? 'center' }};
                                     font-size: {{ $positionFontSize }}px;
-                                    font-weight: 500;
+                                    font-weight: {{ (int) ($position['font_weight'] ?? 700) }};
+                                    font-family: {{ $position['font_family'] ?? 'Bebas Neue' }}, sans-serif;
+                                    text-transform: {{ ($position['uppercase'] ?? false) ? 'uppercase' : 'none' }};
                                     line-height: 1.2;
                                     color: {{ $positionColor }};
                                     text-shadow: 0 1px 5px rgba(0, 0, 0, 0.4);
@@ -275,18 +288,20 @@
                         @if ($showBadgeNumber)
                             <div
                                 @click.stop="selectElement('badge_number')"
-                                @mousedown.prevent="dragStart($event, 'badge_number')"
+                                @pointerdown.prevent="dragStart($event, 'badge_number')"
                                 :style="elementStyle('badge_number')"
                                 :class="elementClass('badge_number')"
                                 data-element-label="Badge Number"
                                 class="elive-draggable-badge-element"
                                 style="
-                                    width: {{ $safeTextWidth }}px;
-                                    max-width: {{ $safeTextWidth }}px;
+                                    width: {{ (int) ($badgeNumber['width'] ?? $safeTextWidth) }}px;
+                                    max-width: {{ (int) ($badgeNumber['width'] ?? $safeTextWidth) }}px;
                                     overflow: hidden;
-                                    text-align: center;
+                                    text-align: {{ $badgeNumber['align'] ?? 'center' }};
                                     font-size: {{ $badgeNumberFontSize }}px;
-                                    font-weight: 800;
+                                    font-weight: {{ (int) ($badgeNumber['font_weight'] ?? 700) }};
+                                    font-family: {{ $badgeNumber['font_family'] ?? 'Bebas Neue' }}, sans-serif;
+                                    text-transform: {{ ($badgeNumber['uppercase'] ?? false) ? 'uppercase' : 'none' }};
                                     line-height: 1.2;
                                     color: {{ $badgeNumberColor }};
                                     text-shadow: 0 1px 5px rgba(0, 0, 0, 0.45);
@@ -305,7 +320,7 @@
                         @if ($showQrCode)
                             <div
                                 @click.stop="selectElement('qr_code')"
-                                @mousedown.prevent="dragStart($event, 'qr_code')"
+                                @pointerdown.prevent="dragStart($event, 'qr_code')"
                                 :style="elementStyle('qr_code')"
                                 :class="elementClass('qr_code')"
                                 data-element-label="QR Code"
@@ -352,6 +367,7 @@
                                 </div>
                             </div>
                         @endunless
+                    </div>
                     </div>
                 </div>
 
@@ -520,8 +536,13 @@
             border: 1px solid #e2e8f0;
         }
 
+        .elive-scaled-frame { position: relative; margin: 0 auto; }
+
         .elive-badge-canvas {
-            position: relative;
+            transform-origin: top left;
+            position: absolute;
+            top: 0;
+            left: 0;
             margin-left: auto;
             margin-right: auto;
             overflow: hidden;
@@ -538,7 +559,7 @@
             inset: 0;
             width: 100%;
             height: 100%;
-            object-fit: cover;
+            object-fit: fill;
             z-index: 1;
             pointer-events: none;
         }
@@ -722,6 +743,24 @@
                 width: config.width,
                 height: config.height,
                 elements: config.elements,
+                scale: 1,
+                fitMode: true,
+                observer: null,
+                initCanvas() {
+                    this.$nextTick(() => {
+                        this.fitCanvas();
+                        this.observer = new ResizeObserver(() => { if (this.fitMode) this.fitCanvas(); });
+                        this.observer.observe(this.$refs.stage);
+                    });
+                },
+                destroy() { this.observer?.disconnect(); },
+                fitCanvas() {
+                    this.fitMode = true;
+                    const available = Math.max(1, this.$refs.stage.clientWidth - 54);
+                    this.scale = Math.min(1, available / Math.max(1, this.width), 650 / Math.max(1, this.height));
+                },
+                zoomTo(value) { this.fitMode = false; this.scale = Math.max(0.05, Math.min(2, value)); },
+                changeZoom(delta) { this.zoomTo(this.scale + delta); },
                 activeKey: null,
                 selectedKey: null,
                 offsetX: 0,
@@ -790,8 +829,8 @@
                     const element = this.elements[key];
                     const rect = this.$refs.canvas.getBoundingClientRect();
 
-                    const mouseX = event.clientX - rect.left;
-                    const mouseY = event.clientY - rect.top;
+                    const mouseX = (event.clientX - rect.left) / this.scale;
+                    const mouseY = (event.clientY - rect.top) / this.scale;
 
                     this.offsetX = mouseX - element.x;
                     this.offsetY = mouseY - element.y;
@@ -805,8 +844,8 @@
                     const rect = this.$refs.canvas.getBoundingClientRect();
                     const element = this.elements[this.activeKey];
 
-                    let newX = event.clientX - rect.left - this.offsetX;
-                    let newY = event.clientY - rect.top - this.offsetY;
+                    let newX = (event.clientX - rect.left) / this.scale - this.offsetX;
+                    let newY = (event.clientY - rect.top) / this.scale - this.offsetY;
 
                     newX = Math.round(Math.max(0, Math.min(this.width, newX)));
                     newY = Math.round(Math.max(0, Math.min(this.height, newY)));
