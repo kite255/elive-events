@@ -2123,9 +2123,9 @@ class EventForm
                         'free_registration' => 'Free public registration',
                         'paid_registration' => 'Paid registration',
                         'tickets' => 'Ticket sales',
+                        'manual' => 'Manual attendee management',
                         'combined' => 'Free registration and ticket sales',
                         'paid_combined' => 'Paid registration and ticket sales',
-                        'manual' => 'Manual attendee management',
                     ])
                     ->descriptions([
                         'free_registration' => 'Attendees register without paying.',
@@ -2136,6 +2136,8 @@ class EventForm
                         'manual' => 'Manage attendees without public registration or ticket sales.',
                     ])
                     ->columns(['default' => 1, 'md' => 2])
+                    ->gridDirection(\Filament\Support\Enums\GridDirection::Row)
+                    ->hiddenLabel()
                     ->extraAttributes(['class' => 'elive-admission-options'])
                     ->default('manual')
                     ->required()
@@ -2150,7 +2152,21 @@ class EventForm
                             $set('registration_access_code_hash', null);
                         }
                     })
-                    ->helperText('Choose the admission method here. Registration and payment switches follow your selection during creation. You can change them after saving.'),
+                    ->helperText('You can change admission settings after saving the event.'),
+                Placeholder::make('admission_configuration_summary')
+                    ->label('Selected configuration')
+                    ->content(function (Get $get): string {
+                        $mode = $get('admission_mode');
+                        $registration = in_array($mode, ['free_registration', 'paid_registration', 'combined', 'paid_combined'], true);
+                        $payment = in_array($mode, ['paid_registration', 'paid_combined'], true);
+                        $tickets = in_array($mode, ['tickets', 'combined', 'paid_combined'], true);
+
+                        return 'Public registration: ' . ($registration ? 'Enabled' : 'Disabled')
+                            . ' · Registration payments: ' . ($payment ? 'Enabled' : 'Disabled')
+                            . ' · Ticket sales: ' . ($tickets ? 'Enabled' : 'Disabled');
+                    })
+                    ->extraAttributes(['class' => 'elive-admission-summary'])
+                    ->columnSpanFull(),
             ]);
 
         return $schema->components([
