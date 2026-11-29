@@ -39,6 +39,11 @@ class EventDay extends Model
         return $this->belongsTo(Event::class);
     }
 
+    public function effectiveVenue(): ?string
+    {
+        return filled($this->venue_name) ? $this->venue_name : $this->event?->venue;
+    }
+
     public function attendees(): BelongsToMany
     {
         return $this->belongsToMany(
