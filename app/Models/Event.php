@@ -406,6 +406,11 @@ class Event extends Model
     |--------------------------------------------------------------------------
     */
 
+    public function invitations(): HasMany
+    {
+        return $this->hasMany(EventInvitation::class);
+    }
+
     public function attendeeCategories(): HasMany
     {
         return $this->hasMany(AttendeeCategory::class);
