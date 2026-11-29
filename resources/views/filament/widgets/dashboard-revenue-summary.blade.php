@@ -29,7 +29,11 @@
                     </div>
                 </div>
             @empty
-                <p class="text-sm text-gray-500 dark:text-gray-400">No paid ticket orders for this period.</p>
+                <div class="elive-dashboard-empty">
+                    <span class="elive-dashboard-event-icon"><x-filament::icon icon="heroicon-o-chart-bar" class="h-5 w-5" /></span>
+                    <strong>No ticket sales</strong>
+                    <p>No paid ticket orders for the selected period.</p>
+                </div>
             @endforelse
             <p class="text-xs text-gray-500 dark:text-gray-400">Paid ticket orders only; excludes upgrades, refunds, donations and merchandise. Not a payout balance.</p>
         </div>
