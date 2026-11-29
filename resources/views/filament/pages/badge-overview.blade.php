@@ -30,6 +30,11 @@
         <p class="text-xs text-gray-500 dark:text-gray-400">Recorded status counts. File availability and eligibility are checked individually below.</p>
         <x-filament::section>
             <x-slot name="heading">Badges</x-slot>
+            <x-slot name="headerEnd">
+                <x-filament::button size="sm" color="info" icon="heroicon-o-plus" wire:click="generateMissingBadges({{ $selectedEvent->id }})" wire:confirm="Generate missing badges for all eligible attendees in this event? Existing available badges will be retained." wire:loading.attr="disabled">
+                    Generate Missing Badges
+                </x-filament::button>
+            </x-slot>
             <div class="grid gap-3 sm:grid-cols-2 mb-4">
                 <x-filament::input.wrapper>
                     <x-filament::input type="search" wire:model.live.debounce.400ms="search" placeholder="Search name or badge number" aria-label="Search badges" />
