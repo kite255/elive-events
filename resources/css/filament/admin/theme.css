@@ -912,3 +912,71 @@
         padding-block: 1.5rem;
     }
 }
+
+
+/* Custom operational pages share the same eLive surfaces and density.
+   Scope to each page root because legacy templates contain inline styles. */
+.fi-page :is(.elive-attendance-dashboard .elive-panel, .elive-report .elive-report-panel, .elive-communication-center .elive-card, .er-card) {
+    background: var(--elive-surface);
+    border-color: var(--elive-border);
+    border-radius: var(--elive-radius-card);
+    box-shadow: var(--elive-shadow-card);
+    min-width: 0;
+}
+.fi-page :is(.elive-attendance-dashboard, .elive-report, .elive-communication-center, .elive-communication-center .elive-stack) {
+    gap: 1rem;
+    min-width: 0;
+}
+.fi-page :is(.elive-attendance-dashboard .elive-panel-header, .elive-report .elive-report-header, .elive-communication-center .elive-card-header) {
+    padding: .875rem 1rem;
+    border-color: var(--elive-border);
+    flex-wrap: wrap;
+}
+.fi-page :is(.elive-attendance-dashboard .elive-panel-body, .elive-report .elive-report-body, .elive-communication-center .elive-card-body, .er-card) {
+    padding: 1rem;
+}
+.fi-page :is(.elive-attendance-dashboard .elive-title, .elive-report .elive-report-title, .elive-communication-center .elive-card-title, .er-heading) {
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.4;
+}
+.fi-page :is(.elive-attendance-dashboard .elive-subtitle, .elive-report .elive-report-subtitle, .elive-communication-center .elive-card-description, .er-label) {
+    color: var(--elive-muted);
+}
+.fi-page :is(.elive-report, .elive-communication-center) :is(.elive-input, .elive-select, .elive-textarea) {
+    min-width: 0;
+    border-radius: var(--elive-radius-control);
+}
+.fi-page :is(.elive-report, .elive-communication-center) :is(.elive-input, .elive-select, .elive-textarea):focus {
+    border-color: var(--elive-blue);
+    box-shadow: 0 0 0 2px rgb(0 122 178 / 20%);
+}
+.fi-page .elive-attendance-dashboard .elive-dashboard-hero {
+    border-radius: var(--elive-radius-card);
+    border-color: var(--elive-border);
+    background: var(--elive-surface);
+    padding: 1rem;
+    flex-wrap: wrap;
+}
+.fi-page .elive-communication-center .elive-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 1rem;
+}
+.fi-page .er-hero {
+    border-radius: var(--elive-radius-card);
+    padding: 1rem;
+}
+@media (max-width: 1024px) {
+    .fi-page .elive-communication-center .elive-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 640px) {
+    .fi-page :is(.elive-attendance-dashboard .elive-panel-body, .elive-report .elive-report-body, .elive-communication-center .elive-card-body, .er-card) {
+        padding: .75rem;
+    }
+    .fi-page .elive-communication-center .elive-form-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: .75rem;
+    }
+}
