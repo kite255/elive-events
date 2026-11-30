@@ -241,6 +241,9 @@ class SessionsRelationManager extends RelationManager
             ->defaultSort('display_order')
             ->headerActions([
                 CreateAction::make()
+                    ->modalWidth('xl')
+                    ->createAnother(false)
+                    ->modalSubmitActionLabel('Create Session')
                     ->label('Add Session / Activity')->color('info')
                     ->mutateDataUsing(
                         function (array $data): array {
@@ -252,7 +255,8 @@ class SessionsRelationManager extends RelationManager
                     ),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->modalWidth('xl'),
                 DeleteAction::make(),
             ])
             ->toolbarActions([
