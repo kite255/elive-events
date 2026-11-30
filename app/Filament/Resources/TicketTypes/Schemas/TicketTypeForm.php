@@ -24,7 +24,8 @@ class TicketTypeForm
                             ->default(fn ($livewire) => $livewire->workspaceEventId ?? null)
                             ->disabled(fn (string $operation, $livewire): bool => $operation === 'edit' || ($livewire->workspaceEventId ?? null) !== null)
                             ->options(
-                                TicketTypeResource::authorizedEvents(auth()->user(), true)
+                                fn ($livewire) => TicketTypeResource::authorizedEvents(auth()->user(), true)
+                                    ->when(($livewire->workspaceEventId ?? null) !== null, fn ($query) => $query->whereKey($livewire->workspaceEventId))
                                     ->orderBy('name')
                                     ->pluck('name', 'id')
                             )
@@ -52,11 +53,11 @@ class TicketTypeForm
 
                         Textarea::make('description')
                             ->label('Description')
-                            ->rows(4)
+                            ->rows(3)
                             ->maxLength(2000)
                             ->columnSpanFull(),
                     ])
-                    ->columns(2),
+                    ->columns(['default' => 1, 'md' => 2]),
 
                 Section::make('Pricing')
                     ->schema([
@@ -76,7 +77,7 @@ class TicketTypeForm
                             ->default('TZS')
                             ->required(),
                     ])
-                    ->columns(2),
+                    ->columns(['default' => 1, 'md' => 2]),
 
                 Section::make('Capacity & Order Limits')
                     ->schema([
@@ -109,7 +110,7 @@ class TicketTypeForm
                             ->default(0)
                             ->required(),
                     ])
-                    ->columns(2),
+                    ->columns(['default' => 1, 'md' => 2]),
 
                 Section::make('Sales Window')
                     ->schema([
@@ -130,16 +131,18 @@ class TicketTypeForm
                                 'Enter the ticket sales end time in Tanzania local time.'
                             ),
                     ])
-                    ->columns(2),
+                    ->columns(['default' => 1, 'md' => 2]),
 
                 Section::make('Availability')
                     ->schema([
                         Toggle::make('is_active')
                             ->label('Active')
+                            ->onColor('info')
                             ->default(true),
 
                         Toggle::make('is_public')
                             ->label('Public')
+                            ->onColor('info')
                             ->helperText(
                                 'Public ticket types appear on the ticket-buying page.'
                             )
@@ -147,12 +150,13 @@ class TicketTypeForm
 
                         Toggle::make('requires_holder_details')
                             ->label('Require Holder Details')
+                            ->onColor('info')
                             ->helperText(
                                 'Use this when each issued ticket needs individual holder information.'
                             )
                             ->default(false),
                     ])
-                    ->columns(3),
+                    ->columns(['default' => 1, 'lg' => 3]),
             ]);
     }
 }
