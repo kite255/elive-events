@@ -35,9 +35,7 @@
             $backgroundPath = collect($backgroundPath)->filter()->first();
         }
 
-        $backgroundUrl = filled($backgroundPath)
-            ? asset('storage/' . $backgroundPath)
-            : null;
+        $backgroundUrl = $preview['background_preview_url'] ?? null;
 
         $name = $preview['name'] ?? [];
         $category = $preview['category'] ?? [];
@@ -93,7 +91,7 @@
                 badge_type: { x: {{ (int) ($badgeType['x'] ?? 210) }}, y: {{ (int) ($badgeType['y'] ?? 210) }}, xField: 'badge_type_x', yField: 'badge_type_y', mode: 'center', visible: {{ $showBadgeType ? 'true' : 'false' }} },
                 badge_number: { x: {{ $badgeNumberX }}, y: {{ $badgeNumberY }}, xField: 'badge_number_x', yField: 'badge_number_y', mode: 'center', visible: {{ $showBadgeNumber ? 'true' : 'false' }} },
                 logo: { x: {{ (int) data_get($preview, 'logo.x', 20) }}, y: {{ (int) data_get($preview, 'logo.y', 20) }}, width: {{ (int) data_get($preview, 'logo.width', 80) }}, height: {{ (int) data_get($preview, 'logo.height', 80) }}, xField: 'logo_x', yField: 'logo_y', mode: 'top-left', visible: {{ data_get($preview, 'logo.enabled') && filled($preview['logo_path'] ?? null) ? 'true' : 'false' }} },
-                qr_code: { x: {{ $qrX }}, y: {{ $qrY }}, xField: 'qr_code_x', yField: 'qr_code_y', mode: 'top-left', visible: {{ $showQrCode ? 'true' : 'false' }} },
+                qr_code: { x: {{ $qrX }}, y: {{ $qrY }}, width: {{ $qrSize }}, height: {{ $qrSize }}, xField: 'qr_code_x', yField: 'qr_code_y', mode: 'top-left', visible: {{ $showQrCode ? 'true' : 'false' }} },
             }
         })"
         x-init="initCanvas()"
@@ -101,6 +99,61 @@
     >
         <div class="elive-designer-form-panel">
             {{ $this->form }}
+            <div
+                x-show="selectedKey && elements[selectedKey]?.mode === 'center'"
+                x-cloak
+                class="elive-text-alignment-tools"
+            >
+                <div class="flex flex-wrap gap-2">
+                    <x-filament::button
+                        type="button"
+                        size="sm"
+                        color="gray"
+                        x-on:click="centerSelectedText('horizontal')">
+                        Centre horizontally
+                    </x-filament::button>
+
+                    <x-filament::button
+                        type="button"
+                        size="sm"
+                        color="gray"
+                        x-on:click="centerSelectedText('vertical')">
+                        Centre vertically
+                    </x-filament::button>
+                </div>
+            </div>
+
+                <div x-show="selectedKey === 'qr_code'" x-cloak
+                     class="elive-qr-tools">
+
+                    <div class="flex items-center justify-between gap-2">
+                        <span>QR size</span>
+                        <strong x-text="elements.qr_code.width + ' px'"></strong>
+                    </div>
+
+                    <input type="range"
+                           min="20"
+                           :max="Math.min(width, height)"
+                           :value="elements.qr_code.width"
+                           @input="resizeSelectedQr($event)"
+                           aria-label="QR code size"
+                           class="w-full">
+
+                    <div class="flex flex-wrap gap-2">
+                        <x-filament::button
+                            type="button" size="sm" color="gray"
+                            x-on:click="centerQr('horizontal')">
+                            Centre horizontally
+                        </x-filament::button>
+
+                        <x-filament::button
+                            type="button" size="sm" color="gray"
+                            x-on:click="centerQr('vertical')">
+                            Centre vertically
+                        </x-filament::button>
+                    </div>
+                </div>
+
         </div>
 
         <div class="elive-preview-column">
@@ -116,7 +169,7 @@
                         </h2>
 
                         <p class="elive-preview-description">
-                            Select visible elements from the library, then drag them on the badge.
+                            Select and position elements on the badge. Save your design and open Preview to verify the rendered output.
                         </p>
                     </div>
 
@@ -145,15 +198,40 @@
                     <x-filament::button size="sm" color="gray" type="button" x-on:click="fitCanvas()">Fit</x-filament::button>
                     <x-filament::button size="sm" color="gray" type="button" x-on:click="zoomTo(1)">100%</x-filament::button>
                 </div>
-                <div class="elive-preview-stage" x-ref="stage">
-                    <div class="elive-scaled-frame" :style="{width: width * scale + 'px', height: height * scale + 'px'}">
+                @if ($showName)
+                    <div class="elive-sample-name">
+                        <label for="badge-sample-name">Sample participant name</label>
+
+                        <input id="badge-sample-name"
+                               type="text"
+                               maxlength="150"
+                               x-model="sampleName"
+                               class="fi-input"
+                               autocomplete="off">
+
+                        <div class="elive-name-fit-status">
+                            <span x-show="fittedNameSize !== null"
+                                  x-text="'Fitted font size: ' + fittedNameSize + ' px'"></span>
+
+                            <span x-show="nameOverflow"
+                                  class="elive-name-overflow">
+                                Name exceeds the available text width.
+                            </span>
+                        </div>
+                    </div>
+                @endif
+
+                <div class="elive-preview-stage" wire:ignore.self x-ref="stage" :style="{ overflow: fitMode ? 'hidden' : 'auto' }">
+                    <div class="elive-scaled-frame" wire:ignore.self :style="{width: width * scale + 'px', height: height * scale + 'px'}">
                     <div
+                        wire:ignore.self
                         x-ref="canvas"
                         :style="{width: width + 'px', height: height + 'px', transform: `scale(${scale})`}"
                         @click.self="clearSelection()"
                         @pointermove.window="dragMove($event)"
-                        @pointerup.window="dragEnd()"
-                        @pointercancel.window="dragEnd()"
+                        @pointerup.window="dragEnd($event)"
+                        @pointercancel.window="cancelDrag($event)"
+                        @blur.window="cancelDrag()"
                         class="elive-badge-canvas"
                         style="
                             width: {{ $width }}px;
@@ -173,6 +251,8 @@
 
                         @if (data_get($preview, 'logo.enabled') && filled($preview['logo_path'] ?? null))
                             <div class="elive-draggable-badge-element elive-logo-element"
+                                 wire:key="badge-designer-element-logo"
+                                 wire:ignore.self
                                  @click.stop="selectElement('logo')"
                                  @pointerdown.prevent="dragStart($event, 'logo')"
                                  :style="elementStyle('logo')"
@@ -187,11 +267,15 @@
 
                         @if ($showName)
                             <div
+                                wire:key="badge-designer-element-name"
+                                wire:ignore.self
                                 @click.stop="selectElement('name')"
                                 @pointerdown.prevent="dragStart($event, 'name')"
                                 :style="elementStyle('name')"
                                 :class="elementClass('name')"
                                 data-element-label="Attendee Name"
+                                x-ref="participantName"
+                                x-effect="sampleName; $wire.get('data.name_font_size'); $wire.get('data.name_min_font_size'); $wire.get('data.name_max_width'); $wire.get('data.name_font_family'); $wire.get('data.name_font_weight'); $wire.get('data.name_uppercase'); $nextTick(() => fitParticipantName())"
                                 class="elive-draggable-badge-element"
                                 style="
                                     width: {{ (int) ($name['width'] ?? $safeTextWidth) }}px;
@@ -206,20 +290,22 @@
                                     text-transform: {{ ($name['uppercase'] ?? false) ? 'uppercase' : 'none' }};
                                     line-height: 1.1;
                                     color: {{ $nameColor }};
-                                    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+                                    text-shadow: none;
                                 "
                             >
-                                Sample Attendee
+                                <span wire:ignore x-text="sampleName">Sample Attendee</span>
                             </div>
                         @endif
 
                         @if ($showCategory)
                             <div
+                                wire:key="badge-designer-element-category"
+                                wire:ignore.self
                                 @click.stop="selectElement('category')"
                                 @pointerdown.prevent="dragStart($event, 'category')"
                                 :style="elementStyle('category')"
                                 :class="elementClass('category')"
-                                data-element-label="Category"
+                                data-element-label="Participant Type"
                                 class="elive-draggable-badge-element"
                                 style="
                                     max-width: {{ (int) ($category['width'] ?? $safeTextWidth) }}px;
@@ -245,6 +331,8 @@
 
                         @if ($showOrganization)
                             <div
+                                wire:key="badge-designer-element-organization"
+                                wire:ignore.self
                                 @click.stop="selectElement('organization')"
                                 @pointerdown.prevent="dragStart($event, 'organization')"
                                 :style="elementStyle('organization')"
@@ -273,6 +361,8 @@
 
                         @if ($showPosition)
                             <div
+                                wire:key="badge-designer-element-position"
+                                wire:ignore.self
                                 @click.stop="selectElement('position')"
                                 @pointerdown.prevent="dragStart($event, 'position')"
                                 :style="elementStyle('position')"
@@ -301,6 +391,8 @@
 
                         @if ($showBadgeNumber)
                             <div
+                                wire:key="badge-designer-element-badge_number"
+                                wire:ignore.self
                                 @click.stop="selectElement('badge_number')"
                                 @pointerdown.prevent="dragStart($event, 'badge_number')"
                                 :style="elementStyle('badge_number')"
@@ -321,10 +413,6 @@
                                     text-shadow: 0 1px 5px rgba(0, 0, 0, 0.45);
                                 "
                             >
-                                <div style="font-size: 11px; font-weight: 600; line-height: 1.1; opacity: 0.9;">
-                                    Badge No.
-                                </div>
-
                                 <div style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">
                                     ELV-LC26-0001
                                 </div>
@@ -333,6 +421,8 @@
 
                         @if ($showBadgeType)
                             <div
+                                wire:key="badge-designer-element-badge_type"
+                                wire:ignore.self
                                 @click.stop="selectElement('badge_type')"
                                 @pointerdown.prevent="dragStart($event, 'badge_type')"
                                 :style="elementStyle('badge_type')"
@@ -359,6 +449,8 @@
 
                         @if ($showQrCode)
                             <div
+                                wire:key="badge-designer-element-qr_code"
+                                wire:ignore.self
                                 @click.stop="selectElement('qr_code')"
                                 @pointerdown.prevent="dragStart($event, 'qr_code')"
                                 :style="elementStyle('qr_code')"
@@ -371,31 +463,19 @@
                                     display: flex;
                                     align-items: center;
                                     justify-content: center;
-                                    padding: 8px;
+                                    padding: 0;
                                     background: #ffffff;
                                     border: 1px solid #e5e7eb;
-                                    border-radius: 12px;
-                                    box-shadow: 0 10px 22px rgba(0, 0, 0, 0.28);
+                                    border-radius: 0;
+                                    box-shadow: none;
                                 "
                             >
-                                <div
-                                    style="
-                                        display: grid;
-                                        grid-template-columns: repeat(5, 1fr);
-                                        grid-template-rows: repeat(5, 1fr);
-                                        gap: 4px;
-                                        width: 100%;
-                                        height: 100%;
-                                    "
+                                <img
+                                    src="data:image/svg+xml;base64,{{ base64_encode((string) \SimpleSoftwareIO\QrCode\Facades\QrCode::format('svg')->size(300)->margin(4)->generate('eLive Events - SAMPLE PREVIEW ONLY - NOT VALID FOR CHECK-IN')) }}"
+                                    alt="Sample QR Code"
+                                    draggable="false"
+                                    style="width: 100%; height: 100%; object-fit: contain; pointer-events: none;"
                                 >
-                                    @for ($i = 0; $i < 25; $i++)
-                                        <div
-                                            style="
-                                                background: {{ in_array($i, [0,1,2,5,7,10,11,12,18,19,20,22,24]) ? '#000000' : '#ffffff' }};
-                                            "
-                                        ></div>
-                                    @endfor
-                                </div>
                             </div>
                         @endif
 
@@ -431,7 +511,7 @@
 
         .elive-designer-shell {
             display: grid;
-            grid-template-columns: minmax(300px, 1fr) minmax(0, 1.15fr);
+            grid-template-columns: minmax(300px, 35fr) minmax(0, 65fr);
             gap: 16px;
             align-items: start;
         }
@@ -767,7 +847,7 @@
             font-weight: 800;
         }
 
-        @media (max-width: 1279px) {
+        @media (max-width: 1023px) {
             .elive-designer-shell {
                 grid-template-columns: 1fr !important;
             }
@@ -775,6 +855,214 @@
             .elive-preview-column {
                 position: static !important;
             }
+        }
+
+        /* Compact badge designer workspace */
+        .elive-designer-form-panel .fi-section-header {
+            padding: 12px 16px;
+        }
+
+        .elive-designer-form-panel .fi-section-content {
+            padding: 14px 16px;
+        }
+
+        .elive-preview-card {
+            padding: 12px;
+        }
+
+        .elive-preview-card::before {
+            display: none;
+        }
+
+        .elive-preview-title {
+            font-size: 16px;
+            line-height: 22px;
+        }
+
+        .elive-preview-description {
+            font-size: 12px;
+        }
+
+        .elive-selected-bar {
+            min-height: 24px;
+            margin-bottom: 5px;
+        }
+
+        .elive-selected-item {
+            padding: 4px 8px;
+        }
+
+        .elive-preview-stage {
+            padding: 12px;
+            max-height: 65vh;
+            background: #f1f5f9;
+        }
+
+        .elive-preview-help {
+            padding: 4px 0;
+            margin-top: 8px;
+            background: transparent;
+            border: none;
+            font-size: 11px;
+            color: #64748b;
+        }
+
+        .elive-help-icon {
+            display: none;
+        }
+
+        .dark .elive-preview-card {
+            background: #18181b;
+            border-color: #3f3f46;
+        }
+
+        .dark .elive-preview-title {
+            color: #f4f4f5;
+        }
+
+        .dark .elive-preview-description,
+        .dark .elive-preview-help {
+            color: #a1a1aa;
+        }
+
+        .dark .elive-preview-stage {
+            background: #27272a;
+            border-color: #3f3f46;
+        }
+
+        .dark .elive-preview-size,
+        .dark .elive-selected-muted {
+            background: #27272a;
+            color: #d4d4d8;
+            border-color: #3f3f46;
+        }
+
+
+        /* Compact Element Library */
+        .elive-element-library {
+            font-size: 13px;
+        }
+
+        .elive-element-library .fi-fo-checkbox-list-options {
+            gap: 8px 12px;
+        }
+
+        .elive-element-library input[type="checkbox"]:checked {
+            background-color: #007AB2;
+            border-color: #007AB2;
+        }
+
+        .elive-element-library input[type="checkbox"]:focus-visible {
+            outline: 2px solid #007AB2;
+            outline-offset: 2px;
+        }
+
+        .elive-element-library .fi-link {
+            color: #007AB2;
+        }
+
+        .dark .elive-element-library .fi-link {
+            color: #7DD3FC;
+        }
+
+
+        /* Clean designer selection */
+        .elive-draggable-badge-element {
+            outline-offset: 2px;
+            transition: outline-color 120ms ease;
+        }
+
+        .elive-draggable-badge-element:hover {
+            outline: 1px dashed #007AB2;
+            box-shadow: none;
+        }
+
+        .elive-draggable-badge-element.is-selected,
+        .elive-draggable-badge-element.is-dragging {
+            outline: 2px solid #007AB2;
+            box-shadow: none;
+            filter: none;
+        }
+
+        .elive-draggable-badge-element.is-selected::before,
+        .elive-draggable-badge-element.is-dragging::before {
+            display: none;
+        }
+
+
+        .elive-qr-tools {
+            position: relative;
+            z-index: 3;
+            padding: 10px 12px;
+            margin-bottom: 8px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            font-size: 12px;
+        }
+
+        .elive-qr-tools input[type="range"] {
+            accent-color: #007AB2;
+            margin: 8px 0;
+        }
+
+        .dark .elive-qr-tools {
+            border-color: #3f3f46;
+        }
+
+
+        /* Live participant name fitting */
+        .elive-sample-name {
+            position: relative;
+            z-index: 3;
+            margin-bottom: 10px;
+            font-size: 12px;
+        }
+
+        .elive-sample-name input {
+            display: block;
+            width: 100%;
+            margin-top: 4px;
+            padding: 7px 10px;
+            border: 1px solid #cbd5e1;
+            border-radius: 6px;
+            background: transparent;
+        }
+
+        .elive-name-fit-status {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            gap: 6px;
+            margin-top: 4px;
+            color: #64748b;
+        }
+
+        .elive-name-overflow {
+            color: #b45309;
+        }
+
+        .dark .elive-sample-name input {
+            border-color: #52525b;
+        }
+
+        .dark .elive-name-fit-status {
+            color: #a1a1aa;
+        }
+
+        .dark .elive-name-overflow {
+            color: #fbbf24;
+        }
+
+
+        .elive-text-alignment-tools {
+            margin-top: 8px;
+            padding: 10px;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+        }
+
+        .dark .elive-text-alignment-tools {
+            border-color: #3f3f46;
         }
     </style>
 
@@ -787,26 +1075,274 @@
                 scale: 1,
                 fitMode: true,
                 observer: null,
+                destroyed: false,
                 initCanvas() {
+                    // Livewire owns design properties. Alpine only keeps temporary
+                    // drag state and a synchronized mirror of canvas geometry.
+                    this.$watch(
+                        () => this.designStateSnapshot(),
+                        () => this.reconcileDesignState()
+                    );
+                    this.reconcileDesignState();
+
+                    if (document.fonts) {
+                        document.fonts.ready.then(() => {
+                            this.fitParticipantName();
+                        });
+
+                        this.fontFitListener = () => this.fitParticipantName();
+                        document.fonts.addEventListener(
+                            'loadingdone', this.fontFitListener
+                        );
+                    }
+
                     this.$nextTick(() => {
                         this.fitCanvas();
-                        this.observer = new ResizeObserver(() => { if (this.fitMode) this.fitCanvas(); });
+                        this.observer = new ResizeObserver(() => {
+                            if (this.fitMode && !this.activeKey) this.fitCanvas();
+                        });
                         this.observer.observe(this.$refs.stage);
                     });
                 },
-                destroy() { this.observer?.disconnect(); },
+                destroy() {
+                    this.destroyed = true;
+                    this.observer?.disconnect();
+                    if (this.fontFitListener && document.fonts) {
+                        document.fonts.removeEventListener(
+                            'loadingdone', this.fontFitListener
+                        );
+                    }
+                },
+                readDesignField(field, fallback = null) {
+                    const value = this.$wire.get(`data.${field}`);
+                    return value === undefined || value === null || value === ''
+                        ? fallback : value;
+                },
+
+                readDesignNumber(field, fallback, min = 0, max = 5000) {
+                    const value = Number(this.readDesignField(field, fallback));
+                    return Number.isFinite(value) && value >= min && value <= max
+                        ? Math.round(value) : fallback;
+                },
+
+                logoPathPresent() {
+                    const path = this.readDesignField('logo_path');
+                    if (Array.isArray(path)) return path.some(Boolean);
+                    if (path && typeof path === 'object') return Object.values(path).some(Boolean);
+                    return Boolean(path);
+                },
+
+                designStateSnapshot() {
+                    // Read the current reactive properties rather than relying on
+                    // the initial Blade x-data values after a Livewire render.
+                    const fields = ['width', 'height', 'enabled_elements',
+                        'render_mode', 'logo_enabled', 'logo_width', 'logo_height',
+                        'qr_code_size'];
+                    for (const element of Object.values(this.elements)) {
+                        fields.push(element.xField, element.yField);
+                    }
+                    return JSON.stringify([
+                        ...fields.map(field => this.readDesignField(field)),
+                        this.logoPathPresent(),
+                    ]);
+                },
+
+                reconcileDesignState() {
+                    if (this.destroyed) return;
+                    const width = this.readDesignNumber('width', this.width, 100);
+                    const height = this.readDesignNumber('height', this.height, 100);
+                    const dimensionsChanged = width !== this.width || height !== this.height;
+                    if (dimensionsChanged) {
+                        // A drag started on the old canvas cannot be committed
+                        // safely after artwork/canvas dimensions change.
+                        this.activeKey = null;
+                        this.activePointerId = null;
+                        this.width = width;
+                        this.height = height;
+                    }
+
+                    const enabled = this.readDesignField('enabled_elements');
+                    const enabledKeys = Array.isArray(enabled) ? enabled
+                        : enabled && typeof enabled === 'object' ? Object.values(enabled) : null;
+                    for (const [key, element] of Object.entries(this.elements)) {
+                        if (key === 'logo') {
+                            element.visible = this.readDesignField('render_mode', 'legacy') === 'custom_v1'
+                                && Boolean(this.readDesignField('logo_enabled', false))
+                                && this.logoPathPresent();
+                        } else if (enabledKeys !== null) {
+                            element.visible = enabledKeys.includes(key);
+                        }
+
+                        if (!element.visible) {
+                            if (this.selectedKey === key) this.selectedKey = null;
+                            if (this.activeKey === key) {
+                                this.activeKey = null;
+                                this.activePointerId = null;
+                            }
+                        }
+                        if (this.activeKey === key) continue;
+
+                        // Do not write back or silently change saved positions
+                        // when reconciling a form edit or a server response.
+                        element.x = this.readDesignNumber(element.xField, element.x);
+                        element.y = this.readDesignNumber(element.yField, element.y);
+                        if (key === 'qr_code') {
+                            const size = this.readDesignNumber('qr_code_size', element.width, 1);
+                            element.width = size;
+                            element.height = size;
+                        } else if (key === 'logo') {
+                            element.width = this.readDesignNumber('logo_width', element.width, 1);
+                            element.height = this.readDesignNumber('logo_height', element.height, 1);
+                        }
+                    }
+                    if (dimensionsChanged) this.$nextTick(() => this.fitCanvas());
+                },
+
+                textFontFamily(key) {
+                    const family = this.readDesignField(`${key}_font_family`, 'Bebas Neue');
+                    const allowed = ['Bebas Neue', 'Creato Display', 'DejaVu Sans'];
+                    return `"${allowed.includes(family) ? family : 'Bebas Neue'}", sans-serif`;
+                },
+
+                textFontWeight(key) {
+                    const weight = Number(this.readDesignField(`${key}_font_weight`, 700));
+                    return [400, 500, 700, 800, 900].includes(weight) ? weight : 700;
+                },
+
+                textFontSize(key) {
+                    const defaults = {name: 30, category: 18, organization: 14,
+                        position: 13, badge_number: 13, badge_type: 13};
+                    return this.readDesignNumber(`${key}_font_size`, defaults[key] || 14, 1, 500);
+                },
+
+                textWidth(key) {
+                    return this.readDesignNumber(`${key}_max_width`, Math.max(100, this.width - 40), 100);
+                },
+
+                textUppercase(key) {
+                    return Boolean(this.readDesignField(`${key}_uppercase`, ['name', 'category'].includes(key)));
+                },
+
                 fitCanvas() {
                     this.fitMode = true;
-                    const available = Math.max(1, this.$refs.stage.clientWidth - 34);
-                    const availableHeight = Math.max(226, Math.min(616, window.innerHeight - 364));
-                    this.scale = Math.min(1, available / Math.max(1, this.width), availableHeight / Math.max(1, this.height));
+
+                    const stage = this.$refs.stage;
+                    if (!stage) return;
+
+                    const style = window.getComputedStyle(stage);
+                    const paddingX = parseFloat(style.paddingLeft)
+                        + parseFloat(style.paddingRight);
+                    const paddingY = parseFloat(style.paddingTop)
+                        + parseFloat(style.paddingBottom);
+
+                    const availableWidth = Math.max(
+                        1, stage.clientWidth - paddingX - 4
+                    );
+
+                    const availableHeight = Math.max(
+                        100,
+                        Math.min(
+                            window.innerHeight - stage.getBoundingClientRect().top - 35,
+                            window.innerHeight * 0.65
+                        ) - paddingY - 4
+                    );
+
+                    this.scale = Math.min(
+                        1,
+                        availableWidth / Math.max(1, this.width),
+                        availableHeight / Math.max(1, this.height)
+                    );
+
+                    stage.scrollTop = 0;
+                    stage.scrollLeft = 0;
                 },
                 zoomTo(value) { this.fitMode = false; this.scale = Math.max(0.05, Math.min(2, value)); },
                 changeZoom(delta) { this.zoomTo(this.scale + delta); },
+                sampleName: 'Sample Attendee',
+                fittedNameSize: null,
+                nameOverflow: false,
+
+                fitParticipantName() {
+                    if (this.destroyed || !this.$refs.participantName) return;
+
+                    // Read the selected font directly from the same state used
+                    // by elementStyle(), not possibly stale computed DOM styles.
+                    const desired = this.textFontSize('name');
+                    const minimum = Math.min(desired,
+                        this.readDesignNumber('name_min_font_size', 8, 1, 500));
+                    const width = this.textWidth('name');
+                    const family = this.textFontFamily('name');
+                    const weight = this.textFontWeight('name');
+                    const text = this.textUppercase('name')
+                        ? this.sampleName.toUpperCase() : this.sampleName;
+                    const context = document.createElement('canvas').getContext('2d');
+                    if (!context) return;
+
+                    let size = desired;
+                    const measure = () => {
+                        context.font = `${weight} ${size}px ${family}`;
+                        return context.measureText(text).width;
+                    };
+                    while (size > minimum && measure() > width) size--;
+
+                    // The style binding owns font size; do not mutate the DOM
+                    // independently of Alpine or the next Livewire morph.
+                    this.fittedNameSize = size;
+                    this.nameOverflow = measure() > width;
+                },
+
                 activeKey: null,
+                activePointerId: null,
                 selectedKey: null,
                 offsetX: 0,
                 offsetY: 0,
+
+                resizeSelectedQr(event) {
+                    const element = this.elements.qr_code;
+                    const limit = Math.min(this.width, this.height);
+                    const size = Math.max(20, Math.min(limit, Math.round(Number(event.target.value) || 20)));
+
+                    element.width = size;
+                    element.height = size;
+                    element.x = Math.max(0, Math.min(this.width - size, element.x));
+                    element.y = Math.max(0, Math.min(this.height - size, element.y));
+
+                    this.syncField('qr_code_size', size);
+                    this.syncField(element.xField, element.x);
+                    this.syncField(element.yField, element.y);
+                },
+
+                centerQr(axis) {
+                    const element = this.elements.qr_code;
+
+                    if (axis === 'horizontal') {
+                        element.x = Math.max(0, Math.round((this.width - element.width) / 2));
+                        this.syncField(element.xField, element.x);
+                    } else {
+                        element.y = Math.max(0, Math.round((this.height - element.height) / 2));
+                        this.syncField(element.yField, element.y);
+                    }
+                },
+
+
+                centerSelectedText(axis) {
+                    const key = this.selectedKey;
+                    const element = this.elements[key];
+
+                    if (!element || element.mode !== 'center') return;
+
+                    if (axis === 'horizontal') {
+                        this.syncField(`${key}_align`, 'center');
+
+                        element.x = Math.round(this.width / 2);
+                        this.syncField(element.xField, element.x);
+                    }
+
+                    if (axis === 'vertical') {
+                        element.y = Math.round(this.height / 2);
+                        this.syncField(element.yField, element.y);
+                    }
+                },
 
                 selectElement(key) {
                     if (! this.elements[key] || this.elements[key].visible === false) {
@@ -827,7 +1363,7 @@
                 selectedLabel() {
                     const labels = {
                         name: 'Attendee Name',
-                        category: 'Category',
+                        category: 'Participant Type',
                         organization: 'Organization',
                         position: 'Position',
                         badge_number: 'Badge Number',
@@ -848,26 +1384,53 @@
 
                 elementStyle(key) {
                     const element = this.elements[key];
-
-                    let transform = 'none';
-
-                    if (element.mode === 'center') {
-                        transform = 'translate(-50%, -50%)';
+                    const style = {
+                        left: `${element.x}px`,
+                        top: `${element.y}px`,
+                        transform: 'none',
+                    };
+                    if (element.mode !== 'center') {
+                        style.width = `${element.width}px`;
+                        style.height = `${element.height}px`;
+                        return style;
                     }
 
-                    return `
-                        left: ${element.x}px;
-                        top: ${element.y}px;
-                        transform: ${transform};
-                    `;
+                    const align = this.readDesignField(`${key}_align`, 'center');
+                    style.transform = {
+                        left: 'translate(0, -50%)',
+                        center: 'translate(-50%, -50%)',
+                        right: 'translate(-100%, -50%)',
+                    }[align] || 'translate(-50%, -50%)';
+                    style.textAlign = ['left', 'center', 'right'].includes(align) ? align : 'center';
+                    style.fontFamily = this.textFontFamily(key);
+                    style.fontWeight = String(this.textFontWeight(key));
+                    const desired = this.textFontSize(key);
+                    const minimum = Math.min(desired,
+                        this.readDesignNumber(`${key}_min_font_size`, 8, 1, 500));
+                    const fontSize = key === 'name'
+                        ? Math.max(minimum, Math.min(desired, this.fittedNameSize ?? desired))
+                        : desired;
+                    style.fontSize = `${fontSize}px`;
+                    style.textTransform = this.textUppercase(key) ? 'uppercase' : 'none';
+                    const colors = {organization: '#DBEAFE', position: '#E0F2FE'};
+                    style.color = this.readDesignField(`${key}_color`, colors[key] || '#FFFFFF');
+                    style.maxWidth = `${this.textWidth(key)}px`;
+                    if (key === 'category') {
+                        style.backgroundColor = this.readDesignField('category_background', '#F99A12');
+                    } else {
+                        style.width = style.maxWidth;
+                    }
+                    return style;
                 },
 
                 dragStart(event, key) {
+                    if (this.activeKey || event.isPrimary === false || (event.button !== undefined && event.button !== 0)) return;
                     if (! this.elements[key] || this.elements[key].visible === false) {
                         return;
                     }
 
                     this.activeKey = key;
+                    this.activePointerId = event.pointerId ?? null;
                     this.selectedKey = key;
 
                     const element = this.elements[key];
@@ -881,6 +1444,7 @@
                 },
 
                 dragMove(event) {
+                    if (this.activePointerId !== null && event.pointerId !== this.activePointerId) return;
                     if (! this.activeKey) {
                         return;
                     }
@@ -902,32 +1466,32 @@
                     // Persist the final position on pointer release, not every movement.
                 },
 
-                dragEnd() {
-                    if (! this.activeKey) {
-                        return;
-                    }
+                dragEnd(event) {
+                    if (!this.activeKey) return;
+                    if (event && this.activePointerId !== null && event.pointerId !== this.activePointerId) return;
 
                     const element = this.elements[this.activeKey];
-
                     this.syncField(element.xField, element.x);
                     this.syncField(element.yField, element.y);
-
                     this.activeKey = null;
+                    this.activePointerId = null;
+                    this.reconcileDesignState();
+                },
+
+                cancelDrag(event) {
+                    if (!this.activeKey) return;
+                    if (event && this.activePointerId !== null && event.pointerId !== this.activePointerId) return;
+                    this.activeKey = null;
+                    this.activePointerId = null;
+                    this.reconcileDesignState();
                 },
 
                 syncField(field, value) {
+                    // The reactive Livewire state updates the Filament fields.
+                    // Do not also dispatch native input/change events.
                     const path = `data.${field}`;
-
-                    if (this.$wire) {
+                    if (String(this.$wire.get(path)) !== String(value)) {
                         this.$wire.set(path, value, false);
-                    }
-
-                    const input = document.querySelector(`[wire\\:model="data.${field}"], [wire\\:model\\.live="data.${field}"], [wire\\:model\\.blur="data.${field}"], input[name="${field}"]`);
-
-                    if (input) {
-                        input.value = value;
-                        input.dispatchEvent(new Event('input', { bubbles: true }));
-                        input.dispatchEvent(new Event('change', { bubbles: true }));
                     }
                 },
             }
