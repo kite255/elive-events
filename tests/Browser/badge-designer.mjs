@@ -248,8 +248,10 @@ try {
     };
     const uploadPhoto = async name => {
         await choosePhotoAction('Upload / replace photo');
-        const dialog = page.getByRole('dialog').filter({visible: true});
+        const dialog = page.locator('.fi-modal-window').filter({visible: true});
         await dialog.waitFor({state: 'visible'});
+        await dialog.locator('input[type=file]').waitFor({state: 'attached'});
+        console.log('PASS: participant photo upload modal opened');
         const completed = page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('upload-file'));
         await dialog.locator('input[type=file]').setInputFiles(process.env.RUNNER_TEMP + '/attendee-photo-' + name + '.png');
         assert.ok((await completed).ok(), 'Photograph upload HTTP request failed');
@@ -284,7 +286,7 @@ try {
     const secondPixel = await previewPhoto();
     assert.ok(secondPixel[2] > 150 && secondPixel[0] < 80, 'Replacement photo did not persist');
     await choosePhotoAction('Remove photo');
-    await page.getByRole('dialog').filter({visible: true}).getByRole('button', {name: 'Confirm', exact: true}).click();
+    await page.locator('.fi-modal-window').filter({visible: true}).getByRole('button', {name: 'Confirm', exact: true}).click();
     await page.getByText('Participant photo removed', {exact: true}).waitFor({state: 'visible'});
     await page.reload();
     await photoMenu.click();
@@ -297,6 +299,7 @@ try {
         selected: [...document.querySelectorAll('.is-selected')].map(el => el.getAttribute('data-element-label')),
         inputs: [...document.querySelectorAll('input[type=number]')].map(el => ({id: el.id, visible: !!el.getClientRects().length})),
         validation: [...document.querySelectorAll('.fi-fo-field-wrp-error-message, [role=alert], .fi-no-notification')].filter(el => el.getClientRects().length).map(el => el.textContent.trim()),
+        modals: [...document.querySelectorAll('.fi-modal-window, [role=dialog]')].filter(el => el.getClientRects().length).map(el => ({role: el.getAttribute('role'), buttons: [...el.querySelectorAll('button')].map(b => ({text: b.textContent.trim(), label: b.getAttribute('aria-label'), disabled: b.disabled})), files: el.querySelectorAll('input[type=file]').length})),
         headings: [...document.querySelectorAll('h2,h3')].filter(el => el.getClientRects().length).map(el => el.textContent.trim()).slice(0,20),
     }))));
     console.log('Page errors:', errors);
