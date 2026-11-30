@@ -136,6 +136,38 @@ try {
     assert.equal(await secondInput.inputValue(), 'Conference');
     console.log('PASS: duplicate and delete custom text independently');
 
+    const photo = page.locator('.elive-draggable-badge-element[data-element-label="Participant Photo"]');
+    assert.equal(await photo.isVisible(), false, 'Photo should be disabled by default');
+    const photoSection = page.getByRole('heading', {name: 'Participant Photo', exact: true});
+    await photoSection.click();
+    const photoToggle = page.getByRole('switch', {name: 'Show participant photo'});
+    await customRequest(() => photoToggle.click());
+    await photo.waitFor({state: 'visible'});
+    await photo.click();
+    await until(async () => await photo.evaluate(el => el.classList.contains('is-selected')), 'Photo selection failed');
+    await field('photo_width').waitFor({state: 'visible'});
+    await field('photo_width').fill('100');
+    await customRequest(() => field('photo_width').press('Tab'));
+    await until(async () => await photo.evaluate(el => el.style.width) === '100px', 'Photo width did not update');
+    const photoBefore = parseFloat(await photo.evaluate(el => el.style.left));
+    const photoRect = await photo.boundingBox();
+    assert.ok(photoRect);
+    await page.mouse.move(photoRect.x + photoRect.width / 2, photoRect.y + photoRect.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(photoRect.x + photoRect.width / 2 + 25, photoRect.y + photoRect.height / 2 + 10, {steps: 5});
+    await page.mouse.up();
+    await until(async () => parseFloat(await photo.evaluate(el => el.style.left)) > photoBefore, 'Photo drag did not update position');
+    const resize = page.getByRole('button', {name: 'Resize participant photo'});
+    const handle = await resize.boundingBox();
+    assert.ok(handle);
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(handle.x + handle.width / 2 + 20, handle.y + handle.height / 2 + 20, {steps: 5});
+    await page.mouse.up();
+    await until(async () => parseFloat(await photo.evaluate(el => el.style.width)) > 100, 'Photo resize handle failed');
+    const photoSaved = await photo.evaluate(el => ({left: el.style.left, top: el.style.top, width: el.style.width, height: el.style.height}));
+    console.log('PASS: participant photo enable, numeric width, drag and resize handle');
+
     // Filament can invoke an action by its name or call the page method.
     // Observe actual Livewire calls rather than matching only the action name.
     const saveRequests = [];
@@ -181,6 +213,9 @@ try {
     assert.equal(await custom.filter({hasText: 'Welcome'}).evaluate(el => el.style.left), customSavedX);
     assert.equal(await custom.filter({hasText: 'Conference'}).evaluate(el => el.style.left), '300px');
     console.log('PASS: custom text save and reload');
+    await photo.waitFor({state: 'visible'});
+    assert.deepEqual(await photo.evaluate(el => ({left: el.style.left, top: el.style.top, width: el.style.width, height: el.style.height})), photoSaved);
+    console.log('PASS: participant photo position and dimensions persist after reload');
     assert.deepEqual(errors, []);
     console.log('PASS: drag, save, reload and persisted properties');
     assert.ok(notificationVisible, 'Save persisted, but success notification was not visible');
