@@ -121,4 +121,11 @@ jobs:
       - name: Verify PostgreSQL test configuration and run tests
         run: |
           php artisan tinker --execute='if (DB::connection()->getDriverName() !== "pgsql" || DB::connection()->getDatabaseName() !== "elive_events_test") { throw new RuntimeException("Expected isolated PostgreSQL database"); }'
-          php artisan test --compact --filter='PostgreSqlConcurrentPayoutTest|FinanceVisibilityTest|EventFinanceClearanceTest|PayoutRequestSettlementGuardTest'
+          php artisan test --compact --filter='FinanceVisibilityTest|EventFinanceClearanceTest|PayoutRequestSettlementGuardTest'
+      - name: Run concurrency test in its dedicated database
+        env:
+          DB_DATABASE: elive_events_concurrency_test
+        run: |
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -U "$DB_USERNAME" -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE elive_events_concurrency_test'
+          php artisan migrate --force
+          php artisan test --compact --filter=PostgreSqlConcurrentPayoutTest
