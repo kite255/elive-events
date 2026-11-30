@@ -142,6 +142,11 @@ class EventWorkspace extends Page
             $relations = EventResource::getRelations();
             foreach ([
                 ['Ticket templates', 'heroicon-o-document-duplicate', \App\Filament\Resources\Events\RelationManagers\TicketTemplatesRelationManager::class],
+                ['Event team', 'heroicon-o-user-group', \App\Filament\Resources\Events\RelationManagers\EventStaffRelationManager::class],
+                ['Event communication records', 'heroicon-o-envelope', \App\Filament\Resources\Events\RelationManagers\CommunicationsRelationManager::class],
+                ['Event attendee records', 'heroicon-o-users', \App\Filament\Resources\Events\RelationManagers\AttendeesRelationManager::class],
+                ['Check-in points', 'heroicon-o-map-pin', \App\Filament\Resources\Events\RelationManagers\CheckInPointsRelationManager::class],
+                ['Check-in records', 'heroicon-o-clipboard-document-check', \App\Filament\Resources\Events\RelationManagers\CheckInsRelationManager::class],
                 ['Participant Types', 'heroicon-o-user-group', \App\Filament\Resources\Events\RelationManagers\AttendeeCategoriesRelationManager::class],
                 ['Registration', 'heroicon-o-clipboard-document-list', \App\Filament\Resources\Events\RelationManagers\RegistrationFieldsRelationManager::class],
                 ['Event days', 'heroicon-o-calendar', \App\Filament\Resources\Events\RelationManagers\DaysRelationManager::class],
