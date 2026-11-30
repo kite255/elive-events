@@ -4,6 +4,7 @@
         $stats = $this->metrics();
         $registration = $this->registrationMetrics();
         $blockers = $this->publicationBlockers();
+        $admissionLinks = $this->publicAdmissionLinks();
         $links = collect($this->moduleLinks())->keyBy('label');
         $shortcuts = [
             'Participant Types' => 'Configure participant categories and registration fees.',
@@ -64,6 +65,34 @@
                         <x-filament::button tag="a" color="info" :href="$settings['url']">Review settings and publish</x-filament::button>
                     </div>
                 @endif
+            </x-filament::section>
+        @endif
+
+        @if ($admissionLinks !== [])
+            <x-filament::section heading="Public admission links">
+                <div class="space-y-4">
+                    @foreach ($admissionLinks as $link)
+                        <div class="space-y-2" x-data="{ copied: false, failed: false }">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="text-sm font-medium">{{ $link['label'] }}</span>
+                                <x-filament::badge :color="$link['available'] ? 'success' : 'gray'">
+                                    {{ $link['available'] ? 'Enabled' : 'Not available for sharing' }}
+                                </x-filament::badge>
+                            </div>
+                            @if ($link['available'])
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <input type="url" readonly aria-label="{{ $link['label'] }} URL" value="{{ $link['url'] }}" class="min-w-0 flex-1 rounded-lg border-gray-300 text-sm dark:border-gray-700 dark:bg-gray-900" />
+                                    <x-filament::button color="gray" icon="heroicon-o-clipboard-document" x-on:click="copied = false; failed = false; try { await navigator.clipboard.writeText(@js($link['url'])); copied = true } catch (error) { failed = true }">Copy link</x-filament::button>
+                                    <x-filament::button tag="a" :href="$link['url']" target="_blank" rel="noopener noreferrer" color="info" icon="heroicon-o-arrow-top-right-on-square">Open</x-filament::button>
+                                </div>
+                                <p x-show="copied" x-cloak role="status" class="text-sm">Link copied.</p>
+                                <p x-show="failed" x-cloak role="status" class="text-sm">Copy failed. Select and copy the URL manually.</p>
+                            @else
+                                <p class="text-sm text-gray-500 dark:text-gray-400">Publish the event and ensure admission is open before sharing.</p>
+                            @endif
+                        </div>
+                    @endforeach
+                </div>
             </x-filament::section>
         @endif
 
