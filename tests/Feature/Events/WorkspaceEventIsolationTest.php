@@ -201,4 +201,64 @@ class WorkspaceEventIsolationTest extends TestCase
             ->set('eventId', $b->id)
             ->assertSet('eventId', $a->id);
     }
+
+    public function test_merchandise_orders_remain_in_selected_event(): void
+    {
+        [$a, $b] = $this->records();
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => false]));
+        $orders = [];
+        foreach ([$a, $b] as $event) {
+            $product = \App\Models\MerchandiseProduct::create([
+                'event_id' => $event->id, 'name' => 'Mug', 'slug' => 'mug',
+                'price_tzs' => 10000, 'stock_quantity' => 5, 'is_active' => true,
+            ]);
+            $orders[] = \App\Models\MerchandiseOrder::create([
+                'event_id' => $event->id, 'merchandise_product_id' => $product->id,
+                'public_token' => \Illuminate\Support\Str::random(48),
+                'order_number' => 'SHOP-'.$event->id, 'buyer_name' => $event->name.' buyer',
+                'buyer_phone' => '255700000000', 'quantity' => 1,
+                'unit_price_tzs' => 10000, 'total_tzs' => 10000,
+                'status' => 'paid', 'fulfillment_status' => 'not_ready',
+                'expires_at' => now()->addMinutes(10),
+            ]);
+        }
+
+        foreach ([[$a, $orders[0], $orders[1]], [$b, $orders[1], $orders[0]]] as [$event, $allowed, $denied]) {
+            Livewire::withQueryParams(['event_id' => $event->id])
+                ->test(\App\Filament\Resources\MerchandiseOrders\Pages\ListMerchandiseOrders::class)
+                ->assertCanSeeTableRecords([$allowed])
+                ->assertCanNotSeeTableRecords([$denied]);
+        }
+    }
+
+    public function test_certificate_manager_rejects_download_and_revocation_from_another_event(): void
+    {
+        [$a, $b, $first, $second] = $this->records();
+        $user = User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => false]);
+        $this->actingAs($user);
+        \Illuminate\Support\Facades\Storage::fake('local');
+        config(['app.url' => 'https://events.example.com']);
+        foreach ([$a, $b] as $event) {
+            app(\App\Services\EventCertificateAccess::class)->configure($user, $event->id, true, 'checked_in');
+        }
+        $second->update(['status' => 'checked_in']);
+        $template = $b->certificateTemplates()->create([
+            'name' => 'Participation', 'width' => 1123, 'height' => 794,
+            'definition' => ['version' => 1, 'background_color' => '#FFFFFF', 'elements' => array_map(
+                fn ($type) => ['type' => $type, 'x' => 20, 'y' => 20, 'width' => 100, 'height' => 100,
+                    'font_size' => 20, 'color' => '#161943', 'font_family' => 'brand', 'font_weight' => 400,
+                    'font_style' => 'normal', 'text_align' => 'center', 'line_height' => 1.2],
+                ['attendee_name', 'certificate_number', 'qr']
+            )],
+        ]);
+        app(\App\Services\EventCertificatePublishing::class)->publish($user, $b->id, $template->id);
+        $certificate = app(\App\Services\EventCertificateIssuance::class)->prepare($user, $b->id, $second->id, $template->id);
+        $issued = app(\App\Services\EventCertificateFinalization::class)->finalize($user, $b->id, $certificate->id);
+
+        Livewire::test(\App\Filament\Resources\Events\Pages\EventCertificateManager::class, ['record' => $a->id])
+            ->call('download', $issued->id)->assertStatus(404);
+        Livewire::test(\App\Filament\Resources\Events\Pages\EventCertificateManager::class, ['record' => $a->id])
+            ->call('beginRevocation', $issued->id)->assertStatus(404);
+        $this->assertSame('issued', $issued->fresh()->status);
+    }
 }
