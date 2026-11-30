@@ -1,35 +1,41 @@
 <x-filament-panels::page>
-    <div class="flex flex-wrap items-end gap-3">
-        <div class="flex-1 min-w-0">
-            <label for="badge-event" class="block text-sm font-medium mb-2">Event</label>
-            <x-filament::input.wrapper>
-                <x-filament::input.select id="badge-event" wire:model.live="eventId" :disabled="$workspaceEventId !== null">
-                    @if ($events->isEmpty())
-                        <option value="">No accessible events</option>
-                    @endif
-                    @foreach ($events as $event)
-                        <option value="{{ $event->id }}">{{ $event->name }}</option>
-                    @endforeach
-                </x-filament::input.select>
-            </x-filament::input.wrapper>
+    @if ($workspaceEventId === null)
+        <div class="flex flex-wrap items-end gap-3">
+            <div class="flex-1 min-w-0">
+                <label for="badge-event" class="block text-sm font-medium mb-2">Event</label>
+                <x-filament::input.wrapper>
+                    <x-filament::input.select id="badge-event" wire:model.live="eventId">
+                        @if ($events->isEmpty())
+                            <option value="">No accessible events</option>
+                        @endif
+                        @foreach ($events as $event)
+                            <option value="{{ $event->id }}">{{ $event->name }}</option>
+                        @endforeach
+                    </x-filament::input.select>
+                </x-filament::input.wrapper>
+            </div>
         </div>
-        @if ($selectedEvent)
-            <x-filament::button tag="a" :href="$printUrl" color="info" icon="heroicon-o-printer">Print Station</x-filament::button>
-        @endif
-    </div>
+    @endif
 
     @if ($selectedEvent)
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+                <p class="font-medium">{{ $selectedEvent->name }}</p>
+                <p class="text-sm text-gray-500 dark:text-gray-400">Generate, distribute and print participant badges.</p>
+            </div>
+            <x-filament::button tag="a" :href="$printUrl" color="gray" outlined icon="heroicon-o-printer">Print Station</x-filament::button>
+        </div>
+        <div class="elive-overview-grid">
             @foreach ($stats as $label => $value)
-                <x-filament::section>
-                    <p class="text-sm text-gray-500 dark:text-gray-400">{{ $label }}</p>
-                    <p class="mt-2 text-3xl font-semibold tabular-nums">{{ number_format($value) }}</p>
-                </x-filament::section>
+                <div class="elive-overview-stat">
+                    <span class="elive-overview-label">{{ $label }}</span>
+                    <strong class="elive-overview-value tabular-nums">{{ number_format($value) }}</strong>
+                </div>
             @endforeach
         </div>
         <p class="text-xs text-gray-500 dark:text-gray-400">Recorded status counts. File availability and eligibility are checked individually below.</p>
         <x-filament::section>
-            <x-slot name="heading">Badges</x-slot>
+            <x-slot name="heading">Participant badges</x-slot>
             <x-slot name="description">Delivery shows the latest recorded badge resend per channel, not initial registration messages. Sent does not mean delivered.</x-slot>
             <x-slot name="headerEnd">
                 <div class="flex flex-wrap items-center gap-2">
@@ -113,7 +119,7 @@
                         <th class="p-3 text-left">Badge number</th>
                         <th class="p-3 text-left">Status</th>
                         <th class="p-3 text-left">File</th>
-                        <th class="p-3 text-left">Latest resend</th>
+                        <th class="p-3 text-left">Latest resend status</th>
                         <th class="p-3 text-left">Actions</th>
                     </tr></thead>
                     <tbody>
