@@ -61,6 +61,8 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: Run Badge Designer frontend regression tests
+        run: node --test tests/Frontend/BadgeDesignerState.test.cjs
       - name: Compile Blade templates
         run: php artisan view:cache
       - name: Run Laravel regression tests
