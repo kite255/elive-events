@@ -22,10 +22,20 @@ if (! is_string($password) || strlen($password) < 24) {
     'password' => \Illuminate\Support\Facades\Hash::make($password),
     'is_super_admin' => true,
 ]);
+// Exercise an existing legacy artwork path outside the per-template upload directory.
+$artwork = 'badge-template-backgrounds/browser-existing.png';
+$image = imagecreatetruecolor(420, 620);
+imagefill($image, 0, 0, imagecolorallocate($image, 22, 25, 67));
+ob_start();
+imagepng($image);
+$bytes = ob_get_clean();
+imagedestroy($image);
+\Illuminate\Support\Facades\Storage::disk('public')->put($artwork, $bytes);
 $template = \App\Models\BadgeTemplate::create([
     'name' => 'Browser Test Badge',
     'width' => 420, 'height' => 620, 'background_color' => '#161943',
     'is_active' => true, 'is_default' => false,
+    'background_image_path' => $artwork,
     'design_config' => [
         'render_mode' => 'custom_v1',
         'canvas' => ['width' => 420, 'height' => 620, 'print_width_mm' => 80, 'print_height_mm' => 100],
