@@ -219,6 +219,24 @@ try {
     assert.deepEqual(errors, []);
     console.log('PASS: drag, save, reload and persisted properties');
     assert.ok(notificationVisible, 'Save persisted, but success notification was not visible');
+    // Exercise responsive layout and Filament's persisted theme initialization.
+    for (const theme of ['dark', 'light']) {
+        await page.evaluate(value => localStorage.setItem('theme', value), theme);
+        await page.reload();
+        await photo.waitFor({state: 'visible'});
+        await until(async () => await page.locator('html').evaluate(el => el.classList.contains('dark')) === (theme === 'dark'), 'Theme did not apply: ' + theme);
+        for (const viewport of [{width: 390, height: 844}, {width: 1600, height: 1050}]) {
+            await page.setViewportSize(viewport);
+            await photo.scrollIntoViewIfNeeded();
+            const rect = await photo.boundingBox();
+            assert.ok(rect && rect.width > 0 && rect.height > 0, 'Photo canvas unavailable at ' + viewport.width);
+            assert.deepEqual(await photo.evaluate(el => ({left: el.style.left, top: el.style.top, width: el.style.width, height: el.style.height})), photoSaved);
+            const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+            assert.ok(overflow <= 2, 'Horizontal document overflow at ' + viewport.width + ' / ' + theme + ': ' + overflow);
+            console.log('PASS: responsive photo canvas at ' + viewport.width + 'px, ' + theme + ' theme');
+        }
+    }
+    assert.deepEqual(errors, []);
 } catch (error) {
     console.log('Browser diagnostics:', JSON.stringify(await page.evaluate(() => ({
         selected: [...document.querySelectorAll('.is-selected')].map(el => el.getAttribute('data-element-label')),
