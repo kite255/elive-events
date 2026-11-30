@@ -292,6 +292,7 @@ class BadgeGenerationService
             |--------------------------------------------------------------------------
             */
 
+            $logoSvg = $this->renderLogoSvg($layout, $width, $height);
             $svg = <<<SVG
 <svg
     width="{$width}"
@@ -301,6 +302,8 @@ class BadgeGenerationService
     xmlns:xlink="http://www.w3.org/1999/xlink"
 >
 {$backgroundSvg}
+
+{$logoSvg}
 
 {$elementsSvg}
 
@@ -701,6 +704,8 @@ SVG;
             | Category
             |--------------------------------------------------------------------------
             */
+
+            $this->compositeLogo($canvas, $layout, $width, $height);
 
             $enabledElements =
                 data_get(
@@ -1992,6 +1997,69 @@ SVG;
     |--------------------------------------------------------------------------
     */
 
+    private function logoPlacement(array $layout, int $width, int $height): ?array
+    {
+        if (data_get($layout, 'render_mode') !== 'custom_v1' || ! data_get($layout, 'logo.enabled')) {
+            return null;
+        }
+
+        $path = data_get($layout, 'logo.path');
+        if (! is_string($path) || ! str_starts_with($path, 'badge-template-logos/') || str_contains($path, '..') || ! Storage::disk('public')->exists($path)) {
+            return null;
+        }
+
+        $x = max(0, (int) data_get($layout, 'logo.x', 20));
+        $y = max(0, (int) data_get($layout, 'logo.y', 20));
+        $w = min($width - $x, (int) data_get($layout, 'logo.width', 80));
+        $h = min($height - $y, (int) data_get($layout, 'logo.height', 80));
+        if ($w < 1 || $h < 1) {
+            return null;
+        }
+
+        return [$path, $x, $y, $w, $h];
+    }
+
+    private function renderLogoSvg(array $layout, int $width, int $height): string
+    {
+        $placement = $this->logoPlacement($layout, $width, $height);
+        if (! $placement) {
+            return '';
+        }
+        [$path, $x, $y, $w, $h] = $placement;
+        $mime = Storage::disk('public')->mimeType($path);
+        if (! in_array($mime, ['image/png', 'image/jpeg', 'image/webp'], true)) {
+            return '';
+        }
+        $encoded = base64_encode(Storage::disk('public')->get($path));
+
+        return "<image x=\"{$x}\" y=\"{$y}\" width=\"{$w}\" height=\"{$h}\" preserveAspectRatio=\"xMidYMid meet\" xlink:href=\"data:{$mime};base64,{$encoded}\" />";
+    }
+
+    private function compositeLogo(Imagick $canvas, array $layout, int $width, int $height): void
+    {
+        $placement = $this->logoPlacement($layout, $width, $height);
+        if (! $placement) {
+            return;
+        }
+        [$path, $x, $y, $w, $h] = $placement;
+        if (! in_array(Storage::disk('public')->mimeType($path), ['image/png', 'image/jpeg', 'image/webp'], true)) {
+            return;
+        }
+        $logo = new Imagick();
+        try {
+            $logo->readImage(Storage::disk('public')->path($path));
+            $logo->setIteratorIndex(0);
+            $logo->resizeImage($w, $h, Imagick::FILTER_LANCZOS, 1, true);
+            $logo->setImagePage(0, 0, 0, 0);
+            $canvas->compositeImage($logo, Imagick::COMPOSITE_OVER,
+                $x + (int) floor(($w - $logo->getImageWidth()) / 2),
+                $y + (int) floor(($h - $logo->getImageHeight()) / 2));
+        } finally {
+            $logo->clear();
+            $logo->destroy();
+        }
+    }
+
     protected function renderDesignedElements(
         Attendee $attendee,
         array $layout,
@@ -2646,6 +2714,9 @@ SVG;
             data_set($layout, 'qr_code.visible', in_array('qr_code', (array) data_get($layout, 'enabled_elements', []), true)
                 && (bool) data_get($layout, 'qr_code.visible', true));
 
+            if (data_get($layout, 'logo.enabled') && filled($template->logo_path)) {
+                data_set($layout, 'logo.path', $template->logo_path);
+            }
             return $layout;
         }
 
