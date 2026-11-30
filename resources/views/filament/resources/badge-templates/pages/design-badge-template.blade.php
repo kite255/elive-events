@@ -430,6 +430,18 @@
                             </div>
                         @endif
 
+                        <div wire:ignore style="display: contents">
+                            <template x-for="key in customTextKeys()" :key="key">
+                                <div class="elive-draggable-badge-element"
+                                     data-element-label="Custom Text"
+                                     @click.stop="selectElement(key)"
+                                     @pointerdown.prevent="dragStart($event, key)"
+                                     :class="elementClass(key)"
+                                     :style="customTextStyle(key)"
+                                     x-text="customTextValue(key)"></div>
+                            </template>
+                        </div>
+
                         @if ($showQrCode)
                             <div
                                 wire:key="badge-designer-element-qr_code"
@@ -463,7 +475,7 @@
                         @endif
 
                         @unless ($showName || $showCategory || $showOrganization || $showPosition || $showBadgeNumber || $showBadgeType || $showQrCode || (data_get($preview, 'logo.enabled') && filled($preview['logo_path'] ?? null)))
-                            <div class="elive-empty-canvas-message">
+                            <div class="elive-empty-canvas-message" x-show="customTextKeys().length === 0">
                                 <div class="elive-empty-title">No elements added</div>
                                 <div class="elive-empty-text">
                                     Use the Element Library on the left or click Add Default Elements.
@@ -1191,6 +1203,85 @@
                     return Boolean(path);
                 },
 
+                customTextRows() {
+                    const rows = this.readDesignField('custom_texts', []);
+                    return this.readDesignField('render_mode', 'legacy') === 'custom_v1'
+                        && rows && typeof rows === 'object' ? rows : {};
+                },
+
+                customTextKeys() {
+                    return Object.keys(this.elements).filter(key => key.startsWith('custom:'));
+                },
+
+                reconcileCustomTexts() {
+                    const rows = this.customTextRows();
+                    const current = new Set();
+                    for (const [stateKey, row] of Object.entries(rows).slice(0, 20)) {
+                        if (!/^[a-zA-Z0-9_-]+$/.test(stateKey) || !row || typeof row !== 'object') continue;
+                        const key = 'custom:' + stateKey;
+                        const prefix = 'custom_texts.' + stateKey + '.';
+                        current.add(key);
+                        const element = this.elements[key] || (this.elements[key] = {
+                            x: 50, y: 50, xField: prefix + 'x', yField: prefix + 'y',
+                            mode: 'center', visible: true, stateKey,
+                        });
+                        if (this.activeKey !== key) {
+                            const x = Number(row.x), y = Number(row.y);
+                            element.x = Number.isFinite(x) ? Math.max(0, Math.min(this.width, Math.round(x))) : 50;
+                            element.y = Number.isFinite(y) ? Math.max(0, Math.min(this.height, Math.round(y))) : 50;
+                        }
+                    }
+                    for (const key of this.customTextKeys()) {
+                        if (current.has(key)) continue;
+                        if (this.selectedKey === key) this.selectedKey = null;
+                        if (this.activeKey === key) {
+                            this.activeKey = null;
+                            this.activePointerId = null;
+                        }
+                        delete this.elements[key];
+                    }
+                },
+
+                customTextValue(key) {
+                    const row = this.customTextRows()[this.elements[key]?.stateKey];
+                    return String(row?.text ?? '').slice(0, 250);
+                },
+
+                customTextStyle(key) {
+                    const element = this.elements[key];
+                    if (!element) return {};
+                    const row = this.customTextRows()[element.stateKey] || {};
+                    const number = (value, fallback, min, max) => {
+                        const n = Number(value ?? fallback);
+                        return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.round(n))) : fallback;
+                    };
+                    const align = ['left', 'center', 'right'].includes(row.align) ? row.align : 'center';
+                    const family = ['Bebas Neue', 'Creato Display', 'DejaVu Sans'].includes(row.font_family) ? row.font_family : 'Bebas Neue';
+                    const weight = [400, 500, 700, 800, 900].includes(Number(row.font_weight)) ? Number(row.font_weight) : 700;
+                    const width = number(row.width, 100, 1, this.width);
+                    let size = number(row.font_size, 24, 1, 500);
+                    const minimum = number(row.min_font_size, 8, 1, size);
+                    const text = row.uppercase ? this.customTextValue(key).toUpperCase() : this.customTextValue(key);
+                    const context = document.createElement('canvas').getContext('2d');
+                    if (context) {
+                        while (size > minimum) {
+                            context.font = weight + ' ' + size + 'px "' + family + '", sans-serif';
+                            if (context.measureText(text).width <= width) break;
+                            size--;
+                        }
+                    }
+                    return {
+                        left: element.x + 'px', top: element.y + 'px',
+                        transform: {left: 'translate(0, -50%)', center: 'translate(-50%, -50%)', right: 'translate(-100%, -50%)'}[align],
+                        textAlign: align, fontFamily: '"' + family + '", sans-serif',
+                        fontWeight: String(weight), fontSize: size + 'px',
+                        color: /^#[0-9a-f]{6}$/i.test(row.color || '') ? row.color : '#FFFFFF',
+                        textTransform: row.uppercase ? 'uppercase' : 'none',
+                        width: width + 'px', maxWidth: width + 'px',
+                        whiteSpace: 'nowrap', overflow: 'hidden', lineHeight: '1.2',
+                    };
+                },
+
                 designStateSnapshot() {
                     // Read the current reactive properties rather than relying on
                     // the initial Blade x-data values after a Livewire render.
@@ -1198,11 +1289,12 @@
                         'render_mode', 'logo_enabled', 'logo_width', 'logo_height',
                         'qr_code_size'];
                     for (const element of Object.values(this.elements)) {
-                        fields.push(element.xField, element.yField);
+                        if (!element.stateKey) fields.push(element.xField, element.yField);
                     }
                     return JSON.stringify([
                         ...fields.map(field => this.readDesignField(field)),
                         this.logoPathPresent(),
+                        this.customTextRows(),
                     ]);
                 },
 
@@ -1224,6 +1316,7 @@
                     const enabledKeys = Array.isArray(enabled) ? enabled
                         : enabled && typeof enabled === 'object' ? Object.values(enabled) : null;
                     for (const [key, element] of Object.entries(this.elements)) {
+                        if (key.startsWith('custom:')) continue;
                         if (key === 'logo') {
                             element.visible = this.readDesignField('render_mode', 'legacy') === 'custom_v1'
                                 && Boolean(this.readDesignField('logo_enabled', false))
@@ -1254,6 +1347,7 @@
                             element.height = this.readDesignNumber('logo_height', element.height, 1);
                         }
                     }
+                    this.reconcileCustomTexts();
                     if (dimensionsChanged) this.$nextTick(() => this.fitCanvas());
                 },
 
@@ -1385,7 +1479,7 @@
                     if (!element || element.mode !== 'center') return;
 
                     if (axis === 'horizontal') {
-                        this.syncField(`${key}_align`, 'center');
+                        this.syncField(element.stateKey ? `custom_texts.${element.stateKey}.align` : `${key}_align`, 'center');
 
                         element.x = Math.round(this.width / 2);
                         this.syncField(element.xField, element.x);
@@ -1425,7 +1519,7 @@
                         qr_code: 'QR Code',
                     };
 
-                    return labels[this.selectedKey] || '';
+                    return this.selectedKey?.startsWith('custom:') ? 'Custom Text' : labels[this.selectedKey] || '';
                 },
 
                 elementClass(key) {
