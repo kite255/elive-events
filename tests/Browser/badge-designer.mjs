@@ -67,6 +67,39 @@ try {
     await until(async () => Number(await field('name_x').inputValue()) > before, 'Drag did not update position field');
     const savedX = await field('name_x').inputValue();
     console.log('PASS: drag updates numeric position');
+    const custom = page.locator('.elive-draggable-badge-element[data-element-label="Custom Text"]');
+    const add = page.getByRole('button', {name: 'Add custom text', exact: true});
+    await add.click();
+    const textFields = page.locator('input[id*="custom_texts"][id$=".text"]');
+    await textFields.first().waitFor({state: 'visible'});
+    await textFields.first().fill('Welcome');
+    await textFields.first().press('Tab');
+    await until(async () => await custom.count() === 1 && await custom.first().textContent() === 'Welcome', 'Custom text not displayed');
+    await add.click();
+    await textFields.last().waitFor({state: 'visible'});
+    await textFields.last().fill('Conference');
+    await textFields.last().press('Tab');
+    await until(async () => await custom.count() === 2 && (await custom.allTextContents()).includes('Conference'), 'Second custom text not displayed');
+    const firstCustom = custom.filter({hasText: 'Welcome'});
+    const secondCustom = custom.filter({hasText: 'Conference'});
+    const firstBefore = parseFloat(await firstCustom.evaluate(el => el.style.left));
+    const customRect = await firstCustom.boundingBox();
+    assert.ok(customRect);
+    // The two default positions overlap. Move the second using its numeric field first.
+    const customX = page.locator('input[id*="custom_texts"][id$=".x"]');
+    await customX.last().fill('300');
+    await customX.last().press('Tab');
+    await until(async () => await secondCustom.evaluate(el => el.style.left) === '300px', 'Second custom text numeric positioning failed');
+    const dragRect = await firstCustom.boundingBox();
+    assert.ok(dragRect);
+    await page.mouse.move(dragRect.x + dragRect.width / 2, dragRect.y + dragRect.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(dragRect.x + dragRect.width / 2 + 25, dragRect.y + dragRect.height / 2, {steps: 5});
+    await page.mouse.up();
+    await until(async () => parseFloat(await firstCustom.evaluate(el => el.style.left)) > firstBefore, 'Custom text drag failed');
+    const customSavedX = await firstCustom.evaluate(el => el.style.left);
+    assert.equal(await secondCustom.evaluate(el => el.style.left), '300px');
+    console.log('PASS: add, edit, independently position and drag two custom texts');
     // Filament can invoke an action by its name or call the page method.
     // Observe actual Livewire calls rather than matching only the action name.
     const saveRequests = [];
@@ -108,6 +141,10 @@ try {
     await select('qr_code');
     await field('qr_code_size').waitFor({ state: 'visible' });
     assert.equal(await field('qr_code_size').inputValue(), '100');
+    await until(async () => await custom.count() === 2 && (await custom.allTextContents()).includes('Welcome') && (await custom.allTextContents()).includes('Conference'), 'Custom texts missing after reload');
+    assert.equal(await custom.filter({hasText: 'Welcome'}).evaluate(el => el.style.left), customSavedX);
+    assert.equal(await custom.filter({hasText: 'Conference'}).evaluate(el => el.style.left), '300px');
+    console.log('PASS: custom text save and reload');
     assert.deepEqual(errors, []);
     console.log('PASS: drag, save, reload and persisted properties');
     assert.ok(notificationVisible, 'Save persisted, but success notification was not visible');
