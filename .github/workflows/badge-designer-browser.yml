@@ -1,0 +1,95 @@
+name: Badge Designer browser acceptance
+
+on:
+  push:
+    branches: [test/badge-designer-browser]
+  pull_request:
+    branches: [recovery/badge-designer-local]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    # Playwright 1.56.1 supports Ubuntu 24.04, not the current ubuntu-latest image.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      # Laravel forces HTTPS outside local; this job serves loopback HTTP only.
+      APP_ENV: local
+      APP_DEBUG: 'false'
+      APP_URL: http://127.0.0.1:8000
+      DB_CONNECTION: sqlite
+      DB_URL: ''
+      # Filament 5.11 notification mailbox must survive separate HTTP requests.
+      CACHE_STORE: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      BCRYPT_ROUNDS: '4'
+      TZ: Africa/Dar_es_Salaam
+    steps:
+      - name: Configure temporary database path
+        run: echo "DB_DATABASE=$RUNNER_TEMP/elive-badge-browser.sqlite" >> "$GITHUB_ENV"
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite, sqlite3, intl, gd, zip, bcmath, imagick, redis, pcntl, exif
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install application dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin poppler-utils
+          composer install --no-interaction --prefer-dist --no-progress
+          npm ci
+          npm run build
+      - name: Prepare isolated database and browser
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          touch "$DB_DATABASE"
+          php artisan migrate --force
+          php artisan storage:link
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx --no-install playwright install --with-deps chromium
+      - name: Run badge preview and frontend regressions
+        env:
+          APP_ENV: testing
+          CACHE_STORE: array
+        run: |
+          php artisan test --filter=BadgePreviewPngTest
+          node --test tests/Frontend/BadgeDesignerState.test.cjs
+      - name: Create synthetic browser fixture
+        run: |
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          echo "BADGE_BROWSER_PASSWORD=$password" >> "$GITHUB_ENV"
+          BADGE_BROWSER_PASSWORD="$password" php tests/Browser/seed-badge-designer.php
+      - name: Run authenticated browser smoke tests
+        run: |
+          php artisan serve --host=127.0.0.1 --port=8000 > "$RUNNER_TEMP/badge-browser-server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --silent --fail http://127.0.0.1:8000/admin/login > /dev/null; then break; fi
+            sleep 1
+          done
+          curl --silent --fail http://127.0.0.1:8000/admin/login > /dev/null
+          node tests/Browser/badge-designer.mjs
+      - name: Upload failure screenshot
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: badge-browser-failure
+          path: ${{ runner.temp }}/badge-browser-failure.png
+          if-no-files-found: ignore
+          retention-days: 3

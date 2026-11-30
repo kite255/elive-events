@@ -884,6 +884,17 @@ class DesignBadgeTemplate extends Page
                 ];
             }
 
+            // Custom rendering uses the fixed properties as its canonical layout.
+            // Flexible elements supply missing values only; stale copies must
+            // not override coordinates or typography when reopening a design.
+            if (data_get($config, 'render_mode') === 'custom_v1') {
+                foreach ($fixed as $key => $fallback) {
+                    $config[$key] = array_replace($fallback, (array) ($config[$key] ?? []));
+                }
+
+                return $config;
+            }
+
             return array_replace_recursive($config, $fixed);
         }
 
