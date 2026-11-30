@@ -49,7 +49,7 @@ class PublicAttendeeController extends Controller
         $path = match ($format) {
             'png' => $attendee->badgePngPath(),
             'pdf' => $attendee->badgePdfPath(),
-            'original' => $attendee->badgeSvgPath(),
+            'original' => $this->originalBadgePath($attendee),
             'preview' => $attendee->badgePngExists() ? $attendee->badgePngPath() : $attendee->badgeSvgPath(),
             default => abort(404),
         };
@@ -71,6 +71,26 @@ class PublicAttendeeController extends Controller
             'X-Content-Type-Options' => 'nosniff',
             'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
         ]);
+    }
+
+    private function originalBadgePath(Attendee $attendee): ?string
+    {
+        // New badges persist the PNG as badge_path. Recover the SVG master
+        // using only the already ownership-validated filename. Keep legacy
+        // PNG/PDF-only records downloadable when no SVG exists.
+        $primary = $attendee->badgeSvgPath();
+        if ($primary === null) {
+            return null;
+        }
+
+        $svg = 'events/'.$attendee->event_id.'/badges/svg/'.pathinfo($primary, PATHINFO_FILENAME).'.svg';
+
+        if (\App\Services\BadgeStorage::belongsToAttendee($svg, (int) $attendee->event_id, (int) $attendee->id)
+            && \App\Services\BadgeStorage::exists($svg)) {
+            return $svg;
+        }
+
+        return $primary;
     }
 
     protected function branding($event): array
