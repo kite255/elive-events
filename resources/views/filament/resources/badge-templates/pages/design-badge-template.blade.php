@@ -264,6 +264,10 @@
                                         <ellipse cx="50" cy="91" rx="35" ry="30" fill="#8293AA"/>
                                     </svg>
                                 </div>
+                                <button type="button" x-show="selectedKey === 'photo'" aria-label="Resize participant photo"
+                                        @pointerdown.stop.prevent="startPhotoResize($event)"
+                                        @click.stop
+                                        style="position:absolute;right:-5px;bottom:-5px;width:12px;height:12px;background:#007AB2;border:2px solid white;border-radius:2px;cursor:nwse-resize;touch-action:none;z-index:2;"></button>
                             </div>
                         </div>
 
@@ -1465,6 +1469,7 @@
 
                 activeKey: null,
                 activePointerId: null,
+                photoResize: null,
                 selectedKey: null,
                 offsetX: 0,
                 offsetY: 0,
@@ -1609,7 +1614,18 @@
                     return style;
                 },
 
+                startPhotoResize(event) {
+                    if (this.activeKey || event.isPrimary === false || (event.button !== undefined && event.button !== 0)) return;
+                    const element = this.elements.photo;
+                    if (!element?.visible) return;
+                    this.activeKey = 'photo';
+                    this.activePointerId = event.pointerId ?? null;
+                    this.selectedKey = 'photo';
+                    this.photoResize = {x: event.clientX, y: event.clientY, width: element.width, height: element.height};
+                },
+
                 dragStart(event, key) {
+                    if (!this.activeKey) this.photoResize = null;
                     if (this.activeKey || event.isPrimary === false || (event.button !== undefined && event.button !== 0)) return;
                     if (! this.elements[key] || this.elements[key].visible === false) {
                         return;
@@ -1638,6 +1654,22 @@
                     const rect = this.$refs.canvas.getBoundingClientRect();
                     const element = this.elements[this.activeKey];
 
+                    if (this.activeKey === 'photo' && this.photoResize) {
+                        const start = this.photoResize;
+                        const maxWidth = Math.max(1, this.width - element.x);
+                        const maxHeight = Math.max(1, this.height - element.y);
+                        const minimum = Math.min(maxWidth, maxHeight, Math.max(1, 2 * this.readDesignNumber('photo_border_width', 0, 0, 50) + 1));
+                        const w = Math.round(start.width + (event.clientX - start.x) / this.scale);
+                        const h = Math.round(start.height + (event.clientY - start.y) / this.scale);
+                        if (this.readDesignField('photo_shape', 'rectangle') === 'circle') {
+                            element.width = element.height = Math.max(minimum, Math.min(maxWidth, maxHeight, Math.max(w, h)));
+                        } else {
+                            element.width = Math.max(minimum, Math.min(maxWidth, w));
+                            element.height = Math.max(minimum, Math.min(maxHeight, h));
+                        }
+                        return;
+                    }
+
                     let newX = (event.clientX - rect.left) / this.scale - this.offsetX;
                     let newY = (event.clientY - rect.top) / this.scale - this.offsetY;
 
@@ -1657,6 +1689,11 @@
                     if (event && this.activePointerId !== null && event.pointerId !== this.activePointerId) return;
 
                     const element = this.elements[this.activeKey];
+                    if (this.activeKey === 'photo' && this.photoResize) {
+                        this.syncField('photo_width', element.width);
+                        this.syncField('photo_height', element.height);
+                    }
+                    this.photoResize = null;
                     this.syncField(element.xField, element.x);
                     this.syncField(element.yField, element.y);
                     this.activeKey = null;
@@ -1667,6 +1704,7 @@
                 cancelDrag(event) {
                     if (!this.activeKey) return;
                     if (event && this.activePointerId !== null && event.pointerId !== this.activePointerId) return;
+                    this.photoResize = null;
                     this.activeKey = null;
                     this.activePointerId = null;
                     this.reconcileDesignState();
