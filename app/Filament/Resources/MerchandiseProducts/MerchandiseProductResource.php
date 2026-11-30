@@ -53,7 +53,7 @@ class MerchandiseProductResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Select::make('event_id')->label('Event')->options(fn () => static::accessibleEvents()->get()->filter(fn (Event $event) => static::canManageMerchandiseFor($event))->pluck('name', 'id')->all())->default(fn ($livewire) => $livewire->workspaceEventId ?? null)
+            Select::make('event_id')->label('Event')->options(fn ($livewire) => static::accessibleEvents()->when(($livewire->workspaceEventId ?? null) !== null, fn ($query) => $query->whereKey($livewire->workspaceEventId))->get()->filter(fn (Event $event) => static::canManageMerchandiseFor($event))->pluck('name', 'id')->all())->default(fn ($livewire) => $livewire->workspaceEventId ?? null)
                 ->disabled(fn ($livewire, string $operation) => $operation === 'edit' || ($livewire->workspaceEventId ?? null) !== null)
                 ->live()->afterStateUpdated(fn (\Filament\Schemas\Components\Utilities\Set $set) => $set('event_merchandise_id', null))
                 ->searchable()->required(),
@@ -89,13 +89,13 @@ class MerchandiseProductResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('event.name')->label('Event')->searchable(),
+            TextColumn::make('event.name')->visible(fn ($livewire): bool => ($livewire->workspaceEventId ?? null) === null)->label('Event')->searchable(),
             TextColumn::make('name')->searchable(),
             TextColumn::make('category')->badge(),
             TextColumn::make('price_tzs')->label('TZS')->numeric(),
             TextColumn::make('stock_quantity')->label('Stock')->numeric(),
             IconColumn::make('is_active')->boolean(),
-        ])->recordActions([EditAction::make()])->headerActions([CreateAction::make()
+        ])->recordActions([EditAction::make()->url(fn ($record, $livewire): string => static::getUrl('edit', ['record' => $record] + (($livewire->workspaceEventId ?? null) === null ? [] : ['event_id' => $livewire->workspaceEventId])))])->headerActions([CreateAction::make()
             ->url(fn ($livewire): string => static::getUrl('create', ($livewire->workspaceEventId ?? null) === null ? [] : ['event_id' => $livewire->workspaceEventId]))
             ->visible(fn ($livewire): bool => static::canCreate() && (($livewire->workspaceEventId ?? null) === null
                 || (($event = static::accessibleEvents()->whereKey($livewire->workspaceEventId)->first()) && static::canManageMerchandiseFor($event))))]);
