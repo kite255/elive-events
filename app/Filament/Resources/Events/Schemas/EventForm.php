@@ -733,8 +733,8 @@ class EventForm
                     )
                     ->schema([
                         TextInput::make('capacity')
-                            ->label('Overall capacity')
-                            ->placeholder('Optional')
+                            ->label('Maximum attendees')
+                            ->placeholder('Unlimited')
                             ->helperText(
                                 'Leave empty for no overall limit. Ticket and session limits still apply.'
                             )
@@ -745,6 +745,13 @@ class EventForm
                             ->label('Show public availability')
                             ->helperText('Controls display only, not admission limits.')
                             ->default(true),
+
+                        Toggle::make(
+                            'registration_waitlist_enabled'
+                        )
+                            ->label('Enable waitlist')
+                            ->default(false)
+                            ->visible(fn (Get $get): bool => self::showRegistration($get)),
 
                         Select::make('status')
                             ->label('Status')
@@ -1033,11 +1040,21 @@ class EventForm
                     )
                     ->collapsible(),
 
-                Section::make('Programme and sessions')
+                Section::make('Event features')
                     ->description(
-                        'Add individual days and sessions after creation.'
+                        'Configure badges and programme participation. Add individual days and sessions after creation.'
                     )
                     ->schema([
+                        Toggle::make(
+                            'registration_auto_generate_badge'
+                        )
+                            ->label('Automatically generate attendee badges')
+                            ->default(true)
+                            ->visible(
+                                fn (Get $get): bool =>
+                                    self::showRegistration($get) && self::showBadges($get)
+                            ),
+
                         Toggle::make(
                             'registration_allow_day_selection'
                         )
@@ -1155,24 +1172,12 @@ class EventForm
                         Toggle::make(
                             'registration_requires_approval'
                         )
-                            ->label('Requires Approval')
+                            ->label('Require registration approval')
                             ->default(false),
 
-                        Toggle::make(
-                            'registration_auto_generate_badge'
-                        )
-                            ->label('Auto-generate Badge')
-                            ->default(true)
-                            ->visible(
-                                fn (Get $get): bool =>
-                                    self::showBadges($get)
-                            ),
 
-                        Toggle::make(
-                            'registration_waitlist_enabled'
-                        )
-                            ->label('Enable Waitlist')
-                            ->default(false),
+
+
 
                     ])
                     ->columns(3)
@@ -1801,7 +1806,7 @@ class EventForm
                             ),
 
                         Select::make('registration_pricing_mode')
-                            ->label('Registration pricing method')
+                            ->label('Pricing method')
                             ->options(['fixed' => 'Fixed event fee', 'category' => 'Category-based fees'])
                             ->default('fixed')
                             ->required()
@@ -1809,13 +1814,13 @@ class EventForm
                             ->live()
                             ->native(false)
                             ->visible(fn (Get $get): bool => config('registration.category_pricing_enabled') && (bool) $get('payments_enabled'))
-                            ->helperText('Set individual category fees after creating the event. Categories without an override use the default fee.'),
+                            ->helperText(fn (Get $get): ?string => $get('registration_pricing_mode') === 'category' ? 'Set individual fees in Participant Types after creation.' : null),
 
                         TextInput::make(
                             'registration_fee'
                         )
                             ->label(fn (Get $get): string => $get('registration_pricing_mode') === 'category' ? 'Default registration fee' : 'Registration fee')
-                            ->helperText('The default fee applies to fixed pricing and categories without an override.')
+                            ->helperText(fn (Get $get): ?string => $get('registration_pricing_mode') === 'category' ? 'Categories without an override inherit this amount.' : null)
                             ->prefix(
                                 fn (Get $get): string =>
                                     (string) (
@@ -1842,65 +1847,77 @@ class EventForm
                             ),
 
 
-                        Toggle::make(
-                            'payment_required_before_confirmation'
-                        )
-                            ->label(
-                                'Require Payment Before Confirmation'
-                            )
-                            ->default(true)
-                            ->visible(
-                                fn (Get $get): bool =>
-                                    (bool) $get(
-                                        'payments_enabled'
+                        Section::make('Payment requirements')
+                            ->schema([
+                                Toggle::make(
+                                    'payment_required_before_confirmation'
+                                )
+                                    ->label(
+                                        'Require payment before confirmation'
                                     )
-                            ),
+                                    ->default(true)
+                                    ->visible(
+                                        fn (Get $get): bool =>
+                                            (bool) $get(
+                                                'payments_enabled'
+                                            )
+                                    ),
 
-                        Toggle::make(
-                            'payment_required_before_badge'
-                        )
-                            ->label(
-                                'Require Payment Before Badge Release'
-                            )
-                            ->default(true)
-                            ->visible(
-                                fn (Get $get): bool =>
-                                    (bool) $get(
-                                        'payments_enabled'
+                                Toggle::make(
+                                    'payment_required_before_badge'
+                                )
+                                    ->label(
+                                        'Require payment before badge release'
                                     )
-                                    && self::showBadges(
-                                        $get
-                                    )
-                            ),
+                                    ->default(true)
+                                    ->visible(
+                                        fn (Get $get): bool =>
+                                            (bool) $get(
+                                                'payments_enabled'
+                                            )
+                                            && self::showBadges(
+                                                $get
+                                            )
+                                    ),
 
-                        Toggle::make(
-                            'block_check_in_if_unpaid'
-                        )
-                            ->label(
-                                'Block Check-in When Unpaid'
-                            )
-                            ->default(true)
-                            ->helperText('Recommended for paid registration. Prevents unpaid entry where payment checks are enforced.')
-                            ->visible(
-                                fn (Get $get): bool =>
-                                    (bool) $get(
-                                        'payments_enabled'
+                                Toggle::make(
+                                    'block_check_in_if_unpaid'
+                                )
+                                    ->label(
+                                        'Block unpaid check-in'
                                     )
-                            ),
+                                    ->default(true)
+                                    ->visible(
+                                        fn (Get $get): bool =>
+                                            (bool) $get(
+                                                'payments_enabled'
+                                            )
+                                    ),
 
-                        Toggle::make(
-                            'allow_manual_payment'
-                        )
-                            ->label(
-                                'Allow Manual Payment Confirmation'
-                            )
-                            ->default(false)
-                            ->visible(
-                                fn (Get $get): bool =>
-                                    (bool) $get(
-                                        'payments_enabled'
+                            ])
+                            ->columns(2)
+                            ->columnSpanFull()
+                            ->visible(fn (Get $get): bool => (bool) $get('payments_enabled')),
+
+                        Section::make('Advanced payment settings')
+                            ->schema([
+                                Toggle::make(
+                                    'allow_manual_payment'
+                                )
+                                    ->label(
+                                        'Allow Manual Payment Confirmation'
                                     )
-                            ),
+                                    ->default(false)
+                                    ->visible(
+                                        fn (Get $get): bool =>
+                                            (bool) $get(
+                                                'payments_enabled'
+                                            )
+                                    ),
+                            ])
+                            ->collapsible()->collapsed()
+                            ->columnSpanFull()
+                            ->visible(fn (Get $get): bool => (bool) $get('payments_enabled')),
                     ])
                     ->columns(2)
                     ->visible(
@@ -2117,10 +2134,14 @@ class EventForm
         }
 
         // Optional presentation settings remain available without overwhelming draft creation.
-        foreach ([1, 5, 6, 7, 9, 10, 11, 13, 15] as $optionalSection) {
+        foreach ([1, 5, 6, 9, 10, 11, 13, 15] as $optionalSection) {
             $sections[$optionalSection]->collapsible()->collapsed();
         }
         $registrationMessages->collapsed();
+
+        $advancedSettings = Section::make('Advanced settings')
+            ->schema([self::advancedFeaturesToggle(), $sections[5], $sections[3], $sections[13]])
+            ->collapsible()->collapsed();
 
         $draftNotice = Section::make('Save your draft')
             ->schema([
@@ -2168,20 +2189,6 @@ class EventForm
                             $set('registration_access_code_hash', null);
                         }
                     }),
-                Placeholder::make('admission_configuration_summary')
-                    ->label('Selected configuration')
-                    ->content(function (Get $get): string {
-                        $mode = $get('admission_mode');
-                        $registration = in_array($mode, ['free_registration', 'paid_registration', 'combined', 'paid_combined'], true);
-                        $payment = in_array($mode, ['paid_registration', 'paid_combined'], true);
-                        $tickets = in_array($mode, ['tickets', 'combined', 'paid_combined'], true);
-
-                        return 'Public registration: ' . ($registration ? 'Enabled' : 'Disabled')
-                            . ' · Registration payments: ' . ($payment ? 'Enabled' : 'Disabled')
-                            . ' · Ticket sales: ' . ($tickets ? 'Enabled' : 'Disabled');
-                    })
-                    ->extraAttributes(['class' => 'elive-admission-summary'])
-                    ->columnSpanFull(),
             ]);
 
         return $schema->components([
@@ -2194,7 +2201,7 @@ class EventForm
                     ->schema([$sections[0], $schedule, $venue]),
                 Step::make('Admission and features')
                     ->description('Set admission, pricing and event features')
-                    ->schema([$admission, $sections[12], $sections[4], $sections[8], $sections[7], self::advancedFeaturesToggle(), $sections[5], $sections[11], $sections[6], $sections[3], $sections[13]]),
+                    ->schema([$admission, $sections[12], $sections[4], $sections[8], $sections[7], $sections[11], $sections[6], $advancedSettings]),
                 Step::make('Appearance and communication')
                     ->description('Customize the public experience')
                     ->schema([$sections[14], $sections[1], $registrationMessages, $sections[15], $sections[9], $sections[10], $draftNotice]),
