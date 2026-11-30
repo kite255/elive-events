@@ -171,6 +171,15 @@ class BadgeTemplatesRelationManager extends RelationManager
     protected function creationFields(): array
     {
         return [
+            \Filament\Forms\Components\Radio::make('design_source')
+                ->label('How would you like to design the badge?')
+                ->options(['upload' => 'Upload Existing Design', 'blank' => 'Design from Scratch'])
+                ->descriptions(['upload' => 'Upload artwork in the designer, then add attendee fields.', 'blank' => 'Start with a blank canvas and customize the colors and elements.'])
+                ->default('upload')
+                ->required()
+                ->in(['upload', 'blank'])
+                ->live()
+                ->columnSpanFull(),
             TextInput::make('name')
                 ->label('Template Name')
                 ->placeholder('e.g. Conference Delegate Badge')
@@ -258,13 +267,19 @@ class BadgeTemplatesRelationManager extends RelationManager
                     ->icon('heroicon-o-plus')
                     ->extraAttributes(['class' => 'elive-configuration-add'])
                     ->modalWidth('xl')
-                    ->modalDescription('Create the template, then customize artwork in the Badge Designer. Additional legacy artwork settings remain available under Edit.')
+                    ->modalDescription('Choose a starting point, then personalize the badge in the designer.')
                     ->modalSubmitActionLabel('Create & Design')
                     ->createAnother(false)
                     ->schema(fn (): array => $this->creationFields())
                     ->successRedirectUrl(fn ($record): string => BadgeTemplateResource::getUrl('design', ['record' => $record]))
                     ->mutateDataUsing(function (array $data): array {
+                        $source = $data['design_source'] ?? 'upload';
+                        unset($data['design_source']);
                         $data['event_id'] = $this->getOwnerRecord()->id;
+                        $data['design_config'] = ['setup_source' => $source];
+                        if ($source === 'blank') {
+                            $data['background_color'] = '#161943';
+                        }
                         $data += [
                             'background_color' => '#F8FAFC', 'header_color' => '#161943',
                             'accent_color' => '#F99A12', 'text_color' => '#0B1F3A', 'footer_color' => '#0B1F3A',
