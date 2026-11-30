@@ -48,7 +48,7 @@ jobs:
       - name: Install application dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y librsvg2-bin poppler-utils
+          sudo apt-get install -y librsvg2-bin poppler-utils zbar-tools
           composer install --no-interaction --prefer-dist --no-progress
           npm ci
           npm run build
@@ -66,7 +66,7 @@ jobs:
           APP_ENV: testing
           CACHE_STORE: array
         run: |
-          php artisan test --filter='BadgePreviewPngTest|BadgeParticipantPhotoRendererTest'
+          php artisan test --filter='BadgePreviewPngTest|BadgeParticipantPhotoRendererTest|BadgeGeneratedPhotoOutputTest'
           node --test tests/Frontend/BadgeDesignerState.test.cjs
       - name: Create synthetic browser fixture
         run: |
