@@ -267,6 +267,30 @@ class EventWorkspace extends Page
         return app(\App\Services\EventPublicationReadiness::class)->blockers($event);
     }
 
+    public function registrationMetrics(): ?array
+    {
+        $event = $this->event();
+        $user = auth()->user();
+
+        if (! $event->canViewReportsBy($user) || ! $event->paymentsAreEnabled()) {
+            return null;
+        }
+
+        $rows = collect(app(\App\Services\RegistrationCategoryFinancialReport::class)->rows($event, $user));
+
+        return [
+            'registered' => $rows->sum('registered'),
+            'paid' => $rows->sum('paid'),
+            'unpaid' => $rows->sum('unpaid'),
+            'complimentary' => $rows->sum('complimentary'),
+            'unknown_price' => $rows->sum('unknown_price'),
+            'revenue' => $rows->filter(fn (array $row): bool => $row['completed_payments'] > 0)
+                ->groupBy('currency')
+                ->map(fn ($currencyRows): int => $currencyRows->sum('completed_cents'))
+                ->all(),
+        ];
+    }
+
     public function metrics(): array
     {
         $event = $this->event();
