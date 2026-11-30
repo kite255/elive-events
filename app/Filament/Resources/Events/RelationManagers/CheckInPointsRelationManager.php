@@ -6,6 +6,7 @@ use App\Models\Event;
 use App\Services\EventPresetService;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -64,6 +65,10 @@ class CheckInPointsRelationManager extends RelationManager
     {
         return $table
             ->heading('')
+            ->paginated(fn (): bool => $this->getOwnerRecord()->checkInPoints()->count() > 10)
+            ->paginationPageOptions([10, 25, 50, 100])
+            ->defaultPaginationPageOption(10)
+            ->searchPlaceholder('Search check-in points')
             ->emptyStateHeading('No check-in points')
             ->emptyStateDescription('Add check-in points for your event.')
             ->emptyStateIcon('heroicon-o-map-pin')
@@ -73,7 +78,8 @@ class CheckInPointsRelationManager extends RelationManager
                     ->label('Point Name')
                     ->searchable()
                     ->sortable()
-                    ->weight('bold'),
+                    ->weight('bold')
+                    ->extraAttributes(['class' => 'elive-configuration-cell']),
 
                 TextColumn::make('location')
                     ->label('Location')
@@ -95,8 +101,9 @@ class CheckInPointsRelationManager extends RelationManager
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
-            ->headerActions([
+            ->toolbarActions([
                 CreateAction::make()
+                    ->extraAttributes(['class' => 'elive-configuration-add'])
                     ->modalWidth('lg')
                     ->createAnother(false)
                     ->modalSubmitActionLabel('Create Check-in Point')
@@ -106,16 +113,17 @@ class CheckInPointsRelationManager extends RelationManager
 
                         return $data;
                     }),
-            ])
-            ->recordActions([
-                EditAction::make()
-                    ->modalWidth('lg'),
-                DeleteAction::make(),
-            ])
-            ->toolbarActions([
+
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
                 ]),
+            ])
+            ->recordActions([
+                ActionGroup::make([
+                EditAction::make()->color('info')
+                    ->modalWidth('lg'),
+                DeleteAction::make(),
+                ])->color('gray')->icon('heroicon-m-ellipsis-vertical')->tooltip('More actions'),
             ])
             ->defaultSort('created_at', 'desc');
     }
