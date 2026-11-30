@@ -71,6 +71,10 @@ class BadgeTypesRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->heading('')
+            ->emptyStateHeading('No badge types')
+            ->emptyStateDescription('Add badge types for your participants.')
+            ->emptyStateIcon('heroicon-o-identification')
             ->recordTitleAttribute('name')
             ->columns([
                 TextColumn::make('name')
@@ -103,7 +107,7 @@ class BadgeTypesRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
-                    ->label('Add Badge Type')
+                    ->label('Add Badge Type')->color('info')
                     ->mutateDataUsing(function (array $data): array {
                         $data['event_id'] = $this->getOwnerRecord()->id;
 
