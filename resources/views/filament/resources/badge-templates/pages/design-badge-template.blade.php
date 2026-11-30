@@ -22,6 +22,10 @@
         $showCategory = in_array('category', $enabledElements, true);
         $showOrganization = in_array('organization', $enabledElements, true);
         $showPosition = in_array('position', $enabledElements, true);
+        $showBadgeType = in_array('badge_type', $enabledElements, true);
+        $badgeType = $preview['badge_type'] ?? [];
+        $badgeTypeFontSize = (int) ($badgeType['font_size'] ?? 13);
+        $badgeTypeColor = $badgeType['color'] ?? '#FFFFFF';
         $showBadgeNumber = in_array('badge_number', $enabledElements, true);
         $showQrCode = in_array('qr_code', $enabledElements, true);
 
@@ -86,6 +90,7 @@
                 category: { x: {{ $categoryX }}, y: {{ $categoryY }}, xField: 'category_x', yField: 'category_y', mode: 'center', visible: {{ $showCategory ? 'true' : 'false' }} },
                 organization: { x: {{ $organizationX }}, y: {{ $organizationY }}, xField: 'organization_x', yField: 'organization_y', mode: 'center', visible: {{ $showOrganization ? 'true' : 'false' }} },
                 position: { x: {{ $positionX }}, y: {{ $positionY }}, xField: 'position_x', yField: 'position_y', mode: 'center', visible: {{ $showPosition ? 'true' : 'false' }} },
+                badge_type: { x: {{ (int) ($badgeType['x'] ?? 210) }}, y: {{ (int) ($badgeType['y'] ?? 210) }}, xField: 'badge_type_x', yField: 'badge_type_y', mode: 'center', visible: {{ $showBadgeType ? 'true' : 'false' }} },
                 badge_number: { x: {{ $badgeNumberX }}, y: {{ $badgeNumberY }}, xField: 'badge_number_x', yField: 'badge_number_y', mode: 'center', visible: {{ $showBadgeNumber ? 'true' : 'false' }} },
                 qr_code: { x: {{ $qrX }}, y: {{ $qrY }}, xField: 'qr_code_x', yField: 'qr_code_y', mode: 'top-left', visible: {{ $showQrCode ? 'true' : 'false' }} },
             }
@@ -314,6 +319,39 @@
                                 <div style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">
                                     ELV-LC26-0001
                                 </div>
+                            </div>
+                        @endif
+
+                        @if ($showBadgeType)
+                            <div
+                                @click.stop="selectElement('badge_type')"
+                                @pointerdown.prevent="dragStart($event, 'badge_type')"
+                                :style="elementStyle('badge_type')"
+                                :class="elementClass('badge_type')"
+                                data-element-label="Badge Type"
+                                class="elive-draggable-badge-element"
+                                style="
+                                    width: {{ (int) ($badgeType['width'] ?? $safeTextWidth) }}px;
+                                    max-width: {{ (int) ($badgeType['width'] ?? $safeTextWidth) }}px;
+                                    overflow: hidden;
+                                    text-align: {{ $badgeType['align'] ?? 'center' }};
+                                    font-size: {{ $badgeTypeFontSize }}px;
+                                    font-weight: {{ (int) ($badgeType['font_weight'] ?? 700) }};
+                                    font-family: {{ $badgeType['font_family'] ?? 'Bebas Neue' }}, sans-serif;
+                                    text-transform: {{ ($badgeType['uppercase'] ?? false) ? 'uppercase' : 'none' }};
+                                    line-height: 1.2;
+                                    color: {{ $badgeTypeColor }};
+                                    text-shadow: 0 1px 5px rgba(0, 0, 0, 0.45);
+                                "
+                            >
+                                <div style="font-size: 11px; font-weight: 600; line-height: 1.1; opacity: 0.9;">
+                                    Badge No.
+                                </div>
+
+                                <div style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">
+                                    ELV-LC26-0001
+                                </div >
+                                {{ $this->record->badgeType?->name ?? 'Delegate' }}
                             </div>
                         @endif
 
