@@ -304,7 +304,7 @@
                                     box-shadow: 0 8px 18px rgba(0, 0, 0, 0.22);
                                 "
                             >
-                                VIP Delegate
+                                {{ $this->record->category?->name ?? $this->record->badgeType?->name ?? 'Guest' }}
                             </div>
                         @endif
 
