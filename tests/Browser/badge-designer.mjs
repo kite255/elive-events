@@ -75,7 +75,7 @@ try {
         try {
             const payload = response.request().postDataJSON();
             const calls = (payload.components || []).flatMap(component => component.calls || []);
-            if (calls.length) saveRequests.push({response, calls});
+            if (calls.some(call => call.method === 'saveDesign')) saveRequests.push({response, calls});
         } catch {}
     };
     page.on('response', observeSave);
@@ -89,7 +89,7 @@ try {
     for (const component of savePayload.components || []) {
         const snapshot = JSON.parse(component.snapshot || '{}');
         const validation = snapshot.memo?.errors || {};
-        assert.deepEqual(validation, {}, 'Save validation errors: ' + JSON.stringify(validation));
+        assert.equal(Object.keys(validation).length, 0, 'Save validation errors: ' + JSON.stringify(validation));
     }
     console.log('PASS: save request without validation errors');
     await page.getByText('Badge design saved', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
