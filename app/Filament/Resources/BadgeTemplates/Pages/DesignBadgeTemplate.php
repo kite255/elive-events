@@ -32,11 +32,10 @@ class DesignBadgeTemplate extends Page
         abort_unless(BadgeTemplateResource::canEdit($record), 403);
         $this->record = $record;
 
-        $config = $this->normalizeDesignConfig(
-            $record->design_config ?? $record->getDesignConfigWithDefaults()
-        );
+        $hasSavedDesign = ! empty($record->design_config);
+        $config = $this->normalizeDesignConfig($record->design_config ?? []);
 
-        $this->form->fill([
+        $data = [
             'render_mode' => data_get($record->design_config, 'render_mode', 'legacy'),
             'print_width_mm' => data_get($config, 'canvas.print_width_mm', 80),
             'print_height_mm' => data_get($config, 'canvas.print_height_mm', 100),
@@ -105,7 +104,15 @@ class DesignBadgeTemplate extends Page
             'qr_code_x' => data_get($config, 'qr_code.x', 150),
             'qr_code_y' => data_get($config, 'qr_code.y', 465),
             'qr_code_size' => data_get($config, 'qr_code.size', 120),
-        ]);
+        ];
+
+        // Unsaved templates use their own canvas, not the historical
+        // Camp Meeting defaults. Saved configurations remain authoritative.
+        if (! $hasSavedDesign) {
+            $data = array_replace($data, $this->proportionalDefaults($data));
+        }
+
+        $this->form->fill($data);
     }
 
     public function form(Schema $schema): Schema
