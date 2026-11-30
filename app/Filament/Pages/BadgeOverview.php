@@ -161,6 +161,20 @@ class BadgeOverview extends Page
         $this->selectedAttendees = [];
     }
 
+    public function selectCurrentPage(): void
+    {
+        abort_unless(static::canAccess() && $this->eventId !== null, 403);
+        $event = $this->scopedBadgeEvents()->whereKey($this->eventId)->first();
+        abort_unless($event && $event->canManageBadgesBy(auth()->user()), 403);
+
+        $ids = $this->getViewData()['badges']->getCollection()
+            ->filter(fn (Attendee $attendee): bool =>
+                app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee))
+            ->modelKeys();
+
+        $this->selectedAttendees = array_map('strval', $ids);
+    }
+
     private function selectedRecords(int $eventId): \Illuminate\Database\Eloquent\Collection
     {
         abort_unless(static::canAccess() && $this->eventId === $eventId, 403);
