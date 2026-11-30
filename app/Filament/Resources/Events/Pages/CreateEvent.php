@@ -27,7 +27,7 @@ class CreateEvent extends CreateRecord
 
     protected function getRedirectUrl(): string
     {
-        return EventResource::getUrl('edit', ['record' => $this->getRecord()]);
+        return EventResource::getUrl('workspace', ['record' => $this->getRecord()->getKey()]);
     }
 
     protected function afterCreate(): void
