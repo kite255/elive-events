@@ -261,4 +261,44 @@ class WorkspaceEventIsolationTest extends TestCase
             ->call('beginRevocation', $issued->id)->assertStatus(404);
         $this->assertSame('issued', $issued->fresh()->status);
     }
+
+    public function test_finance_statement_excludes_other_event_payouts(): void
+    {
+        [$a, $b] = $this->records();
+        $user = User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => false]);
+        $this->actingAs($user);
+        foreach ([[$a, 'ALPHA-PAYOUT', 12000], [$b, 'BETA-PAYOUT', 99000]] as [$event, $reference, $amount]) {
+            \App\Models\EventPayoutRequest::create([
+                'event_id' => $event->id, 'requested_by' => $user->id,
+                'reference' => $reference, 'amount' => $amount, 'currency' => 'TZS',
+                'destination_type' => 'bank', 'destination_details' => 'Synthetic test destination',
+            ]);
+        }
+        $service = app(\App\Services\EventFinanceStatementService::class);
+        $alpha = collect($service->rows($a, $user))->flatten()->all();
+        $beta = collect($service->rows($b, $user))->flatten()->all();
+
+        $this->assertContains('ALPHA-PAYOUT', $alpha);
+        $this->assertNotContains('BETA-PAYOUT', $alpha);
+        $this->assertContains('BETA-PAYOUT', $beta);
+        $this->assertNotContains('ALPHA-PAYOUT', $beta);
+        $this->assertContains($a->name, $alpha);
+        $this->assertNotContains($b->name, $alpha);
+    }
+
+    public function test_performance_report_counts_only_selected_event_attendees(): void
+    {
+        [$a, $b] = $this->records();
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => false]));
+        Attendee::create(['event_id' => $b->id, 'full_name' => 'Extra Beta participant', 'status' => 'registered']);
+
+        foreach ([[$a, 1], [$b, 2]] as [$event, $expected]) {
+            $page = new \App\Filament\Resources\Events\Pages\EventPerformanceReport();
+            $page->mount($event->id);
+            $section = collect($page->sections())->firstWhere('title', 'Registration and attendance');
+            $this->assertNotNull($section);
+            $this->assertSame(['Attendee records (all statuses)', $expected], $section['rows'][0]);
+            $this->assertSame(['Eligible attendee records', $expected], $section['rows'][1]);
+        }
+    }
 }
