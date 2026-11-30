@@ -119,6 +119,23 @@ try {
     const customSavedX = await firstCustom.evaluate(el => el.style.left);
     assert.equal(await secondCustom.evaluate(el => el.style.left), '300px');
     console.log('PASS: add, edit, independently position and drag two custom texts');
+    // Duplicate then delete a copy, preserving both original elements.
+    const duplicate = page.getByRole('button', {name: 'Duplicate text', exact: true});
+    await customRequest(() => duplicate.first().click());
+    await until(async () => await custom.count() === 3, 'Duplicate text not added');
+    const copies = await custom.allTextContents();
+    assert.equal(copies.filter(value => value === 'Welcome').length + copies.filter(value => value === 'Conference').length, 3);
+    const duplicateIds = await textFields.evaluateAll(fields => fields.map(field => field.id));
+    const copyId = duplicateIds.find(id => id !== firstId && id !== secondId);
+    assert.ok(copyId, 'Duplicate must have an independent field identifier');
+    const copyIndex = duplicateIds.indexOf(copyId);
+    const remove = page.getByRole('button', {name: 'Delete', exact: true});
+    await customRequest(() => remove.nth(copyIndex).click());
+    await until(async () => await custom.count() === 2, 'Duplicate text not removed');
+    assert.equal(await firstInput.inputValue(), 'Welcome');
+    assert.equal(await secondInput.inputValue(), 'Conference');
+    console.log('PASS: duplicate and delete custom text independently');
+
     // Filament can invoke an action by its name or call the page method.
     // Observe actual Livewire calls rather than matching only the action name.
     const saveRequests = [];
