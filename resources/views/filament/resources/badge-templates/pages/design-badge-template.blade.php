@@ -165,6 +165,12 @@
                             <div class="elive-badge-background-fallback" style="background-color: {{ $preview['background_color'] ?? '#FFFFFF' }}"></div>
                         @endif
 
+                        @if (data_get($preview, 'logo.enabled') && filled($preview['logo_path'] ?? null))
+                            <img src="{{ asset('storage/'.$preview['logo_path']) }}"
+                                 alt="Badge logo" draggable="false"
+                                 style="position:absolute; z-index:2; pointer-events:none; object-fit:contain; left:{{ (int) $preview['logo']['x'] }}px; top:{{ (int) $preview['logo']['y'] }}px; width:{{ (int) $preview['logo']['width'] }}px; height:{{ (int) $preview['logo']['height'] }}px;">
+                        @endif
+
                         @if ($showName)
                             <div
                                 @click.stop="selectElement('name')"
