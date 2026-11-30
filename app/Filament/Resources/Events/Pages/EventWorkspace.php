@@ -257,6 +257,37 @@ class EventWorkspace extends Page
         return $links;
     }
 
+    public function publicAdmissionLinks(): array
+    {
+        $event = $this->event();
+        $user = auth()->user();
+        $links = [];
+
+        if (blank($event->slug)) {
+            return $links;
+        }
+
+        if ($event->canManageRegistrationBy($user) && $event->registration_is_open) {
+            $links[] = [
+                'label' => 'Public registration',
+                'url' => route('public.registration.show', ['event' => $event->slug]),
+                'available' => EventResource::canOpenPublicRegistration($event),
+            ];
+        }
+
+        if (($event->canBeManagedBy($user) || ($user->isTicketOrganizer()
+                && $user->assignedTicketingEvents()->whereKey($event->id)->exists()))
+            && $event->ticketSetting?->ticket_sales_enabled) {
+            $links[] = [
+                'label' => 'Ticket sales',
+                'url' => route('public.tickets.buy', ['event' => $event->slug]),
+                'available' => $event->isActive() && $event->ticketSetting->salesAreOpen(),
+            ];
+        }
+
+        return $links;
+    }
+
     public function publicationBlockers(): ?array
     {
         $event = $this->event();
