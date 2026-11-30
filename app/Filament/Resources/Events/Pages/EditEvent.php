@@ -47,6 +47,10 @@ class EditEvent extends EditRecord
 
     public function getSubheading(): ?string
     {
+        if ($this->selectedRelationManager() === \App\Filament\Resources\Events\RelationManagers\BadgeTypesRelationManager::class) {
+            return 'Manage participant badge classifications.';
+        }
+
         if ($this->selectedRelationManager() === \App\Filament\Resources\Events\RelationManagers\RegistrationFieldsRelationManager::class) {
             return 'Manage the information collected during registration.';
         }
