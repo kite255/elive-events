@@ -33,3 +33,13 @@ Documentation-only initial phase. No business logic, migrations, deployments or 
 - User-run suite at 644da31: 832 passed, 4 skipped, 3561 assertions, 46.08s; targeted recovery tests 4 passed, 14 assertions. New confirmed recovery execution/replay test at 3ecff17 remains unexecuted.
 - Main/staging divergence was inspected locally: at earlier c4ffffd checkpoint main-only 201 and integration-only 460 commits; staging-only 0 and integration-only 160. Recheck before release; do not merge blindly.
 - Remaining gates: isolated PostgreSQL merchandise concurrency tests, shared Redis locking, durable recovery and dispatch gaps, worker/scheduler and backup restore validation, designer browser checks and staging acceptance. Original Phase 3 design foundation remains pending; no production or staging deployment performed here.
+
+### 2026-11-30 — Badge Designer empty-canvas correction
+
+- Corrected empty-canvas detection when Badge Type or logo is visible.
+- Preserved existing designer layout and rendering architecture.
+- Targeted badge tests: 32 passed, 1 skipped, 541 assertions.
+- Full regression suite: 970 passed, 7 skipped, 4585 assertions.
+- Frontend build completed successfully.
+- Creato Display runtime font availability requires verification.
+- Pending: visual rendering parity, QR scanning and physical print validation.

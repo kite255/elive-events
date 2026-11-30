@@ -399,7 +399,7 @@
                             </div>
                         @endif
 
-                        @unless ($showName || $showCategory || $showOrganization || $showPosition || $showBadgeNumber || $showQrCode)
+                        @unless ($showName || $showCategory || $showOrganization || $showPosition || $showBadgeNumber || $showBadgeType || $showQrCode || (data_get($preview, 'logo.enabled') && filled($preview['logo_path'] ?? null)))
                             <div class="elive-empty-canvas-message">
                                 <div class="elive-empty-title">No elements added</div>
                                 <div class="elive-empty-text">
