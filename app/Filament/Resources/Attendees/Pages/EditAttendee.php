@@ -78,6 +78,21 @@ class EditAttendee extends EditRecord
     {
         return [
             ActionGroup::make([
+                Action::make('viewParticipantPhoto')
+                    ->label('View photo')
+                    ->icon('heroicon-o-eye')
+                    ->visible(fn (): bool => AttendeeResource::canEdit($this->getRecord()) && filled($this->getRecord()->photo_path))
+                    ->modalHeading('Participant photo')
+                    ->modalContent(function () {
+                        $this->authorizeParticipantPhoto();
+                        $bytes = AttendeePhotoStorage::read($this->getRecord()->refresh());
+
+                        return view('filament.resources.attendees.participant-photo-preview', [
+                            'photo' => $bytes === null ? null : 'data:image/jpeg;base64,'.base64_encode($bytes),
+                        ]);
+                    })
+                    ->modalSubmitAction(false)
+                    ->modalCancelActionLabel('Close'),
                 Action::make('uploadParticipantPhoto')
                     ->label('Upload / replace photo')
                     ->icon('heroicon-o-photo')
