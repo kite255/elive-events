@@ -227,6 +227,9 @@ class RegistrationFieldsRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
+                    ->modalWidth('xl')
+                    ->createAnother(false)
+                    ->modalSubmitActionLabel('Create Field')
                     ->label('Add Field')
                     ->icon('heroicon-o-plus')
                     ->color('info'),
@@ -346,7 +349,8 @@ class RegistrationFieldsRelationManager extends RelationManager
                             ->send();
                     }),
 
-                EditAction::make(),
+                EditAction::make()
+                    ->modalWidth('xl'),
                 DeleteAction::make(),
             ])
             ->toolbarActions([
