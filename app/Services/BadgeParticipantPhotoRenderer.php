@@ -77,6 +77,8 @@ final class BadgeParticipantPhotoRenderer
                 $placeholder->clear();
             }
 
+            // Normalize the source before compositing; JPEG and PNG may use different colorspaces.
+            $source->transformImageColorspace(Imagick::COLORSPACE_SRGB);
             if ($fit === 'cover') {
                 $source->cropThumbnailImage($innerWidth, $innerHeight);
             } else {
@@ -95,6 +97,7 @@ final class BadgeParticipantPhotoRenderer
                 $clip->setFillColor(new ImagickPixel('white'));
                 self::shape($clip, 0, 0, $innerWidth, $innerHeight, max(0, $radius - $border));
                 $mask->drawImage($clip);
+                $mask->setImageAlphaChannel(Imagick::ALPHACHANNEL_ACTIVATE);
                 $interior->setImageAlphaChannel(Imagick::ALPHACHANNEL_ACTIVATE);
                 $interior->compositeImage($mask, Imagick::COMPOSITE_DSTIN, 0, 0);
                 $tile->compositeImage($interior, Imagick::COMPOSITE_OVER, $border, $border);
@@ -103,6 +106,7 @@ final class BadgeParticipantPhotoRenderer
                 $clip->clear();
             }
 
+            $tile->transformImageColorspace(Imagick::COLORSPACE_SRGB);
             $tile->stripImage();
 
             return ['bytes' => $tile->getImageBlob(), 'x' => $x, 'y' => $y, 'width' => $width, 'height' => $height];
