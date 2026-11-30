@@ -166,4 +166,39 @@ class WorkspaceEventIsolationTest extends TestCase
             ->set('eventId', $b->id)
             ->assertStatus(403);
     }
+
+    public function test_badge_overview_rejects_other_event_download_and_bulk_generation(): void
+    {
+        [$a, $b, $first, $second] = $this->records();
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => false]));
+
+        Livewire::withQueryParams(['event_id' => $a->id])
+            ->test(\App\Filament\Pages\BadgeOverview::class)
+            ->assertSet('eventId', $a->id)
+            ->assertSee($first->full_name)
+            ->assertDontSee($second->full_name)
+            ->call('downloadBadge', $second->id, 'pdf')
+            ->assertStatus(404);
+
+        Livewire::withQueryParams(['event_id' => $a->id])
+            ->test(\App\Filament\Pages\BadgeOverview::class)
+            ->set('selectedAttendees', [(string) $second->id])
+            ->call('generateSelectedBadges', $a->id)
+            ->assertStatus(403);
+    }
+
+    public function test_badge_print_station_ignores_cross_event_attendee_and_event_switch(): void
+    {
+        [$a, $b, $first, $second] = $this->records();
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => false]));
+
+        Livewire::withQueryParams(['event_id' => $a->id, 'attendee' => $second->id])
+            ->test(\App\Filament\Pages\BadgePrintStation::class)
+            ->assertSet('workspaceEventId', $a->id)
+            ->assertSet('eventId', $a->id)
+            ->assertSet('attendeeId', null)
+            ->assertDontSee($second->full_name)
+            ->set('eventId', $b->id)
+            ->assertSet('eventId', $a->id);
+    }
 }
