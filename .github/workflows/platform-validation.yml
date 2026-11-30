@@ -2,7 +2,7 @@ name: Platform validation
 
 on:
   push:
-    branches: [feature/platform-ui-redesign, test/badge-designer-browser]
+    branches: [feature/platform-ui-redesign, test/badge-designer-browser, feature/badge-custom-text]
   pull_request:
     branches: [feature/platform-ui-redesign, recovery/badge-designer-local]
   workflow_dispatch:
