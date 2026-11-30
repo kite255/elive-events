@@ -47,7 +47,7 @@ class BadgeTypeForm
                     ->columns(2),
 
                 Section::make('Badge Design')
-                    ->description('Upload a badge background. Advanced drag-and-drop badge designer will come later.')
+                    ->description('Optional badge-type background. Use Badge Templates for the visual designer.')
                     ->schema([
                         FileUpload::make('background_path')
                             ->label('Badge Background')
@@ -56,12 +56,6 @@ class BadgeTypeForm
                             ->directory('badges/backgrounds')
                             ->imageEditor()
                             ->maxSize(4096),
-
-                        TextInput::make('design_config')
-                            ->label('Design Config')
-                            ->disabled()
-                            ->dehydrated(false)
-                            ->helperText('This will be used later for the advanced badge designer.'),
                     ])
                     ->columns(2)
                     ->collapsible(),
