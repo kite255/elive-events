@@ -6,6 +6,7 @@ use App\Models\Event;
 use App\Services\EventPresetService;
 use App\Models\BadgeType;
 use Filament\Actions\CreateAction;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\ColorPicker;
@@ -137,6 +138,10 @@ class AttendeeCategoriesRelationManager extends RelationManager
     {
         return $table
             ->heading('')
+            ->paginated(fn (): bool => $this->getOwnerRecord()->attendeeCategories()->count() > 10)
+            ->paginationPageOptions([10, 25, 50, 100])
+            ->defaultPaginationPageOption(10)
+            ->searchPlaceholder('Search participant types')
             ->emptyStateHeading('No participant types')
             ->emptyStateDescription('Add participant types to organize event attendees.')
             ->emptyStateIcon('heroicon-o-user-group')
@@ -147,7 +152,8 @@ class AttendeeCategoriesRelationManager extends RelationManager
                     ->label('Participant Type')
                     ->searchable()
                     ->sortable()
-                    ->weight('bold'),
+                    ->weight('bold')
+                    ->extraAttributes(['class' => 'elive-configuration-cell']),
 
                 TextColumn::make('group_name')
                     ->label('Group')
@@ -179,17 +185,21 @@ class AttendeeCategoriesRelationManager extends RelationManager
                     ->label('Order')
                     ->sortable(),
             ])
-            ->headerActions([
+            ->toolbarActions([
                 CreateAction::make()
+                    ->extraAttributes(['class' => 'elive-configuration-add'])
                     ->modalWidth('lg')
                     ->createAnother(false)
                     ->modalSubmitActionLabel('Create Participant Type')
                     ->label('Add Participant Type')->color('info'),
             ])
             ->recordActions([
-                EditAction::make()
+                ActionGroup::make([
+                EditAction::make()->color('info')
                     ->modalWidth('lg'),
                 DeleteAction::make(),
-            ]);
+                ])->color('gray')->icon('heroicon-m-ellipsis-vertical')->tooltip('More actions'),
+            ])
+;
     }
 }
