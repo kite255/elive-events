@@ -151,6 +151,11 @@ class EventWorkspace extends Page
                 ['Attendee merchandise', 'heroicon-o-clipboard-document-list', \App\Filament\Resources\Events\RelationManagers\MerchandiseOrdersRelationManager::class],
                 ['Badge types', 'heroicon-o-tag', \App\Filament\Resources\Events\RelationManagers\BadgeTypesRelationManager::class],
             ] as [$label, $icon, $manager]) {
+                // Keep historical records reachable when the corresponding feature is disabled.
+                if ($label === 'Event days' && ! $event->isMultiDay() && ! $event->days()->exists()) {
+                    continue;
+                }
+
                 $key = array_search($manager, $relations, true);
                 if ($key !== false && $manager::canViewForRecord($event, EditEvent::class)) {
                     $links[] = [
