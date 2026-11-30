@@ -112,6 +112,7 @@ class TicketTypesTable
             ])
             ->filters([
                 SelectFilter::make('event_id')
+                    ->visible(fn ($livewire): bool => ($livewire->workspaceEventId ?? null) === null)
                     ->label('Event')
                     ->options(
                         TicketTypeResource::authorizedEvents(auth()->user())
@@ -192,6 +193,7 @@ class TicketTypesTable
             )
             ->recordActions([
                 EditAction::make()
+                    ->url(fn ($record, $livewire): string => TicketTypeResource::getUrl('edit', ['record' => $record] + (($livewire->workspaceEventId ?? null) === null ? [] : ['event_id' => $livewire->workspaceEventId])))
                     ->visible(
                         fn (): bool =>
                             ! auth()->user()?->isTicketOrganizer()
