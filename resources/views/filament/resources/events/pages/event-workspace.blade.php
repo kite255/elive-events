@@ -2,6 +2,7 @@
     @php
         $event = $this->event();
         $stats = $this->metrics();
+        $registration = $this->registrationMetrics();
         $blockers = $this->publicationBlockers();
         $links = collect($this->moduleLinks())->keyBy('label');
         $shortcuts = [
@@ -79,6 +80,31 @@
                     @endforeach
                 </div>
             </section>
+        @endif
+
+        @if ($registration !== null)
+            <x-filament::section heading="Registration payments">
+                <div class="elive-overview-grid">
+                    @foreach (['registered' => 'Attendee records', 'paid' => 'Fully paid', 'unpaid' => 'Outstanding payment', 'complimentary' => 'Complimentary'] as $key => $label)
+                        <div class="elive-overview-stat">
+                            <span class="elive-overview-label">{{ $label }}</span>
+                            <span class="elive-overview-value">{{ number_format($registration[$key]) }}</span>
+                        </div>
+                    @endforeach
+                </div>
+                @if ($registration['unknown_price'] > 0)
+                    <p class="mt-3 text-sm text-gray-500 dark:text-gray-400">{{ number_format($registration['unknown_price']) }} attendee records have no locked registration price.</p>
+                @endif
+                <div class="mt-4">
+                    <h3 class="text-sm font-medium">Completed registration payments</h3>
+                    @forelse ($registration['revenue'] as $currency => $minor)
+                        <p class="mt-1 text-xl font-semibold">{{ $currency }} {{ number_format($minor / 100, 2) }}</p>
+                    @empty
+                        <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">No completed registration payments.</p>
+                    @endforelse
+                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Gross completed payments, not net settlement. Payment totals are separated by currency. Paid, outstanding and complimentary counts exclude ineligible registrations and records without a locked price.</p>
+                </div>
+            </x-filament::section>
         @endif
 
         @if ($links->only(array_keys($shortcuts))->isNotEmpty())
