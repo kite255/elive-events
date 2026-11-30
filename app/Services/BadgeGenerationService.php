@@ -292,6 +292,12 @@ class BadgeGenerationService
             |--------------------------------------------------------------------------
             */
 
+            // Never publish badges containing participant photographs to a public disk.
+            if (data_get($layout, 'render_mode') === 'custom_v1'
+                && data_get($layout, 'participant_photo.enabled')
+                && ! config('badges.private_generation')) {
+                throw new RuntimeException('Participant photo badges require private badge storage.');
+            }
             $logoSvg = $this->renderLogoSvg($layout, $width, $height);
             $photo = BadgeParticipantPhotoRenderer::render($attendee, $layout, $width, $height);
             $photoSvg = '';
