@@ -550,6 +550,31 @@ class DesignBadgeTemplate extends Page
                             ->defaultItems(0)
                             ->maxItems(BadgeCustomTextConfig::MAX_ELEMENTS)
                             ->addActionLabel('Add custom text')
+                            ->extraItemActions([
+                                Action::make('duplicateCustomText')
+                                    ->label('Duplicate text')
+                                    ->icon('heroicon-o-document-duplicate')
+                                    ->action(function (array $arguments, \Filament\Forms\Components\Repeater $component): void {
+                                        abort_unless(BadgeTemplateResource::canEdit($this->record), 403);
+                                        $items = $component->getState() ?? [];
+                                        if (count($items) >= BadgeCustomTextConfig::MAX_ELEMENTS) {
+                                            Notification::make()->title('Custom text limit reached')->body('A badge can contain up to 20 custom text elements.')->warning()->send();
+
+                                            return;
+                                        }
+                                        $source = $items[$arguments['item'] ?? ''] ?? null;
+                                        if (! is_array($source)) {
+                                            return;
+                                        }
+                                        $id = (string) \Illuminate\Support\Str::uuid();
+                                        $source['id'] = $id;
+                                        $source['x'] = min((int) ($this->data['width'] ?? 420), max(0, (int) ($source['x'] ?? 0) + 12));
+                                        $source['y'] = min((int) ($this->data['height'] ?? 620), max(0, (int) ($source['y'] ?? 0) + 12));
+                                        $items[$id] = $source;
+                                        $component->state($items);
+                                        $component->callAfterStateUpdated();
+                                    }),
+                            ])
                             ->reorderable(false)
                             ->collapsible()
                             ->collapsed()
