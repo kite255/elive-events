@@ -59,9 +59,9 @@
                     </x-filament::input.select>
                 </x-filament::input.wrapper>
                 <x-filament::input.wrapper>
-                    <x-filament::input.select wire:model.live="categoryFilter" aria-label="Attendee category">
-                        <option value="all">All categories</option>
-                        <option value="none">Uncategorized</option>
+                    <x-filament::input.select wire:model.live="categoryFilter" aria-label="Participant type">
+                        <option value="all">All participant types</option>
+                        <option value="none">Unassigned participant type</option>
                         @foreach ($categories as $id => $name)
                             <option value="{{ $id }}">{{ $name }}</option>
                         @endforeach
@@ -114,7 +114,9 @@
             <div class="overflow-x-auto">
                 <table class="w-full text-sm text-start">
                     <thead><tr class="border-b border-gray-200 dark:border-gray-700">
-                        <th class="p-3 text-left"><span class="sr-only">Select attendee</span></th>
+                        <th class="p-3 text-left">
+                            <button type="button" wire:click="selectCurrentPage" wire:loading.attr="disabled" class="text-xs font-medium text-info-600 dark:text-info-400" title="Select eligible attendees on this page">Select page</button>
+                        </th>
                         <th class="p-3 text-left">Attendee</th>
                         <th class="p-3 text-left">Badge number</th>
                         <th class="p-3 text-left">Status</th>
@@ -175,30 +177,19 @@
                                     @if ($url)
                                         <x-filament::button size="xs" color="gray" tag="a" :href="$url" target="_blank" rel="noopener noreferrer" icon="heroicon-o-eye">View</x-filament::button>
                                     @endif
-                                    @if ($hasPng || $hasPdf)
-                                        <x-filament::dropdown placement="bottom-end">
-                                            <x-slot name="trigger">
-                                                <x-filament::button size="xs" color="gray" icon="heroicon-o-arrow-down-tray">Download</x-filament::button>
-                                            </x-slot>
-                                            <x-filament::dropdown.list>
-                                                @if ($hasPng)
-                                                    <x-filament::dropdown.list.item icon="heroicon-o-photo" wire:click="downloadBadge({{ $attendee->id }}, 'png')" wire:loading.attr="disabled">PNG</x-filament::dropdown.list.item>
-                                                @endif
-                                                @if ($hasPdf)
-                                                    <x-filament::dropdown.list.item icon="heroicon-o-document" wire:click="downloadBadge({{ $attendee->id }}, 'pdf')" wire:loading.attr="disabled">PDF</x-filament::dropdown.list.item>
-                                                @endif
-                                            </x-filament::dropdown.list>
-                                        </x-filament::dropdown>
-                                    @endif
-                                    @if ($eligible)
-                                        <x-filament::button size="xs" color="info" tag="a" :href="\App\Filament\Pages\BadgePrintStation::getUrl(['event_id' => $selectedEvent->id, 'attendee' => $attendee->id])" icon="heroicon-o-printer">Print</x-filament::button>
-                                    @endif
                                     @if ($eligible)
                                         <x-filament::dropdown placement="bottom-end">
                                             <x-slot name="trigger">
                                                 <x-filament::button size="xs" color="gray" icon="heroicon-o-ellipsis-horizontal">More</x-filament::button>
                                             </x-slot>
                                             <x-filament::dropdown.list>
+                                                @if ($hasPng)
+                                                    <x-filament::dropdown.list.item icon="heroicon-o-photo" wire:click="downloadBadge({{ $attendee->id }}, 'png')" wire:loading.attr="disabled">Download PNG</x-filament::dropdown.list.item>
+                                                @endif
+                                                @if ($hasPdf)
+                                                    <x-filament::dropdown.list.item icon="heroicon-o-document" wire:click="downloadBadge({{ $attendee->id }}, 'pdf')" wire:loading.attr="disabled">Download PDF</x-filament::dropdown.list.item>
+                                                @endif
+                                                <x-filament::dropdown.list.item icon="heroicon-o-printer" tag="a" :href="\App\Filament\Pages\BadgePrintStation::getUrl(['event_id' => $selectedEvent->id, 'attendee' => $attendee->id])">Print badge</x-filament::dropdown.list.item>
                                                 <x-filament::dropdown.list.item icon="heroicon-o-arrow-path" wire:click="generateBadge({{ $attendee->id }})" wire:confirm="Generate or replace this attendee's badge?" wire:loading.attr="disabled">
                                                     {{ $exists ? 'Regenerate badge' : 'Generate badge' }}
                                                 </x-filament::dropdown.list.item>
