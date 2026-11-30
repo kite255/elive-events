@@ -7,7 +7,7 @@ $app->make(\Illuminate\Contracts\Console\Kernel::class)->bootstrap();
 
 $db = config('database.connections.sqlite.database');
 $expected = getenv('RUNNER_TEMP').'/elive-badge-browser.sqlite';
-if (getenv('GITHUB_ACTIONS') !== 'true' || ! app()->environment('testing')
+if (getenv('GITHUB_ACTIONS') !== 'true' || ! app()->environment('local')
     || config('database.default') !== 'sqlite' || $db !== $expected
     || ! is_file($expected) || config('app.url') !== 'http://127.0.0.1:8000') {
     throw new RuntimeException('Browser fixture requires isolated CI database and loopback URL.');
