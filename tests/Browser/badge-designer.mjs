@@ -69,26 +69,45 @@ try {
     console.log('PASS: drag updates numeric position');
     const custom = page.locator('.elive-draggable-badge-element[data-element-label="Custom Text"]');
     const add = page.getByRole('button', {name: 'Add custom text', exact: true});
-    await add.click();
+    // Wait for each Livewire round trip before another repeater mutation.
+    // Optimistic Alpine text is not proof that the server accepted the edit.
+    async function customRequest(action) {
+        const response = page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('livewire'));
+        await action();
+        const result = await response;
+        assert.ok(result.ok(), 'Custom text HTTP status: ' + result.status());
+        await result.finished();
+    }
     const textFields = page.locator('input[id*="custom_texts"][id$=".text"]');
-    await textFields.first().waitFor({state: 'visible'});
-    await textFields.first().fill('Welcome');
-    await textFields.first().press('Tab');
+    await customRequest(() => add.click());
+    await until(async () => await textFields.count() === 1, 'First repeater item missing');
+    const firstId = await textFields.first().getAttribute('id');
+    const firstInput = page.locator('input[id="' + firstId + '"]');
+    await firstInput.fill('Welcome');
+    await customRequest(() => firstInput.press('Tab'));
     await until(async () => await custom.count() === 1 && await custom.first().textContent() === 'Welcome', 'Custom text not displayed');
-    await add.click();
-    await textFields.last().waitFor({state: 'visible'});
-    await textFields.last().fill('Conference');
-    await textFields.last().press('Tab');
-    await until(async () => await custom.count() === 2 && (await custom.allTextContents()).includes('Conference'), 'Second custom text not displayed');
+    await customRequest(() => add.click());
+    await until(async () => await textFields.count() === 2, 'Second repeater item missing');
+    const ids = await textFields.evaluateAll(fields => fields.map(field => field.id));
+    const secondId = ids.find(id => id !== firstId);
+    assert.ok(secondId, 'Second repeater item must have a distinct field ID');
+    const secondInput = page.locator('input[id="' + secondId + '"]');
+    assert.equal(await firstInput.inputValue(), 'Welcome', 'Adding a second item changed first input');
+    await secondInput.fill('Conference');
+    await customRequest(() => secondInput.press('Tab'));
+    await until(async () => {
+        const values = await custom.allTextContents();
+        return values.length === 2 && values.includes('Welcome') && values.includes('Conference');
+    }, 'Both independent custom texts must remain visible');
     const firstCustom = custom.filter({hasText: 'Welcome'});
     const secondCustom = custom.filter({hasText: 'Conference'});
     const firstBefore = parseFloat(await firstCustom.evaluate(el => el.style.left));
     const customRect = await firstCustom.boundingBox();
     assert.ok(customRect);
     // The two default positions overlap. Move the second using its numeric field first.
-    const customX = page.locator('input[id*="custom_texts"][id$=".x"]');
-    await customX.last().fill('300');
-    await customX.last().press('Tab');
+    const customX = page.locator('input[id="' + secondId.replace(/\.text$/, '.x') + '"]');
+    await customX.fill('300');
+    await customRequest(() => customX.press('Tab'));
     await until(async () => await secondCustom.evaluate(el => el.style.left) === '300px', 'Second custom text numeric positioning failed');
     const dragRect = await firstCustom.boundingBox();
     assert.ok(dragRect);
