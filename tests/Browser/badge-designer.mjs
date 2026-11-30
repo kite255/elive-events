@@ -67,12 +67,23 @@ try {
     await until(async () => Number(await field('name_x').inputValue()) > before, 'Drag did not update position field');
     const savedX = await field('name_x').inputValue();
     console.log('PASS: drag updates numeric position');
-    const [saveResponse] = await Promise.all([
-        page.waitForResponse(response => response.request().method() === 'POST'
-            && response.url().includes('livewire')
-            && (response.request().postData() || '').includes('save_design')),
-        page.getByRole('button', { name: 'Save Design', exact: true }).click(),
-    ]);
+    // Filament can invoke an action by its name or call the page method.
+    // Observe actual Livewire calls rather than matching only the action name.
+    const saveRequests = [];
+    const observeSave = response => {
+        if (response.request().method() !== 'POST' || !response.url().includes('livewire')) return;
+        try {
+            const payload = response.request().postDataJSON();
+            const calls = (payload.components || []).flatMap(component => component.calls || []);
+            if (calls.length) saveRequests.push({response, calls});
+        } catch {}
+    };
+    page.on('response', observeSave);
+    await page.getByRole('button', { name: 'Save Design', exact: true }).click();
+    await until(() => saveRequests.length > 0, 'No Livewire action response after Save Design click');
+    const {response: saveResponse, calls: saveCalls} = saveRequests[0];
+    page.off('response', observeSave);
+    console.log('Save action methods:', JSON.stringify(saveCalls.map(call => call.method)));
     assert.ok(saveResponse.ok(), 'Save action HTTP status: ' + saveResponse.status());
     const savePayload = await saveResponse.json();
     for (const component of savePayload.components || []) {
