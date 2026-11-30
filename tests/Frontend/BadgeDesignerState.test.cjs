@@ -175,3 +175,57 @@ test('same-value edits do not dispatch writes and centring uses current geometry
     assert.equal(state.name_align, 'center'); assert.equal(state.name_x, 210);
     designer.centerQr('horizontal'); assert.equal(state.qr_code_x, 150);
 });
+
+test('custom text elements render independently and deletion clears selection', () => {
+    const {designer, state} = setup({custom_texts: {
+        a: {text: 'Welcome', x: 50, y: 60, width: 200, font_size: 24, color: '#007AB2'},
+        b: {text: 'Conference', x: 150, y: 200, width: 150, font_size: 18, align: 'right'},
+    }});
+    assert.equal(designer.customTextKeys().length, 2);
+    assert.equal(designer.customTextValue('custom:a'), 'Welcome');
+    assert.equal(designer.customTextStyle('custom:a').color, '#007AB2');
+    assert.equal(designer.customTextStyle('custom:b').transform, 'translate(-100%, -50%)');
+    designer.selectElement('custom:a');
+    delete state.custom_texts.a;
+    designer.reconcileDesignState();
+    assert.equal(designer.selectedKey, null);
+    assert.equal(designer.customTextKeys().length, 1);
+    assert.equal(designer.customTextValue('custom:b'), 'Conference');
+});
+
+test('custom text drag and numeric coordinates remain independent', () => {
+    const {designer, state, writes} = setup({custom_texts: {
+        a: {text: 'One', x: 100, y: 150},
+        b: {text: 'Two', x: 200, y: 250},
+    }});
+    // Match Livewire nested property reads and deferred writes.
+    designer.$wire.get = key => key.slice(5).split('.').reduce((v, k) => v?.[k], state);
+    designer.$wire.set = (key, value, live) => {
+        writes.push([key, value, live]);
+        const parts = key.slice(5).split('.');
+        const field = parts.pop();
+        parts.reduce((v, k) => v[k], state)[field] = value;
+    };
+    designer.dragStart({clientX: 100, clientY: 150, pointerId: 1}, 'custom:a');
+    designer.dragMove({clientX: 160, clientY: 180, pointerId: 1});
+    assert.equal(writes.length, 0);
+    designer.dragEnd({pointerId: 1});
+    assert.equal(state.custom_texts.a.x, 160);
+    assert.equal(state.custom_texts.a.y, 180);
+    assert.equal(state.custom_texts.b.x, 200);
+    assert.equal(state.custom_texts.b.y, 250);
+    state.custom_texts.a.x = 80;
+    designer.reconcileDesignState();
+    assert.equal(designer.elements['custom:a'].x, 80);
+});
+
+test('switching to legacy mode hides custom elements and cancels their drag', () => {
+    const {designer, state, writes} = setup({custom_texts: {a: {text: 'One', x: 100, y: 150}}});
+    designer.dragStart({clientX: 100, clientY: 150, pointerId: 1}, 'custom:a');
+    state.render_mode = 'legacy';
+    designer.reconcileDesignState();
+    designer.dragEnd({pointerId: 1});
+    assert.equal(designer.customTextKeys().length, 0);
+    assert.equal(designer.activeKey, null);
+    assert.equal(writes.length, 0);
+});
