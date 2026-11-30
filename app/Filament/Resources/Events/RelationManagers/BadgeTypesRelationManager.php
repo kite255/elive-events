@@ -43,6 +43,7 @@ class BadgeTypesRelationManager extends RelationManager
                 TextInput::make('name')
                     ->label('Badge Type Name')
                     ->placeholder('e.g. VIP, Delegate, Staff')
+                    ->extraFieldWrapperAttributes(['class' => 'elive-badge-type-name'])
                     ->helperText('Configure badge artwork in Badge Templates.')
                     ->columnSpanFull()
                     ->required()
