@@ -86,14 +86,16 @@ class BadgeTypesRelationManager extends RelationManager
                 TextColumn::make('code')
                     ->label('Code')
                     ->badge()
-                    ->searchable(),
+                    ->searchable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('color')
                     ->label('Color')
-                    ->badge(),
+                    ->badge()
+                    ->toggleable(),
 
                 IconColumn::make('requires_payment')
-                    ->label('Payment')
+                    ->label('Requires Payment')
                     ->boolean(),
 
                 IconColumn::make('is_active')
