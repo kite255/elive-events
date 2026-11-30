@@ -162,13 +162,7 @@
                                 class="elive-badge-background"
                             >
                         @else
-                            <div class="elive-badge-background-fallback">
-                                <div class="elive-fallback-top"></div>
-                                <div class="elive-fallback-side"></div>
-                                <div class="elive-fallback-bottom"></div>
-                                <div class="elive-fallback-accent"></div>
-                                <div class="elive-fallback-logo">eLive Events</div>
-                            </div>
+                            <div class="elive-badge-background-fallback" style="background-color: {{ $preview['background_color'] ?? '#FFFFFF' }}"></div>
                         @endif
 
                         @if ($showName)
