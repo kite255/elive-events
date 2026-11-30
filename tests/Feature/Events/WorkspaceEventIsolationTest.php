@@ -121,4 +121,49 @@ class WorkspaceEventIsolationTest extends TestCase
             ->set('eventId', $b->id)
             ->assertStatus(403);
     }
+
+    public function test_ticket_order_listing_excludes_other_events_even_for_super_admin(): void
+    {
+        [$a, $b] = $this->records();
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => false]));
+        $orders = [];
+        foreach ([$a, $b] as $event) {
+            $orders[] = \App\Models\TicketOrder::create([
+                'event_id' => $event->id,
+                'order_number' => 'WORKSPACE-ORDER-'.$event->id,
+                'buyer_name' => $event->name.' buyer',
+                'buyer_phone' => '0711000001',
+                'quantity' => 1,
+                'subtotal' => 50000,
+                'discount_amount' => 0,
+                'total' => 50000,
+                'currency' => 'TZS',
+                'status' => \App\Models\TicketOrder::STATUS_PAID,
+                'paid_at' => now(),
+            ]);
+        }
+
+        Livewire::withQueryParams(['event_id' => $a->id])
+            ->test(\App\Filament\Resources\TicketOrders\Pages\ListTicketOrders::class)
+            ->assertCanSeeTableRecords([$orders[0]])
+            ->assertCanNotSeeTableRecords([$orders[1]]);
+
+        Livewire::withQueryParams(['event_id' => $b->id])
+            ->test(\App\Filament\Resources\TicketOrders\Pages\ListTicketOrders::class)
+            ->assertCanSeeTableRecords([$orders[1]])
+            ->assertCanNotSeeTableRecords([$orders[0]]);
+    }
+
+    public function test_communication_center_rejects_switching_workspace_event(): void
+    {
+        [$a, $b] = $this->records();
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => false]));
+
+        Livewire::withQueryParams(['event_id' => $a->id])
+            ->test(\App\Filament\Pages\CommunicationCenter::class)
+            ->assertSet('workspaceEventId', $a->id)
+            ->assertSet('eventId', $a->id)
+            ->set('eventId', $b->id)
+            ->assertStatus(403);
+    }
 }
