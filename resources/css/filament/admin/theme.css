@@ -1018,3 +1018,41 @@
         padding-inline: .5rem;
     }
 }
+
+
+/* Operator stations: unify decorative surfaces only. Do not override
+   camera dimensions, scan feedback, badge previews or print media rules. */
+@media screen {
+    .fi-page :is(.elive-print-station .elive-panel, .elive-print-station .elive-badge-card, .elive-print-station .elive-stat, .elive-station .elive-card, .elive-station .elive-stat) {
+        background: var(--elive-surface);
+        border-color: var(--elive-border);
+        border-radius: var(--elive-radius-card);
+        box-shadow: var(--elive-shadow-card);
+        min-width: 0;
+    }
+    .fi-page :is(.elive-print-station .elive-panel-header, .elive-print-station .elive-badge-card-header, .elive-station .elive-card-header) {
+        border-color: var(--elive-border);
+    }
+    .fi-page :is(.elive-print-station, .elive-station) :is(.elive-title, .elive-badge-heading) {
+        font-size: 1rem;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+    .fi-page :is(.elive-print-station, .elive-station) :is(.elive-subtitle, .elive-stat-label) {
+        color: var(--elive-muted);
+    }
+    .fi-page :is(.elive-print-station, .elive-station) :is(.elive-input, .elive-select, .elive-textarea, .elive-button) {
+        border-radius: var(--elive-radius-control);
+    }
+    .fi-page :is(.elive-print-station, .elive-station) :is(.elive-input, .elive-select):focus {
+        border-color: var(--elive-blue);
+        box-shadow: 0 0 0 2px rgb(0 122 178 / 20%);
+    }
+    .fi-page :is(.elive-print-station, .elive-station) .elive-button:focus-visible {
+        outline: 2px solid var(--elive-blue);
+        outline-offset: 2px;
+    }
+    .dark .fi-page :is(.elive-print-station, .elive-station) .elive-button:focus-visible {
+        outline-color: #7dd3fc;
+    }
+}
