@@ -280,7 +280,7 @@ class EventForm
 
                 Section::make('Public event page')
                     ->description(
-                        'Manage public visibility, event content and sharing.'
+                        $schema->getOperation() === 'create' ? 'Configure the basic public page. More options are available after creation.' : 'Manage public visibility, event content and sharing.'
                     )
                     ->schema([
                         Toggle::make('show_on_elive_website')
@@ -292,329 +292,331 @@ class EventForm
                             ->columnSpanFull(),
 
                         TextInput::make('public_theme')
-                            ->label('Event Theme')
-                            ->placeholder('Revive Us Again, Lord')
+                            ->label('Event theme (optional)')
+                            ->placeholder('Enter event theme')
                             ->maxLength(255),
 
-                        Section::make('Merchandise Shop')
-                            ->description('Choose whether this event shows its merchandise shop. Products and prices must be configured separately.')
-                            ->schema([
-                                Toggle::make('merchandise_section_enabled')
-                                    ->label('Show Merchandise Shop')
-                                    ->helperText('Optional. When disabled, merchandise is hidden from this event.')
-                                    ->default(false),
-                                Textarea::make('merchandise_shop_description')
-                                    ->label('Merchandise Shop Description')
-                                    ->helperText('Optional. Leave blank to use the general event merchandise description.')
-                                    ->placeholder('Explore official event merchandise, discover your favourite items, and reserve yours today.')
-                                    ->rows(3)
-                                    ->maxLength(500),
-                            ])
-                            ->collapsible(),
+                        ...($schema->getOperation() === 'create' ? [] : [
+                            Section::make('Merchandise Shop')
+                                ->description('Choose whether this event shows its merchandise shop. Products and prices must be configured separately.')
+                                ->schema([
+                                    Toggle::make('merchandise_section_enabled')
+                                        ->label('Show Merchandise Shop')
+                                        ->helperText('Optional. When disabled, merchandise is hidden from this event.')
+                                        ->default(false),
+                                    Textarea::make('merchandise_shop_description')
+                                        ->label('Merchandise Shop Description')
+                                        ->helperText('Optional. Leave blank to use the general event merchandise description.')
+                                        ->placeholder('Explore official event merchandise, discover your favourite items, and reserve yours today.')
+                                        ->rows(3)
+                                        ->maxLength(500),
+                                ])
+                                ->collapsible(),
 
-                        Section::make('Social Sharing')
-                            ->description(
-                                'Control how this event appears when its public link is shared on WhatsApp, Facebook and other social platforms.'
-                            )
-                            ->schema([
-                                FileUpload::make('social_share_image_path')
-                                    ->label('Social Share Image')
-                                    ->disk('public')
-                                    ->directory('events/social-share')
-                                    ->image()
-                                    ->imageEditor()
-                                    ->maxSize(5120)
-                                    ->helperText(
-                                        'Recommended size: 1200 × 630 px. If empty, the event banner is used as fallback.'
-                                    )
-                                    ->columnSpanFull(),
+                            Section::make('Social Sharing')
+                                ->description(
+                                    'Control how this event appears when its public link is shared on WhatsApp, Facebook and other social platforms.'
+                                )
+                                ->schema([
+                                    FileUpload::make('social_share_image_path')
+                                        ->label('Social Share Image')
+                                        ->disk('public')
+                                        ->directory('events/social-share')
+                                        ->image()
+                                        ->imageEditor()
+                                        ->maxSize(5120)
+                                        ->helperText(
+                                            'Recommended size: 1200 × 630 px. If empty, the event banner is used as fallback.'
+                                        )
+                                        ->columnSpanFull(),
 
-                                TextInput::make('social_share_title')
-                                    ->label('Share Title')
-                                    ->maxLength(255)
-                                    ->helperText(
-                                        'Optional. Defaults to the event name.'
-                                    )
-                                    ->columnSpanFull(),
+                                    TextInput::make('social_share_title')
+                                        ->label('Share Title')
+                                        ->maxLength(255)
+                                        ->helperText(
+                                            'Optional. Defaults to the event name.'
+                                        )
+                                        ->columnSpanFull(),
 
-                                Textarea::make('social_share_description')
-                                    ->label('Share Description')
-                                    ->rows(3)
-                                    ->maxLength(300)
-                                    ->helperText(
-                                        'Optional. Defaults to the event description.'
-                                    )
-                                    ->columnSpanFull(),
-                            ])
-                            ->collapsible()
-                            ->columnSpanFull(),
+                                    Textarea::make('social_share_description')
+                                        ->label('Share Description')
+                                        ->rows(3)
+                                        ->maxLength(300)
+                                        ->helperText(
+                                            'Optional. Defaults to the event description.'
+                                        )
+                                        ->columnSpanFull(),
+                                ])
+                                ->collapsible()
+                                ->columnSpanFull(),
 
-                        TextInput::make('ministry_years')
-                            ->label('Years of Ministry / Experience')
-                            ->numeric()
-                            ->integer()
-                            ->minValue(0)
-                            ->maxValue(999)
-                            ->visible(
-                                fn (Get $get): bool =>
-                                    self::showForTypes(
-                                        $get,
-                                        [
-                                            'church_event',
-                                            'concert',
-                                            'cultural_event',
-                                        ]
-                                    )
-                            ),
+                            TextInput::make('ministry_years')
+                                ->label('Years of Ministry / Experience')
+                                ->numeric()
+                                ->integer()
+                                ->minValue(0)
+                                ->maxValue(999)
+                                ->visible(
+                                    fn (Get $get): bool =>
+                                        self::showForTypes(
+                                            $get,
+                                            [
+                                                'church_event',
+                                                'concert',
+                                                'cultural_event',
+                                            ]
+                                        )
+                                ),
 
-                        TextInput::make('group_members_count')
-                            ->label('Group Members')
-                            ->numeric()
-                            ->integer()
-                            ->minValue(0)
-                            ->maxValue(9999)
-                            ->visible(
-                                fn (Get $get): bool =>
-                                    self::showForTypes(
-                                        $get,
-                                        [
-                                            'concert',
-                                            'cultural_event',
-                                            'church_event',
-                                        ]
-                                    )
-                            ),
+                            TextInput::make('group_members_count')
+                                ->label('Group Members')
+                                ->numeric()
+                                ->integer()
+                                ->minValue(0)
+                                ->maxValue(9999)
+                                ->visible(
+                                    fn (Get $get): bool =>
+                                        self::showForTypes(
+                                            $get,
+                                            [
+                                                'concert',
+                                                'cultural_event',
+                                                'church_event',
+                                            ]
+                                        )
+                                ),
 
-                        Repeater::make('public_highlights')
-                            ->label('Additional Highlights')
-                            ->schema([
-                                TextInput::make('value')
-                                    ->label('Value')
-                                    ->placeholder('Live Band')
-                                    ->required()
-                                    ->maxLength(100),
-                                TextInput::make('label')
-                                    ->label('Label')
-                                    ->placeholder('Experience')
-                                    ->required()
-                                    ->maxLength(100),
-                            ])
-                            ->columns(2)
-                            ->defaultItems(0)
-                            ->reorderable()
-                            ->collapsible()
-                            ->cloneable()
-                            ->addActionLabel('Add Highlight')
-                            ->columnSpanFull(),
+                            Repeater::make('public_highlights')
+                                ->label('Additional Highlights')
+                                ->schema([
+                                    TextInput::make('value')
+                                        ->label('Value')
+                                        ->placeholder('Live Band')
+                                        ->required()
+                                        ->maxLength(100),
+                                    TextInput::make('label')
+                                        ->label('Label')
+                                        ->placeholder('Experience')
+                                        ->required()
+                                        ->maxLength(100),
+                                ])
+                                ->columns(2)
+                                ->defaultItems(0)
+                                ->reorderable()
+                                ->collapsible()
+                                ->cloneable()
+                                ->addActionLabel('Add Highlight')
+                                ->columnSpanFull(),
 
-                        Repeater::make('public_gallery')
-                            ->label('Photo Gallery')
-                            ->schema([
-                                FileUpload::make('image_path')
-                                    ->label('Photo')
-                                    ->disk('public')
-                                    ->directory('events/gallery')
-                                    ->image()
-                                    ->imageEditor()
-                                    ->maxSize(5120)
-                                    ->required(),
-                                TextInput::make('caption')
-                                    ->label('Caption')
-                                    ->maxLength(255),
-                            ])
-                            ->columns(2)
-                            ->defaultItems(0)
-                            ->reorderable()
-                            ->collapsible()
-                            ->addActionLabel('Add Photo')
-                            ->columnSpanFull(),
+                            Repeater::make('public_gallery')
+                                ->label('Photo Gallery')
+                                ->schema([
+                                    FileUpload::make('image_path')
+                                        ->label('Photo')
+                                        ->disk('public')
+                                        ->directory('events/gallery')
+                                        ->image()
+                                        ->imageEditor()
+                                        ->maxSize(5120)
+                                        ->required(),
+                                    TextInput::make('caption')
+                                        ->label('Caption')
+                                        ->maxLength(255),
+                                ])
+                                ->columns(2)
+                                ->defaultItems(0)
+                                ->reorderable()
+                                ->collapsible()
+                                ->addActionLabel('Add Photo')
+                                ->columnSpanFull(),
 
-                        Repeater::make('public_speakers')
-                            ->label('Speakers / Performers')
-                            ->schema([
-                                TextInput::make('name')
-                                    ->required()
-                                    ->maxLength(255),
-                                TextInput::make('role')
-                                    ->label('Role or Description')
-                                    ->maxLength(255),
-                                FileUpload::make('image_path')
-                                    ->label('Photo')
-                                    ->disk('public')
-                                    ->directory('events/speakers')
-                                    ->image()
-                                    ->imageEditor()
-                                    ->maxSize(4096),
-                            ])
-                            ->columns(3)
-                            ->defaultItems(0)
-                            ->reorderable()
-                            ->collapsible()
-                            ->addActionLabel('Add Speaker or Performer')
-                            ->columnSpanFull()
-                            ->visible(
-                                fn (Get $get): bool =>
-                                    self::showForTypes(
-                                        $get,
-                                        [
-                                            'conference',
-                                            'seminar',
-                                            'workshop',
-                                            'training',
-                                            'corporate_event',
-                                            'meeting',
-                                            'networking_event',
-                                            'product_launch',
-                                            'exhibition',
-                                            'expo',
-                                            'trade_fair',
-                                            'concert',
-                                            'cultural_event',
-                                            'church_event',
-                                            'graduation',
-                                            'vip_ceremony',
-                                            'government_event',
-                                            'webinar',
-                                            'hybrid_event',
-                                        ]
-                                    )
-                            ),
+                            Repeater::make('public_speakers')
+                                ->label('Speakers / Performers')
+                                ->schema([
+                                    TextInput::make('name')
+                                        ->required()
+                                        ->maxLength(255),
+                                    TextInput::make('role')
+                                        ->label('Role or Description')
+                                        ->maxLength(255),
+                                    FileUpload::make('image_path')
+                                        ->label('Photo')
+                                        ->disk('public')
+                                        ->directory('events/speakers')
+                                        ->image()
+                                        ->imageEditor()
+                                        ->maxSize(4096),
+                                ])
+                                ->columns(3)
+                                ->defaultItems(0)
+                                ->reorderable()
+                                ->collapsible()
+                                ->addActionLabel('Add Speaker or Performer')
+                                ->columnSpanFull()
+                                ->visible(
+                                    fn (Get $get): bool =>
+                                        self::showForTypes(
+                                            $get,
+                                            [
+                                                'conference',
+                                                'seminar',
+                                                'workshop',
+                                                'training',
+                                                'corporate_event',
+                                                'meeting',
+                                                'networking_event',
+                                                'product_launch',
+                                                'exhibition',
+                                                'expo',
+                                                'trade_fair',
+                                                'concert',
+                                                'cultural_event',
+                                                'church_event',
+                                                'graduation',
+                                                'vip_ceremony',
+                                                'government_event',
+                                                'webinar',
+                                                'hybrid_event',
+                                            ]
+                                        )
+                                ),
 
-                        Repeater::make('public_faqs')
-                            ->label('Frequently Asked Questions')
-                            ->schema([
-                                TextInput::make('question')
-                                    ->required()
-                                    ->maxLength(255)
-                                    ->columnSpanFull(),
-                                Textarea::make('answer')
-                                    ->required()
-                                    ->rows(3)
-                                    ->columnSpanFull(),
-                            ])
-                            ->defaultItems(0)
-                            ->reorderable()
-                            ->collapsible()
-                            ->cloneable()
-                            ->addActionLabel('Add Question')
-                            ->columnSpanFull(),
+                            Repeater::make('public_faqs')
+                                ->label('Frequently Asked Questions')
+                                ->schema([
+                                    TextInput::make('question')
+                                        ->required()
+                                        ->maxLength(255)
+                                        ->columnSpanFull(),
+                                    Textarea::make('answer')
+                                        ->required()
+                                        ->rows(3)
+                                        ->columnSpanFull(),
+                                ])
+                                ->defaultItems(0)
+                                ->reorderable()
+                                ->collapsible()
+                                ->cloneable()
+                                ->addActionLabel('Add Question')
+                                ->columnSpanFull(),
 
-                        Textarea::make('dress_code')
-                            ->label('Dress Code')
-                            ->rows(3)
-                            ->visible(
-                                fn (Get $get): bool =>
-                                    self::showForTypes(
-                                        $get,
-                                        [
-                                            'wedding',
-                                            'send_off',
-                                            'engagement',
-                                            'birthday',
-                                            'graduation',
-                                            'vip_ceremony',
-                                            'government_event',
-                                            'concert',
-                                            'cultural_event',
-                                        ]
-                                    )
-                            ),
+                            Textarea::make('dress_code')
+                                ->label('Dress Code')
+                                ->rows(3)
+                                ->visible(
+                                    fn (Get $get): bool =>
+                                        self::showForTypes(
+                                            $get,
+                                            [
+                                                'wedding',
+                                                'send_off',
+                                                'engagement',
+                                                'birthday',
+                                                'graduation',
+                                                'vip_ceremony',
+                                                'government_event',
+                                                'concert',
+                                                'cultural_event',
+                                            ]
+                                        )
+                                ),
 
-                        Textarea::make('seating_policy')
-                            ->label('Seating Information')
-                            ->rows(3)
-                            ->visible(
-                                fn (Get $get): bool =>
-                                    self::showForTypes(
-                                        $get,
-                                        [
-                                            'wedding',
-                                            'send_off',
-                                            'engagement',
-                                            'birthday',
-                                            'graduation',
-                                            'vip_ceremony',
-                                            'government_event',
-                                            'concert',
-                                            'festival',
-                                            'cultural_event',
-                                        ]
-                                    )
-                            ),
+                            Textarea::make('seating_policy')
+                                ->label('Seating Information')
+                                ->rows(3)
+                                ->visible(
+                                    fn (Get $get): bool =>
+                                        self::showForTypes(
+                                            $get,
+                                            [
+                                                'wedding',
+                                                'send_off',
+                                                'engagement',
+                                                'birthday',
+                                                'graduation',
+                                                'vip_ceremony',
+                                                'government_event',
+                                                'concert',
+                                                'festival',
+                                                'cultural_event',
+                                            ]
+                                        )
+                                ),
 
-                        Textarea::make('age_restriction')
-                            ->label('Age Restrictions')
-                            ->rows(3)
-                            ->visible(
-                                fn (Get $get): bool =>
-                                    self::showForTypes(
-                                        $get,
-                                        [
-                                            'concert',
-                                            'festival',
-                                            'cultural_event',
-                                            'sports_event',
-                                            'tournament',
-                                            'bonanza',
-                                        ]
-                                    )
-                            ),
+                            Textarea::make('age_restriction')
+                                ->label('Age Restrictions')
+                                ->rows(3)
+                                ->visible(
+                                    fn (Get $get): bool =>
+                                        self::showForTypes(
+                                            $get,
+                                            [
+                                                'concert',
+                                                'festival',
+                                                'cultural_event',
+                                                'sports_event',
+                                                'tournament',
+                                                'bonanza',
+                                            ]
+                                        )
+                                ),
 
-                        Textarea::make('ticket_policy')
-                            ->label('Ticket and Entry Policy')
-                            ->rows(3)
-                            ->visible(
-                                fn (Get $get): bool =>
-                                    self::showTicketing($get)
-                            ),
+                            Textarea::make('ticket_policy')
+                                ->label('Ticket and Entry Policy')
+                                ->rows(3)
+                                ->visible(
+                                    fn (Get $get): bool =>
+                                        self::showTicketing($get)
+                                ),
 
-                        Textarea::make('refund_policy')
-                            ->label('Cancellation / Refund Policy')
-                            ->rows(3)
-                            ->visible(
-                                fn (Get $get): bool =>
-                                    self::showTicketing($get)
-                            ),
+                            Textarea::make('refund_policy')
+                                ->label('Cancellation / Refund Policy')
+                                ->rows(3)
+                                ->visible(
+                                    fn (Get $get): bool =>
+                                        self::showTicketing($get)
+                                ),
 
-                        TextInput::make('organizer_contact_email')
-                            ->label('Public Contact Email')
-                            ->email()
-                            ->maxLength(255),
+                            TextInput::make('organizer_contact_email')
+                                ->label('Public Contact Email')
+                                ->email()
+                                ->maxLength(255),
 
-                        TextInput::make('organizer_contact_phone')
-                            ->label('Public Contact Phone')
-                            ->tel()
-                            ->maxLength(40),
+                            TextInput::make('organizer_contact_phone')
+                                ->label('Public Contact Phone')
+                                ->tel()
+                                ->maxLength(40),
 
-                        TextInput::make('website_url')
-                            ->label('Event Website')
-                            ->url()
-                            ->maxLength(2048),
+                            TextInput::make('website_url')
+                                ->label('Event Website')
+                                ->url()
+                                ->maxLength(2048),
 
-                        TextInput::make('facebook_url')
-                            ->label('Facebook Link')
-                            ->url()
-                            ->maxLength(2048),
+                            TextInput::make('facebook_url')
+                                ->label('Facebook Link')
+                                ->url()
+                                ->maxLength(2048),
 
-                        TextInput::make('instagram_url')
-                            ->label('Instagram Link')
-                            ->url()
-                            ->maxLength(2048),
+                            TextInput::make('instagram_url')
+                                ->label('Instagram Link')
+                                ->url()
+                                ->maxLength(2048),
 
-                        TextInput::make('youtube_url')
-                            ->label('YouTube Link')
-                            ->url()
-                            ->maxLength(2048),
+                            TextInput::make('youtube_url')
+                                ->label('YouTube Link')
+                                ->url()
+                                ->maxLength(2048),
 
-                        TextInput::make('final_cta_title')
-                            ->label('Final Call-to-Action Heading')
-                            ->maxLength(255)
-                            ->columnSpanFull(),
+                            TextInput::make('final_cta_title')
+                                ->label('Final Call-to-Action Heading')
+                                ->maxLength(255)
+                                ->columnSpanFull(),
 
-                        Textarea::make('final_cta_body')
-                            ->label('Final Call-to-Action Message')
-                            ->rows(4)
-                            ->columnSpanFull(),
+                            Textarea::make('final_cta_body')
+                                ->label('Final Call-to-Action Message')
+                                ->rows(4)
+                                ->columnSpanFull(),
+                        ]),
                     ])
                     ->columns(2)
                     ->collapsible(),
@@ -1352,6 +1354,7 @@ class EventForm
                             ->content(
                                 'eLive Events queues only the communication channels enabled for this event.'
                             )
+                            ->visible(fn (string $operation): bool => $operation !== 'create')
                             ->columnSpanFull(),
                     ])
                     ->columns(3)
@@ -2080,6 +2083,33 @@ class EventForm
                             )
                             ->columnSpanFull(),
 
+                        ...($schema->getOperation() === 'create' ? [
+                            Section::make('Customize registration appearance')
+                                ->schema([
+                                    Textarea::make(
+                                        'registration_success_message'
+                                    )
+                                        ->label('Success Message')
+                                        ->rows(3)
+                                        ->placeholder(
+                                            'Thank you. Your response has been received.'
+                                        )
+                                        ->columnSpanFull(),
+
+                                    Textarea::make(
+                                        'registration_waitlist_message'
+                                    )
+                                        ->label('Waitlist Message')
+                                        ->rows(3)
+                                        ->placeholder(
+                                            'This event is currently full. You have been added to the waitlist.'
+                                        )
+                                        ->columnSpanFull(),
+                                    $sections[15],
+                                ])
+                                ->collapsible()->collapsed()
+                                ->columnSpanFull(),
+                        ] : [
                         Textarea::make(
                             'registration_success_message'
                         )
@@ -2099,6 +2129,7 @@ class EventForm
                                 'This event is currently full. You have been added to the waitlist.'
                             )
                             ->columnSpanFull(),
+                        ]),
             ])
             ->columns(2)
             ->visible(fn (Get $get): bool => self::showRegistration($get))
@@ -2134,15 +2165,10 @@ class EventForm
         }
 
         // Optional presentation settings remain available without overwhelming draft creation.
-        foreach ([1, 5, 6, 10, 11, 13, 15] as $optionalSection) {
+        foreach ([5, 6, 10, 11, 13] as $optionalSection) {
             $sections[$optionalSection]->collapsible()->collapsed();
         }
-        $registrationMessages->collapsed();
-
-        $registrationAppearance = Section::make('Registration appearance')
-            ->schema([$registrationMessages, $sections[15]])
-            ->visible(fn (Get $get): bool => self::showRegistration($get))
-            ->collapsible()->collapsed();
+        $registrationMessages->heading('Registration appearance');
 
         $communication = Section::make('Communication')
             ->description('Choose confirmation and delivery channels. Manage campaigns and reminders after creating the event.')
@@ -2154,11 +2180,11 @@ class EventForm
             ->schema([self::advancedFeaturesToggle(), $sections[5], $sections[3], $sections[13]])
             ->collapsible()->collapsed();
 
-        $draftNotice = Section::make('Draft and publication')
+        $draftNotice = Section::make('Save as draft')
             ->schema([
                 Placeholder::make('draft_creation_notice')
                     ->hiddenLabel()
-                    ->content('Your event will be saved as a draft. Review the event, configure any remaining settings and publish it when ready. Creating a draft does not publish the event.'),
+                    ->content('Configure additional event settings after creation and publish when ready. Saving a draft does not publish the event.'),
             ])
             ->columnSpanFull();
 
@@ -2215,7 +2241,7 @@ class EventForm
                     ->schema([$admission, $sections[12], $sections[4], $sections[8], $sections[7], $sections[11], $sections[6], $advancedSettings]),
                 Step::make('Appearance and communication')
                     ->description('Customize the public experience')
-                    ->schema([$sections[14], $sections[1], $registrationAppearance, $communication, $draftNotice]),
+                    ->schema([$sections[14], $sections[1], $registrationMessages, $communication, $draftNotice]),
             ])
                 ->nextAction(fn (\Filament\Actions\Action $action) => $action->color('info')->icon('heroicon-o-arrow-right'))
                 ->cancelAction(new \Illuminate\Support\HtmlString(
