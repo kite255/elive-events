@@ -79,7 +79,11 @@
         $badgeNumberColor = $badgeNumber['color'] ?? '#FFFFFF';
     @endphp
 
+    {{-- Preserve the Alpine controller across Livewire form responses; children
+         still morph and reconcileDesignState reads the reactive form state. --}}
     <div
+        wire:key="badge-designer-shell-{{ $this->record->getKey() }}"
+        wire:ignore.self
         x-data="badgeDesigner({
             width: {{ $width }},
             height: {{ $height }},
