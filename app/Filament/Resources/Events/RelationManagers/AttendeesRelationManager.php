@@ -76,13 +76,15 @@ class AttendeesRelationManager extends RelationManager
 
                 Select::make('category_id')
                     ->label('Category')
-                    ->relationship('category', 'name')
+                    ->relationship('category', 'name', modifyQueryUsing: fn ($query) => $query->where('event_id', $this->getOwnerRecord()->id))
+                    ->rule(fn () => \Illuminate\Validation\Rule::exists('attendee_categories', 'id')->where('event_id', $this->getOwnerRecord()->id))
                     ->searchable()
                     ->preload(),
 
                 Select::make('badge_type_id')
                     ->label('Badge Type')
-                    ->relationship('badgeType', 'name')
+                    ->relationship('badgeType', 'name', modifyQueryUsing: fn ($query) => $query->where('event_id', $this->getOwnerRecord()->id)->where('is_active', true))
+                    ->rule(fn () => \Illuminate\Validation\Rule::exists('badge_types', 'id')->where('event_id', $this->getOwnerRecord()->id)->where('is_active', true))
                     ->searchable()
                     ->preload(),
 
