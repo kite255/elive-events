@@ -293,6 +293,12 @@ class BadgeGenerationService
             */
 
             $logoSvg = $this->renderLogoSvg($layout, $width, $height);
+            $photo = BadgeParticipantPhotoRenderer::render($attendee, $layout, $width, $height);
+            $photoSvg = '';
+            if ($photo !== null) {
+                $encoded = base64_encode($photo['bytes']);
+                $photoSvg = "<image x=\"{$photo['x']}\" y=\"{$photo['y']}\" width=\"{$photo['width']}\" height=\"{$photo['height']}\" xlink:href=\"data:image/png;base64,{$encoded}\" />";
+            }
             $svg = <<<SVG
 <svg
     width="{$width}"
@@ -304,6 +310,8 @@ class BadgeGenerationService
 {$backgroundSvg}
 
 {$logoSvg}
+
+{$photoSvg}
 
 {$elementsSvg}
 
@@ -706,6 +714,16 @@ SVG;
             */
 
             $this->compositeLogo($canvas, $layout, $width, $height);
+            $photo = BadgeParticipantPhotoRenderer::render($attendee, $layout, $width, $height);
+            if ($photo !== null) {
+                $tile = new Imagick();
+                try {
+                    $tile->readImageBlob($photo['bytes']);
+                    $canvas->compositeImage($tile, Imagick::COMPOSITE_OVER, $photo['x'], $photo['y']);
+                } finally {
+                    $tile->clear();
+                }
+            }
 
             $enabledElements =
                 data_get(
