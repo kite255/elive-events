@@ -8,7 +8,7 @@ use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\ColorPicker;
+use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -45,20 +45,24 @@ class BadgeTypesRelationManager extends RelationManager
                     ->required()
                     ->maxLength(255),
 
-                TextInput::make('code')
-                    ->maxLength(50)
-                    ->helperText('Example: VIP, DEL, STAFF'),
+                Grid::make(2)
+                    ->schema([
+                        TextInput::make('width')->label('Width')->numeric()->minValue(100)->default(600)->required(),
+                        TextInput::make('height')->label('Height')->numeric()->minValue(100)->default(900)->required(),
+                    ]),
 
-                ColorPicker::make('color')
-                    ->default('#004e96'),
-
-                TextInput::make('description')
-                    ->maxLength(255),
+                FileUpload::make('background_path')
+                    ->label('Badge Background')
+                    ->image()
+                    ->disk('public')
+                    ->directory('badges/backgrounds')
+                    ->maxSize(4096)
+                    ->helperText('Existing badge-type background configuration. Use Badge Templates to control generated artwork.'),
 
                 Grid::make(2)
                     ->schema([
-                        Toggle::make('requires_payment')
-                            ->label('Requires Payment')
+                        Toggle::make('is_default')
+                            ->label('Default Badge Type')
                             ->default(false),
 
                         Toggle::make('is_active')
@@ -83,19 +87,12 @@ class BadgeTypesRelationManager extends RelationManager
                     ->sortable()
                     ->weight('bold'),
 
-                TextColumn::make('code')
-                    ->label('Code')
-                    ->badge()
-                    ->searchable()
-                    ->toggleable(isToggledHiddenByDefault: true),
+                TextColumn::make('size')
+                    ->label('Size')
+                    ->getStateUsing(fn ($record): string => $record->width.' × '.$record->height.' px'),
 
-                TextColumn::make('color')
-                    ->label('Color')
-                    ->badge()
-                    ->toggleable(),
-
-                IconColumn::make('requires_payment')
-                    ->label('Requires Payment')
+                IconColumn::make('is_default')
+                    ->label('Default')
                     ->boolean(),
 
                 IconColumn::make('is_active')
