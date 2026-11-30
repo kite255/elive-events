@@ -1100,3 +1100,11 @@
 .fi-page div.space-y-4:has(> .grid > div > div > [x-ref="canvas"]) > .flex p.text-gray-500 {
     color: var(--elive-muted);
 }
+
+/* Event badge type modal: preserve error rings and keyboard focus visibility. */
+.elive-badge-type-name .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
+    --tw-ring-color: var(--elive-blue, #007AB2);
+}
+.dark .elive-badge-type-name .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
+    --tw-ring-color: #38bdf8;
+}
