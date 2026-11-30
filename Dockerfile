@@ -173,5 +173,23 @@ COPY --chown=www-data:www-data \
     /app/public/build \
     /var/www/html/public/build
 
+# Initialize mounted private badge storage before PHP-FPM or queue workers start.
+# Set group inheritance so root-run CLI workers and www-data share directories.
+RUN printf '%s\n' \
+    '#!/bin/sh' \
+    'set -eu' \
+    'umask 0007' \
+    'if [ "$(id -u)" = 0 ]; then' \
+    '  for dir in storage/app/private storage/app/private/badges storage/app/private/attendee-photos; do' \
+    '    mkdir -p "$dir"' \
+    '    chown www-data:www-data "$dir"' \
+    '    chmod 2770 "$dir"' \
+    '  done' \
+    'fi' \
+    'exec docker-php-entrypoint "$@"' \
+    > /usr/local/bin/elive-storage-entrypoint \
+    && chmod 0755 /usr/local/bin/elive-storage-entrypoint
+
 EXPOSE 9000
+ENTRYPOINT ["/usr/local/bin/elive-storage-entrypoint"]
 CMD ["php-fpm"]
