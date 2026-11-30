@@ -507,6 +507,20 @@
     </div>
 
     <style>
+        @font-face {
+            font-family: 'Bebas Neue';
+            src: url('{{ asset('fonts/bebas-neue/BebasNeue-Regular.ttf') }}') format('truetype');
+            font-weight: 400 900;
+            font-style: normal;
+            font-display: swap;
+        }
+
+        /* The global brand stylesheet sets a font directly on spans. */
+        .elive-badge-canvas .elive-draggable-badge-element > span {
+            font-family: inherit;
+            font-weight: inherit;
+        }
+
         [x-cloak] {
             display: none !important;
         }
