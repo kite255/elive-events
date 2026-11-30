@@ -2233,6 +2233,7 @@ SVG;
             'organization' => $attendee->organization_name,
             'position' => $attendee->position,
             'badge_number' => $attendee->badge_number,
+            'badge_type' => $attendee->badgeType?->name,
         ] as $key => $value) {
             $config = (array) data_get($layout, $key, []);
             if (! in_array($key, $enabled, true) || ! ($config['visible'] ?? true) || blank($value)) {
@@ -2697,7 +2698,7 @@ SVG;
             }
 
             // Designer text positions are centres; renderers expect baselines.
-            foreach (['name', 'category', 'organization', 'position', 'badge_number'] as $key) {
+            foreach (['name', 'category', 'organization', 'position', 'badge_number', 'badge_type'] as $key) {
                 $config = (array) data_get($layout, $key, []);
                 $fontSize = max(1, (int) ($config['font_size'] ?? 14));
                 $config['y'] = (int) ($config['y'] ?? 0) + (int) round($fontSize * 0.35);
