@@ -647,7 +647,7 @@
     <div class="elive-print-station">
         <section class="elive-print-hero">
             <div>
-                <h2 class="elive-print-hero-title">Live Badge Printing</h2>
+                <h2 class="elive-print-hero-title">Onsite printing</h2>
                 <div class="elive-print-hero-meta">
                     @if ($eventId)
                         {{ $events->firstWhere('id', $eventId)?->name ?? 'Selected event' }}
@@ -658,7 +658,7 @@
                 </div>
             </div>
 
-            <div class="elive-ready-pill">Print Station Ready</div>
+            
         </section>
 
         <section class="elive-stat-grid">
@@ -687,11 +687,11 @@
             <div class="elive-panel-header">
                 <div>
                     <h2 class="elive-title">
-                        Badge Print Filters
+                        Find attendee
                     </h2>
 
                     <p class="elive-subtitle">
-                        Find generated, pending, failed, or previously printed attendee badges.
+                        Search by name, contact details or badge number.
                     </p>
                 </div>
 
@@ -704,7 +704,8 @@
             </div>
 
             <div class="elive-panel-body">
-                <div class="elive-filter-grid">
+                <div class="elive-filter-grid" @if ($this->workspaceEventId !== null) style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));" @endif>
+                    @if ($this->workspaceEventId === null)
                     <div class="elive-form-group">
                         <label
                             class="elive-label"
@@ -730,6 +731,8 @@
                             @endforeach
                         </select>
                     </div>
+
+                    @endif
 
                     <div class="elive-form-group">
                         <label
@@ -809,7 +812,7 @@
                 <div class="elive-panel-header">
                     <div>
                         <h2 class="elive-title">Selected Attendee</h2>
-                        <p class="elive-subtitle">Focused mode for fast onsite printing or reprinting.</p>
+                        <p class="elive-subtitle">Print the badge, then record the copies actually printed.</p>
                     </div>
 
                     <button
@@ -878,7 +881,10 @@
                                             min="1"
                                             max="100"
                                             class="elive-input"
-                                            wire:model="printCopies.{{ $selectedAttendee->id }}"
+                                            wire:model="printCopies.{{ $selectedAttendee->
+                                        @error("printCopies.{$selectedAttendee->id}")
+                                            <span class="elive-error">{{ $message }}</span>
+                                        @enderrorid }}"
                                             placeholder="1"
                                         >
                                     </div>
@@ -888,7 +894,10 @@
                                         <input
                                             type="text"
                                             class="elive-input"
-                                            wire:model="printerNames.{{ $selectedAttendee->id }}"
+                                            wire:model="printerNames.{{ $selectedAttendee->
+                                        @error("printerNames.{$selectedAttendee->id}")
+                                            <span class="elive-error">{{ $message }}</span>
+                                        @enderrorid }}"
                                             placeholder="Example: Zebra ZD421"
                                         >
                                     </div>
@@ -901,6 +910,9 @@
                                                 wire:model="reprintReasons.{{ $selectedAttendee->id }}"
                                                 placeholder="Why is this badge being reprinted?"
                                             ></textarea>
+                                        @error("reprintReasons.{$selectedAttendee->id}")
+                                            <span class="elive-error">{{ $message }}</span>
+                                        @enderror
                                         </div>
                                     @endif
                                 </div>
@@ -920,6 +932,8 @@
                                         type="button"
                                         class="elive-button elive-button-info"
                                         wire:click="markPrinted({{ $selectedAttendee->id }})"
+                                        wire:loading.attr="disabled"
+                                        wire:target="markPrinted"
                                     >
                                         {{ $this->getPrintActionLabel($selectedAttendee) }}
                                     </button>
@@ -928,6 +942,8 @@
                                         type="button"
                                         class="elive-button elive-button-warning"
                                         wire:click="generateBadge({{ $selectedAttendee->id }})"
+                                        wire:loading.attr="disabled"
+                                        wire:target="generateBadge"
                                     >
                                         Regenerate
                                     </button>
@@ -947,6 +963,7 @@
             </section>
         @endif
 
+        @if (! $selectedAttendee)
         <section class="elive-badge-grid">
             @forelse ($attendees as $attendee)
                 @php
@@ -1245,6 +1262,7 @@
                 </div>
             @endforelse
         </section>
+        @endif
 
         <div class="elive-pagination">
             {{ $attendees->links() }}
