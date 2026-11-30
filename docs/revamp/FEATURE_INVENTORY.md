@@ -26,3 +26,6 @@ Counts: 29 Filament page files, 27 resource classes, 52 model files, 70 service 
 | Badge photo element | Optional custom-mode configuration, shape, fitting, border, missing-photo behavior, drag and resize; photo-specific browser extension at 2135022 pending result |
 | Badge outputs | Shared GD photo tile in SVG/PNG, PDF from PNG; regression passed at 58884c1 and 26cb11a; visual and physical acceptance pending |
 | Security | Scoped paths, bounded uploads, JPEG re-encoding, private badge generation prerequisite; staging configuration/delivery validation pending |
+
+### Participant Photo acceptance follow-up
+At b5355ed, browser run 46501847731 verified authenticated upload, preview, replacement and removal across reloads; photo canvas interactions and mobile/desktop in both themes passed. Actual private SVG/PNG/PDF output and automated QR decoding previously passed. Platform run 46501847788 passed 989 tests with 7 skipped. Physical printing, real-device scan, private delivery/worker runtime and integrated staging acceptance remain pending.
