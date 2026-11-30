@@ -142,6 +142,7 @@ class EventWorkspace extends Page
             $relations = EventResource::getRelations();
             foreach ([
                 ['Ticket templates', 'heroicon-o-document-duplicate', \App\Filament\Resources\Events\RelationManagers\TicketTemplatesRelationManager::class],
+                ['Participant Types', 'heroicon-o-user-group', \App\Filament\Resources\Events\RelationManagers\AttendeeCategoriesRelationManager::class],
                 ['Registration', 'heroicon-o-clipboard-document-list', \App\Filament\Resources\Events\RelationManagers\RegistrationFieldsRelationManager::class],
                 ['Event days', 'heroicon-o-calendar', \App\Filament\Resources\Events\RelationManagers\DaysRelationManager::class],
                 ['Programme', 'heroicon-o-calendar-days', \App\Filament\Resources\Events\RelationManagers\SessionsRelationManager::class],
@@ -256,6 +257,16 @@ class EventWorkspace extends Page
         return $links;
     }
 
+    public function publicationBlockers(): ?array
+    {
+        $event = $this->event();
+        if (! $event->isDraft() || ! EventResource::canEdit($event)) {
+            return null;
+        }
+
+        return app(\App\Services\EventPublicationReadiness::class)->blockers($event);
+    }
+
     public function metrics(): array
     {
         $event = $this->event();
@@ -270,7 +281,11 @@ class EventWorkspace extends Page
             $stats[] = ['label' => 'Checked in', 'value' => CheckIn::query()->where('event_id', $event->id)->distinct('attendee_id')->count('attendee_id'), 'icon' => 'heroicon-o-qr-code'];
         }
 
-        if ($event->canBeManagedBy($user) || ($user->isTicketOrganizer() && $user->assignedTicketingEvents()->where('events.id', $event->id)->exists())) {
+        $ticketingConfigured = (bool) $event->ticketSetting?->ticket_sales_enabled
+            || $event->ticketTypes()->exists()
+            || $event->ticketOrders()->exists();
+
+        if ($ticketingConfigured && ($event->canBeManagedBy($user) || ($user->isTicketOrganizer() && $user->assignedTicketingEvents()->where('events.id', $event->id)->exists()))) {
             $orders = TicketOrder::query()->where('event_id', $event->id)->where('status', TicketOrder::STATUS_PAID);
             $stats[] = ['label' => 'Paid orders', 'value' => (clone $orders)->count(), 'icon' => 'heroicon-o-shopping-cart'];
             $stats[] = ['label' => 'Tickets sold', 'value' => (clone $orders)->sum('quantity'), 'icon' => 'heroicon-o-ticket'];
