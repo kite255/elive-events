@@ -40,6 +40,7 @@ class DesignBadgeTemplate extends Page
             'print_width_mm' => data_get($config, 'canvas.print_width_mm', 80),
             'print_height_mm' => data_get($config, 'canvas.print_height_mm', 100),
             'background_image_path' => $record->background_image_path,
+            'background_color' => $record->background_color ?: '#FFFFFF',
             'width' => data_get($config, 'canvas.width', $record->width ?? 420),
             'height' => data_get($config, 'canvas.height', $record->height ?? 620),
 
@@ -137,6 +138,12 @@ class DesignBadgeTemplate extends Page
                     ->description('Set artwork and canvas dimensions.')
                     ->collapsible()
                     ->schema([
+                        ColorPicker::make('background_color')
+                            ->label('Background Color')
+                            ->required()
+                            ->rule('regex:/^#[0-9a-fA-F]{6}$/')
+                            ->live()
+                            ->helperText('Visible when no background image is uploaded.'),
                         FileUpload::make('background_image_path')
                             ->label('Badge Background')
                             ->disk('public')
@@ -516,6 +523,7 @@ class DesignBadgeTemplate extends Page
 
         $this->record->update([
             'background_image_path' => $backgroundImagePath,
+            'background_color' => $data['background_color'],
             'width' => (int) ($data['width'] ?? 420),
             'height' => (int) ($data['height'] ?? 620),
             'design_config' => array_merge($previous, $fixedConfig, [
@@ -553,6 +561,7 @@ class DesignBadgeTemplate extends Page
             'width' => (int) ($data['width'] ?? 420),
             'height' => (int) ($data['height'] ?? 620),
             'background_image_path' => $backgroundImagePath,
+            'background_color' => preg_match('/^#[0-9a-fA-F]{6}$/D', (string) ($data['background_color'] ?? '')) ? $data['background_color'] : '#FFFFFF',
             'enabled_elements' => $enabledElements,
             'elements' => $this->buildFlexibleElements($data, $enabledElements),
         ]);
