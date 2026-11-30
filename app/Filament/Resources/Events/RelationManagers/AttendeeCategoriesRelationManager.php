@@ -49,8 +49,22 @@ class AttendeeCategoriesRelationManager extends RelationManager
                     ->label('Participant Type')
                     ->required()
                     ->maxLength(255)
-                    ->rule(fn (?\App\Models\AttendeeCategory $record) => \Illuminate\Validation\Rule::unique('attendee_categories', 'name')->where('event_id', $this->getOwnerRecord()->id)->ignore($record?->getKey()))
-                    ->validationMessages(['unique' => 'A participant type with this name already exists in this event.'])
+                    ->rule(fn (?\App\Models\AttendeeCategory $record): \Closure => function (string $attribute, mixed $value, \Closure $fail) use ($record): void {
+                        $exists = $this->getOwnerRecord()->attendeeCategories()
+                            ->where('name', $value)
+                            ->when($record, fn ($query) => $query->whereKeyNot($record->getKey()))
+                            ->exists();
+
+                        if ($exists) {
+                            \Filament\Notifications\Notification::make()
+                                ->title('Participant type already exists')
+                                ->body('This name is already used in this event. Enter a different name or edit the existing participant type.')
+                                ->warning()
+                                ->send();
+
+                            $fail('A participant type with this name already exists in this event.');
+                        }
+                    })
                     ->placeholder('e.g. Delegate, Speaker, Invited VIP')
                     ->columnSpanFull()
                     ->extraFieldWrapperAttributes(['class' => 'elive-participant-type-field']),
