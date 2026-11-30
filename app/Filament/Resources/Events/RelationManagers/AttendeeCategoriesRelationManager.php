@@ -26,7 +26,10 @@ class AttendeeCategoriesRelationManager extends RelationManager
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
         return $ownerRecord instanceof Event
-            && (EventPresetService::usesRegistration($ownerRecord->event_type) || EventPresetService::usesBadges($ownerRecord->event_type));
+            && ($ownerRecord->registration_is_open || $ownerRecord->paymentsAreEnabled()
+                || $ownerRecord->attendeeCategories()->exists()
+                || EventPresetService::usesRegistration($ownerRecord->event_type)
+                || EventPresetService::usesBadges($ownerRecord->event_type));
     }
 
     protected static string $relationship = 'attendeeCategories';
@@ -105,7 +108,7 @@ class AttendeeCategoriesRelationManager extends RelationManager
                     ->label('Available on public registration')
                     ->default(true)
                     ->helperText(
-                        'Turn off for organizer-managed categories, such as invited VIPs, speakers and staff. This does not send an invitation.'
+                        'Turn off for categories that only organizers may assign.'
                     ),
 
                 Toggle::make('is_active')
