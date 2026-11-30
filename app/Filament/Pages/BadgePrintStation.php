@@ -25,7 +25,7 @@ class BadgePrintStation extends Page
 
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-printer';
 
-    protected static ?string $navigationLabel = 'Badge Print Station';
+    protected static ?string $navigationLabel = 'Print Station';
 
     protected static ?string $title = 'Badge Print Station';
 
