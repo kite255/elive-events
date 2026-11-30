@@ -1,0 +1,77 @@
+<?php
+
+namespace Tests\Feature\Events;
+
+use App\Exports\AttendeesExport;
+use App\Filament\Resources\Attendees\Pages\ListAttendees;
+use App\Filament\Resources\Attendees\Pages\ViewAttendee;
+use App\Models\Attendee;
+use App\Models\Event;
+use App\Models\Organization;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class WorkspaceEventIsolationTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function records(): array
+    {
+        $org = Organization::create(['name' => 'Workspace isolation']);
+        $a = Event::create(['organization_id' => $org->id, 'name' => 'Alpha event', 'status' => Event::STATUS_ACTIVE]);
+        $b = Event::create(['organization_id' => $org->id, 'name' => 'Beta event', 'status' => Event::STATUS_ACTIVE]);
+        $first = Attendee::create(['event_id' => $a->id, 'full_name' => 'Alpha participant', 'status' => 'registered']);
+        $second = Attendee::create(['event_id' => $b->id, 'full_name' => 'Beta participant', 'status' => 'registered']);
+
+        return [$a, $b, $first, $second];
+    }
+
+    public function test_super_admin_export_remains_scoped_to_selected_event(): void
+    {
+        [$a, $b, $first, $second] = $this->records();
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => false]));
+
+        $this->assertSame([$first->id], (new AttendeesExport(null, $a->id))->query()->pluck('attendees.id')->all());
+        $this->assertSame([$second->id], (new AttendeesExport('not_checked_in', $b->id))->query()->pluck('attendees.id')->all());
+        $this->assertEqualsCanonicalizing([$first->id, $second->id], (new AttendeesExport())->query()->pluck('attendees.id')->all());
+    }
+
+    public function test_assigned_manager_cannot_export_other_events(): void
+    {
+        [$a, $b, $first] = $this->records();
+        $user = User::factory()->create(['is_super_admin' => false, 'is_gate_staff' => false]);
+        $user->organizations()->attach($a->organization_id, [
+            'role' => User::ORGANIZATION_ROLE_MEMBER,
+            'status' => User::ORGANIZATION_STATUS_ACTIVE,
+            'is_owner' => false,
+            'joined_at' => now(),
+        ]);
+        $user->assignToEvent($a, User::ORGANIZATION_ROLE_EVENT_MANAGER);
+        $this->actingAs($user);
+
+        $this->assertSame([$first->id], (new AttendeesExport())->query()->pluck('attendees.id')->all());
+        $this->assertSame([], (new AttendeesExport(null, $b->id))->query()->pluck('attendees.id')->all());
+    }
+
+    public function test_selected_event_attendee_table_excludes_other_event_records(): void
+    {
+        [$a, $b, $first, $second] = $this->records();
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => false]));
+
+        Livewire::withQueryParams(['event_id' => $a->id])->test(ListAttendees::class)
+            ->assertCanSeeTableRecords([$first])
+            ->assertCanNotSeeTableRecords([$second]);
+    }
+
+    public function test_attendee_profile_rejects_mismatched_workspace_even_for_super_admin(): void
+    {
+        [$a, $b, $first, $second] = $this->records();
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => false]));
+
+        Livewire::withQueryParams(['event_id' => $a->id])
+            ->test(ViewAttendee::class, ['record' => $second->id])
+            ->assertStatus(404);
+    }
+}
