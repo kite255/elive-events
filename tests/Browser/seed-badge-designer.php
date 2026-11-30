@@ -47,3 +47,18 @@ $template = \App\Models\BadgeTemplate::create([
 ]);
 file_put_contents(getenv('RUNNER_TEMP').'/badge-browser-url.txt',
     \App\Filament\Resources\BadgeTemplates\BadgeTemplateResource::getUrl('design', ['record' => $template], panel: 'admin'));
+
+$organization = \App\Models\Organization::create(['name' => 'Browser photo organization']);
+$event = \App\Models\Event::create([
+    'organization_id' => $organization->id, 'name' => 'Browser photo event',
+    'status' => \App\Models\Event::STATUS_ACTIVE,
+]);
+$attendee = \App\Models\Attendee::create(['event_id' => $event->id, 'full_name' => 'Synthetic photo participant']);
+file_put_contents(getenv('RUNNER_TEMP').'/attendee-photo-url.txt',
+    \App\Filament\Resources\Attendees\AttendeeResource::getUrl('edit', ['record' => $attendee, 'event_id' => $event->id], panel: 'admin'));
+foreach (['first' => [208, 32, 32], 'second' => [32, 32, 208]] as $name => $rgb) {
+    $image = imagecreatetruecolor(120, 120);
+    imagefill($image, 0, 0, imagecolorallocate($image, ...$rgb));
+    imagepng($image, getenv('RUNNER_TEMP').'/attendee-photo-'.$name.'.png');
+    imagedestroy($image);
+}
