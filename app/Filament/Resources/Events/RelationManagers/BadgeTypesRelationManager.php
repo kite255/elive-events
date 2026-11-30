@@ -11,7 +11,6 @@ use Filament\Actions\EditAction;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\RelationManagers\RelationManager;
-use Filament\Schemas\Components\Grid;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
@@ -39,25 +38,30 @@ class BadgeTypesRelationManager extends RelationManager
     public function form(Schema $schema): Schema
     {
         return $schema
+            ->columns(1)
             ->schema([
                 TextInput::make('name')
                     ->label('Badge Type Name')
                     ->placeholder('e.g. VIP, Delegate, Staff')
                     ->helperText('Configure badge artwork in Badge Templates.')
+                    ->columnSpanFull()
                     ->required()
                     ->maxLength(255)
                     ->rule(fn (?\App\Models\BadgeType $record) => \Illuminate\Validation\Rule::unique('badge_types', 'name')->where('event_id', $this->getOwnerRecord()->id)->ignore($record?->getKey())),
 
-                Grid::make(2)
-                    ->schema([
-                        Toggle::make('is_default')
-                            ->label('Default Badge Type')
-                            ->default(false),
+                Toggle::make('is_default')
+                    ->label('Default Badge Type')
+                    ->helperText('Automatically assigned when no badge type is specified.')
+                    ->onColor('info')
+                    ->inline(false)
+                    ->default(false),
 
-                        Toggle::make('is_active')
-                            ->label('Active')
-                            ->default(true),
-                    ]),
+                Toggle::make('is_active')
+                    ->label('Active')
+                    ->helperText('Available for attendee assignment.')
+                    ->onColor('info')
+                    ->inline(false)
+                    ->default(true),
             ]);
     }
 
@@ -92,6 +96,9 @@ class BadgeTypesRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->label('Add Badge Type')->color('info')
+                    ->modalWidth('lg')
+                    ->modalSubmitActionLabel('Create Badge Type')
+                    ->createAnother(false)
                     ->mutateDataUsing(function (array $data): array {
                         $data['event_id'] = $this->getOwnerRecord()->id;
 
@@ -99,7 +106,8 @@ class BadgeTypesRelationManager extends RelationManager
                     }),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->modalWidth('lg'),
                 DeleteAction::make(),
             ])
             ->toolbarActions([
