@@ -40,7 +40,7 @@ class CheckInPointsRelationManager extends RelationManager
     {
         return $schema
             ->schema([
-                Grid::make(2)
+                Grid::make(1)
                     ->schema([
                         TextInput::make('name')
                             ->label('Point Name')
@@ -97,6 +97,9 @@ class CheckInPointsRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
+                    ->modalWidth('lg')
+                    ->createAnother(false)
+                    ->modalSubmitActionLabel('Create Check-in Point')
                     ->label('Add Check-in Point')->color('info')
                     ->mutateDataUsing(function (array $data): array {
                         $data['event_id'] = $this->getOwnerRecord()->id;
@@ -105,7 +108,8 @@ class CheckInPointsRelationManager extends RelationManager
                     }),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->modalWidth('lg'),
                 DeleteAction::make(),
             ])
             ->toolbarActions([
