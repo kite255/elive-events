@@ -58,14 +58,16 @@ class BadgeTemplatesRelationManager extends RelationManager
                             ->schema([
                                 Select::make('category_id')
                                     ->label('Participant Type')
-                                    ->relationship('category', 'name')
+                                    ->relationship('category', 'name', modifyQueryUsing: fn ($query) => $query->where('event_id', $this->getOwnerRecord()->id))
+                                    ->rule(fn () => \Illuminate\Validation\Rule::exists('attendee_categories', 'id')->where('event_id', $this->getOwnerRecord()->id))
                                     ->searchable()
                                     ->preload()
                                     ->helperText('Optional. Leave empty for all participant types.'),
 
                                 Select::make('badge_type_id')
                                     ->label('Badge Type')
-                                    ->relationship('badgeType', 'name')
+                                    ->relationship('badgeType', 'name', modifyQueryUsing: fn ($query) => $query->where('event_id', $this->getOwnerRecord()->id))
+                                    ->rule(fn () => \Illuminate\Validation\Rule::exists('badge_types', 'id')->where('event_id', $this->getOwnerRecord()->id))
                                     ->searchable()
                                     ->preload()
                                     ->helperText('Optional. Leave empty for all badge types.'),
