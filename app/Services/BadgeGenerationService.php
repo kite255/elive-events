@@ -890,7 +890,7 @@ SVG;
                 if ($preview) {
                     // Deliberately not a check-in URL or a real attendee token.
                     $qrSvg = (string) QrCode::format('svg')->size(500)->margin(0)
-                        ->generate('eLive Events — SAMPLE PREVIEW ONLY — NOT VALID FOR CHECK-IN');
+                        ->generate('eLive Events - SAMPLE PREVIEW ONLY - NOT VALID FOR CHECK-IN');
                 } else {
                     $qrPath =
                         sprintf(
