@@ -829,3 +829,86 @@
 .dark .fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-btn-outlined):not(:disabled):not([aria-disabled="true"]) {
     border: 1px solid #596080;
 }
+
+
+/* Shared administration module layout. Keep native controls, table overflow,
+   validation, semantic action colors and specialized designers intact. */
+.fi-page > .fi-header,
+.fi-page .fi-header {
+    gap: .75rem;
+}
+.fi-page .fi-header-heading {
+    font-size: clamp(1.375rem, 1.1rem + .6vw, 1.75rem);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+.fi-page .fi-header-subheading {
+    font-size: .875rem;
+    line-height: 1.5;
+    margin-top: .375rem;
+    color: var(--elive-muted);
+    overflow-wrap: anywhere;
+}
+.fi-page .fi-header-actions-ctn {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+}
+.fi-page .fi-ta-ctn {
+    min-width: 0;
+    background: var(--elive-surface);
+    border-color: var(--elive-border);
+}
+.fi-page .fi-ta-header-toolbar {
+    gap: .625rem;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-block: .75rem;
+}
+.fi-page .fi-ta-search-field {
+    min-width: 0;
+    max-width: 100%;
+}
+.fi-page .fi-ta-header-cell {
+    font-size: .8125rem;
+}
+.fi-page .fi-section-header {
+    padding-block: .875rem;
+}
+.fi-page .fi-section-header-heading {
+    font-size: 1rem;
+    line-height: 1.4;
+    font-weight: 600;
+}
+.fi-page .fi-modal-window {
+    border-radius: var(--elive-radius-card);
+}
+.fi-page .fi-ta-empty-state {
+    padding-block: 2rem;
+}
+.fi-page .fi-ta-empty-state-heading {
+    font-size: 1rem;
+    font-weight: 600;
+}
+.fi-page .fi-ta-empty-state-description {
+    font-size: .875rem;
+    color: var(--elive-muted);
+}
+.fi-page :is(.fi-btn, .fi-icon-btn):focus-visible {
+    outline: 2px solid var(--elive-blue);
+    outline-offset: 2px;
+}
+.dark .fi-page :is(.fi-btn, .fi-icon-btn):focus-visible {
+    outline-color: #7dd3fc;
+}
+@media (max-width: 640px) {
+    .fi-page .fi-header-actions-ctn {
+        width: 100%;
+    }
+    .fi-page .fi-ta-header-toolbar {
+        gap: .5rem;
+    }
+    .fi-page .fi-ta-empty-state {
+        padding-block: 1.5rem;
+    }
+}
