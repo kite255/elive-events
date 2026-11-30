@@ -118,8 +118,11 @@ class BadgeTypesRelationManager extends RelationManager
                 ActionGroup::make([
                     EditAction::make()->color('info')->modalWidth('lg'),
                     DeleteAction::make(),
-                ])->icon('heroicon-m-ellipsis-vertical')->tooltip('More actions'),
+                ])->icon('heroicon-m-ellipsis-vertical')->color('gray')->extraAttributes(['class' => 'elive-badge-type-actions'])->tooltip('More actions'),
             ])
+            ->paginated(fn (): bool => $this->getOwnerRecord()->badgeTypes()->count() > 10)
+            ->paginationPageOptions([10, 25, 50, 100])
+            ->defaultPaginationPageOption(10)
             ->searchPlaceholder('Search badge types')
             ->defaultSort(fn (\Illuminate\Database\Eloquent\Builder $query) => $query->orderByDesc('is_default')->orderBy('name'));
     }
