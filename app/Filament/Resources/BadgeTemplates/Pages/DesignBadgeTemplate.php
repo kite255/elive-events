@@ -5,6 +5,7 @@ namespace App\Filament\Resources\BadgeTemplates\Pages;
 use App\Filament\Resources\BadgeTemplates\BadgeTemplateResource;
 use App\Filament\Resources\Events\EventResource;
 use App\Models\BadgeTemplate;
+use App\Services\BadgeCustomTextConfig;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\CheckboxList;
@@ -39,6 +40,7 @@ class DesignBadgeTemplate extends Page
 
         $data = [
             'render_mode' => data_get($record->design_config, 'render_mode', ! $hasSavedDesign && in_array($setupSource, ['upload', 'blank'], true) ? 'custom_v1' : 'legacy'),
+            'custom_texts' => array_values((array) data_get($config, 'custom_texts', [])),
             'match_artwork_size' => ! $hasSavedDesign && $setupSource === 'upload',
             'print_width_mm' => data_get($config, 'canvas.print_width_mm', 80),
             'print_height_mm' => data_get($config, 'canvas.print_height_mm', 100),
@@ -539,6 +541,38 @@ class DesignBadgeTemplate extends Page
                         'x-cloak' => 'x-cloak',
                     ]),
 
+
+                Section::make('Custom text')
+                    ->visible(fn ($get): bool => $get('render_mode') === 'custom_v1')
+                    ->schema([
+                        \Filament\Forms\Components\Repeater::make('custom_texts')
+                            ->label('Text elements')
+                            ->defaultItems(0)
+                            ->maxItems(BadgeCustomTextConfig::MAX_ELEMENTS)
+                            ->addActionLabel('Add custom text')
+                            ->reorderable(false)
+                            ->collapsible()
+                            ->collapsed()
+                            ->itemLabel(fn (array $state): ?string => $state['text'] ?? 'Custom text')
+                            ->live()
+                            ->schema([
+                                Hidden::make('id')->default(fn (): string => (string) \Illuminate\Support\Str::uuid()),
+                                TextInput::make('text')->required()->maxLength(BadgeCustomTextConfig::MAX_LENGTH)->live(onBlur: true),
+                                Grid::make(2)->schema([
+                                    TextInput::make('x')->label('X position')->numeric()->integer()->minValue(0)->maxValue(5000)->default(50)->required()->live(onBlur: true),
+                                    TextInput::make('y')->label('Y position')->numeric()->integer()->minValue(0)->maxValue(5000)->default(50)->required()->live(onBlur: true),
+                                    TextInput::make('font_size')->numeric()->integer()->minValue(1)->maxValue(500)->default(24)->required()->live(onBlur: true),
+                                    TextInput::make('min_font_size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->lte('font_size')->live(onBlur: true),
+                                    TextInput::make('width')->label('Maximum width')->numeric()->integer()->minValue(1)->maxValue(5000)->default(100)->required()->live(onBlur: true),
+                                    ColorPicker::make('color')->default('#FFFFFF')->required()->live(),
+                                    \Filament\Forms\Components\Select::make('font_family')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->live(),
+                                    \Filament\Forms\Components\Select::make('font_weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->live(),
+                                    \Filament\Forms\Components\Select::make('align')->options(['left' => 'Left', 'center' => 'Centre', 'right' => 'Right'])->default('center')->required()->live(),
+                                    \Filament\Forms\Components\Toggle::make('uppercase')->default(false)->live(),
+                                ]),
+                            ]),
+                    ]),
+
                 Section::make('QR Code Settings')
                     ->description('Set QR code size. Drag it on the preview to change position.')
                     ->schema([
@@ -713,6 +747,14 @@ class DesignBadgeTemplate extends Page
             $logoSettings = ['logo' => $logo];
             $logoAttributes = ['logo_path' => $path];
         }
+        $customTextSettings = [];
+        if ($mode === 'custom_v1') {
+            try {
+                $customTextSettings = ['custom_texts' => BadgeCustomTextConfig::validate(array_values($data['custom_texts'] ?? []), $width, $height)];
+            } catch (\Illuminate\Validation\ValidationException $exception) {
+                throw \Illuminate\Validation\ValidationException::withMessages(collect($exception->errors())->mapWithKeys(fn ($messages, $key) => ['data.'.$key => $messages])->all());
+            }
+        }
         $fixedConfig = $this->buildFixedConfig($data, $enabledElements);
         $flexibleElements = $this->buildFlexibleElements($data, $enabledElements);
 
@@ -722,7 +764,7 @@ class DesignBadgeTemplate extends Page
             'background_color' => $data['background_color'],
             'width' => (int) ($data['width'] ?? 420),
             'height' => (int) ($data['height'] ?? 620),
-            'design_config' => array_merge($previous, $fixedConfig, $logoSettings, [
+            'design_config' => array_merge($previous, $fixedConfig, $logoSettings, $customTextSettings, [
                 'render_mode' => $mode,
                 'canvas' => array_merge($previous['canvas'] ?? [], $printSettings, [
                     'width' => (int) ($data['width'] ?? 420),
