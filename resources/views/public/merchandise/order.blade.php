@@ -55,7 +55,7 @@
 <body>
     <header class="topbar">
         <div class="shell topbar-inner">
-            <a class="brand" href="{{ route('home') }}" aria-label="eLive Events home"><img src="{{ asset('eLive-Logo.png') }}" alt="eLive Events"></a>
+            <a class="brand" href="{{ route('home') }}" aria-label="eLive Events home"><img src="{{ asset(config('brand.logo')) }}" alt="eLive Events"></a>
             <a class="toplink" href="{{ route('public.events.show', $order->event) }}">&larr; Back to event</a>
         </div>
     </header>

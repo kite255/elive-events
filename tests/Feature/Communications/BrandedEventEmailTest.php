@@ -34,6 +34,24 @@ class BrandedEventEmailTest extends TestCase
         $this->assertStringContainsString('6 Twiga Street, Masaki, Dar es Salaam', $html);
     }
 
+    public function test_shared_email_views_use_the_configured_platform_logo(): void
+    {
+        config(['app.url' => 'https://events.example.test/', 'brand.logo' => 'branding/platform-test.png']);
+
+        $html = view('emails.elive', [
+            'event' => new Event(['name' => 'Example Event']),
+            'attendee' => null,
+            'emailLabel' => 'Registration Confirmed',
+            'messageBody' => 'Your registration is confirmed.',
+        ])->render();
+
+        $this->assertStringContainsString('/branding/platform-test.png"', $html);
+        $this->assertStringContainsString(
+            'src="https://events.example.test/branding/platform-test.png"',
+            view('emails.partials.brand-logo')->render(),
+        );
+    }
+
     public function test_shared_event_email_only_shows_available_event_details(): void
     {
         $html = view('emails.elive', [

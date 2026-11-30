@@ -413,7 +413,7 @@
                 >
             @else
                 <img
-                    src="{{ url('/eLive-Logo.png') }}"
+                    src="{{ url(config('brand.logo')) }}"
                     alt="eLive Events"
                 >
             @endif

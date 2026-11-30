@@ -395,7 +395,7 @@
                 aria-label="eLive Events Home"
             >
                 <img
-                    src="{{ asset('eLive-Logo.png') }}"
+                    src="{{ asset(config('brand.logo')) }}"
                     alt="eLive Events"
                 >
             </a>

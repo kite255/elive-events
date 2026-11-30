@@ -204,7 +204,7 @@
                                     style="width:35%;"
                                 >
                                     <img
-                                        src="{{ url('/eLive-Logo.png') }}"
+                                        src="{{ url(config('brand.logo')) }}"
                                         alt="eLive Events"
                                         width="145"
                                         class="email-logo"

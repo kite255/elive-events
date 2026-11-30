@@ -981,7 +981,7 @@
         <div class="elive-container" style="max-width: 980px; margin: 0 auto;">
             <header class="elive-platform-header">
                 <a class="elive-platform-brand" href="{{ url('/') }}">
-                    <img src="{{ asset('eLive-Logo.png') }}" alt="" width="32" height="32">
+                    <img src="{{ asset(config('brand.logo')) }}" alt="" width="32" height="32">
                     <span>eLive Events</span>
                 </a>
                 <span class="elive-platform-label">Event registration</span>

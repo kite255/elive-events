@@ -29,3 +29,15 @@ Counts: 29 Filament page files, 27 resource classes, 52 model files, 70 service 
 
 ### Participant Photo acceptance follow-up
 At b5355ed, browser run 46501847731 verified authenticated upload, preview, replacement and removal across reloads; photo canvas interactions and mobile/desktop in both themes passed. Actual private SVG/PNG/PDF output and automated QR decoding previously passed. Platform run 46501847788 passed 989 tests with 7 skipped. Physical printing, real-device scan, private delivery/worker runtime and integrated staging acceptance remain pending.
+
+## 2026-12-01 branch audit at `174c3e8`
+
+| Master plan phase | Source evidence and outstanding work |
+|---|---|
+| 1–2 | Inventory, scoped access tests, reconciliation commands and backup configuration exist. Full access audit, staging queue/scheduler checks and backup restoration remain open. |
+| 3 | `config/brand.php` and `AdminPanelProvider` already define and consume Filament branding. Platform logo propagation to Blade views is the next increment. Runtime palette and accessibility review remain open. |
+| 4 | `EventAdmissionConfiguration`, `EventPublicationReadiness`, `EventWorkspace` and `EventWorkspaceNavigation` implement admission configuration, workspace and contextual links. Module-level workspace acceptance remains open. |
+| 5 | Registration, ticketing, attendance, programme and communications have existing entry points. PR #218 integrated the Badge Designer, Custom Text and Participant Photo. Physical printing and real-device QR scanning are deferred. |
+| 6 | `EventFinanceReconciliationService`, `PaymentReconciliationService` and `EventPayoutService` implement reconciliation and manual settlements. Refund coverage and staging acceptance need separate review. |
+| 7 | Certificates already have settings, templates, issuance, revocation, verification, delivery and reports. The application tree has no dedicated Photo Frames module. Shared template primitives require review before extending this phase. |
+| 8–9 | Event performance, sales and attendance reports already exist. Organizer/public experience, integrated visual review and release acceptance remain open. |

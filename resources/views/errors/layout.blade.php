@@ -30,7 +30,7 @@
 </head>
 <body>
     <header>
-        <a href="/" class="brand"><img src="/eLive-Logo.png" alt="" width="44" height="44"> <span>eLive Events</span></a>
+        <a href="/" class="brand"><img src="/{{ ltrim(config('brand.logo'), '/') }}" alt="" width="44" height="44"> <span>eLive Events</span></a>
     </header>
     <main>
         <section class="panel" aria-labelledby="error-title">

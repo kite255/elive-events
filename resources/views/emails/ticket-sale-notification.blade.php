@@ -24,7 +24,7 @@
             <table role="presentation" width="680" cellpadding="0" cellspacing="0" class="card" style="width:100%;max-width:680px;background:#FFFFFF;border:1px solid #E6E8EF;border-radius:14px;overflow:hidden;">
                 <tr><td class="pad" style="padding:22px 30px;">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
-                        <td align="left"><img src="{{ url('/eLive-Logo.png') }}" width="145" alt="eLive Events" style="display:block;width:145px;max-width:100%;height:auto;border:0;"></td>
+                        <td align="left"><img src="{{ url(config('brand.logo')) }}" width="145" alt="eLive Events" style="display:block;width:145px;max-width:100%;height:auto;border:0;"></td>
                         <td align="right" style="font-size:12px;color:#667085;">Ticket Sale Notification</td>
                     </tr></table>
                 </td></tr>

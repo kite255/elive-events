@@ -882,7 +882,7 @@
 
             <img
                 class="logo"
-                src="{{ asset('eLive-Logo.png') }}"
+                src="{{ asset(config('brand.logo')) }}"
                 alt="eLive Events"
             >
 

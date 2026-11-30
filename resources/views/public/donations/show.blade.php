@@ -532,7 +532,7 @@
     <div class="container">
         <div class="header-inner">
             <a href="{{ route('home') }}" class="brand" aria-label="eLive Events home">
-                <img src="{{ asset('eLive-Logo.png') }}" alt="eLive Events">
+                <img src="{{ asset(config('brand.logo')) }}" alt="eLive Events">
             </a>
 
             <nav class="nav" aria-label="Primary navigation">
