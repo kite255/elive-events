@@ -344,13 +344,6 @@
                                     text-shadow: 0 1px 5px rgba(0, 0, 0, 0.45);
                                 "
                             >
-                                <div style="font-size: 11px; font-weight: 600; line-height: 1.1; opacity: 0.9;">
-                                    Badge No.
-                                </div>
-
-                                <div style="overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">
-                                    ELV-LC26-0001
-                                </div >
                                 {{ $this->record->badgeType?->name ?? 'Delegate' }}
                             </div>
                         @endif
