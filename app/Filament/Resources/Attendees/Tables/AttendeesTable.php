@@ -269,18 +269,19 @@ class AttendeesTable
             ])
             ->filters([
                 SelectFilter::make('event')
+                    ->visible(fn ($livewire): bool => ($livewire->workspaceEventId ?? null) === null)
                     ->relationship('event', 'name')
                     ->searchable()
                     ->preload(),
 
                 SelectFilter::make('category')
-                    ->relationship('category', 'name')
+                    ->relationship('category', 'name', fn ($query, $livewire) => $query->when(($livewire->workspaceEventId ?? null) !== null, fn ($q) => $q->where('event_id', $livewire->workspaceEventId)))
                     ->searchable()
                     ->preload(),
 
                 SelectFilter::make('event_day')
                     ->label('Registered Day')
-                    ->relationship('eventDays', 'name')
+                    ->relationship('eventDays', 'name', fn ($query, $livewire) => $query->when(($livewire->workspaceEventId ?? null) !== null, fn ($q) => $q->where('event_id', $livewire->workspaceEventId)))
                     ->searchable()
                     ->preload(),
 
@@ -307,7 +308,7 @@ class AttendeesTable
                     }),
 
                 SelectFilter::make('badge_type')
-                    ->relationship('badgeType', 'name')
+                    ->relationship('badgeType', 'name', fn ($query, $livewire) => $query->when(($livewire->workspaceEventId ?? null) !== null, fn ($q) => $q->where('event_id', $livewire->workspaceEventId)))
                     ->searchable()
                     ->preload(),
 
@@ -351,10 +352,10 @@ class AttendeesTable
                         ->icon('heroicon-o-user')
                         ->color('gray')
                         ->url(
-                            fn ($record): string =>
+                            fn ($record, $livewire): string =>
                                 AttendeeResource::getUrl(
                                     'view',
-                                    ['record' => $record]
+                                    ['record' => $record] + (($livewire->workspaceEventId ?? null) === null ? [] : ['event_id' => $livewire->workspaceEventId])
                                 )
                         ),
 
@@ -374,6 +375,7 @@ class AttendeesTable
                                 BadgePrintStation::getUrl([
                                     'attendee' =>
                                         (int) $record->getKey(),
+                                    'event_id' => $record->event_id,
                                 ])
                         ),
 
@@ -672,6 +674,7 @@ class AttendeesTable
                         ),
 
                     EditAction::make()
+                        ->url(fn ($record, $livewire): string => AttendeeResource::getUrl('edit', ['record' => $record] + (($livewire->workspaceEventId ?? null) === null ? [] : ['event_id' => $livewire->workspaceEventId])))
                         ->visible(
                             fn ($record): bool =>
                                 AttendeeResource::canEdit($record)
