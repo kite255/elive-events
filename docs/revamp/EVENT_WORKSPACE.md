@@ -18,3 +18,6 @@ Finish compatibility reconciliation and combined regression tests first. Then au
 
 ## Participant Photo implementation checkpoint (feature branch)
 Photo management is restricted to authorized attendee editors; gate-only users are denied. Original photographs use private event/attendee-scoped paths. Photo-enabled badge generation requires private badge storage; existing token/authorized badge delivery routes must be verified before integration. No new public original-photo route. Service mutation tests passed at 26cb11a; preview UI, browser photo controls and staging acceptance remain pending. Previously generated badges are not automatically regenerated on photo removal/replacement.
+
+### Participant Photo browser acceptance follow-up
+Browser run 46501847731 at b5355ed verified the authorized attendee edit interface with synthetic photographs: upload, private preview, replacement, removal and persistence across reloads. No original-photo public route was added. Existing authorization service tests passed; private badge delivery configuration and worker runtime still require release verification. Previously generated badges remain unchanged on removal/replacement.
