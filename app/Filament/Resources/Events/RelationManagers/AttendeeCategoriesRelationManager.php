@@ -49,6 +49,8 @@ class AttendeeCategoriesRelationManager extends RelationManager
                     ->label('Participant Type')
                     ->required()
                     ->maxLength(255)
+                    ->rule(fn (?\App\Models\AttendeeCategory $record) => \Illuminate\Validation\Rule::unique('attendee_categories', 'name')->where('event_id', $this->getOwnerRecord()->id)->ignore($record?->getKey()))
+                    ->validationMessages(['unique' => 'A participant type with this name already exists in this event.'])
                     ->placeholder('e.g. Delegate, Speaker, Invited VIP')
                     ->columnSpanFull()
                     ->extraFieldWrapperAttributes(['class' => 'elive-participant-type-field']),
