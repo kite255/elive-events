@@ -27,7 +27,8 @@ class BadgeTypeForm
                             ->label('Badge Type Name')
                             ->placeholder('VIP Badge, Delegate Badge, Staff Badge')
                             ->required()
-                            ->maxLength(255),
+                            ->maxLength(255)
+                            ->rule(fn (\Filament\Schemas\Components\Utilities\Get $get, ?\App\Models\BadgeType $record) => \Illuminate\Validation\Rule::unique('badge_types', 'name')->where('event_id', $get('event_id'))->ignore($record?->getKey())),
                     ])
                     ->columns(2),
 
