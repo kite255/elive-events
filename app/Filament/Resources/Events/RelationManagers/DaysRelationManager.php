@@ -109,6 +109,10 @@ class DaysRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->heading('')
+            ->emptyStateHeading('No event days')
+            ->emptyStateDescription('Add days to organize the event schedule.')
+            ->emptyStateIcon('heroicon-o-calendar-days')
             ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('event'))
             ->recordTitleAttribute('name')
             ->defaultSort('event_date')
@@ -244,7 +248,7 @@ class DaysRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
-                    ->label('Add Event Day')
+                    ->label('Add Event Day')->color('info')
                     ->icon('heroicon-o-plus')
                     ->modalHeading('Create Event Day')
                     ->modalDescription('Add the date, schedule, venue, registration availability, and capacity for this event day.')
