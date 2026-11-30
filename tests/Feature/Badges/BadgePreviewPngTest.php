@@ -134,4 +134,46 @@ class BadgePreviewPngTest extends TestCase
             $image->clear();
         }
     }
+
+    public function test_custom_svg_text_preserves_content_alignment_and_escaping(): void
+    {
+        $service = new class extends BadgeGenerationService {
+            public function svgForTest(BadgeTemplate $template, Attendee $attendee): string
+            {
+                return $this->renderDesignedElements($attendee, $this->resolveLayout($template), 420);
+            }
+        };
+        $base = [
+            'x' => 210, 'y' => 100, 'width' => 300, 'font_size' => 24,
+            'min_font_size' => 8, 'font_family' => 'DejaVu Sans',
+            'font_weight' => '700', 'color' => '#007AB2',
+            'align' => 'left', 'uppercase' => false,
+        ];
+        $template = new BadgeTemplate([
+            'width' => 420, 'height' => 620,
+            'design_config' => [
+                'render_mode' => 'custom_v1',
+                'canvas' => ['width' => 420, 'height' => 620],
+                'enabled_elements' => [],
+                'custom_texts' => [
+                    array_merge($base, ['id' => (string) \Illuminate\Support\Str::uuid(), 'text' => 'A & <B>']),
+                    array_merge($base, ['id' => (string) \Illuminate\Support\Str::uuid(), 'text' => 'welcome', 'x' => 320, 'y' => 300, 'align' => 'right', 'uppercase' => true]),
+                ],
+            ],
+        ]);
+        $sample = new Attendee(['full_name' => 'Sample Attendee']);
+        $sample->setRelation('category', null);
+        $sample->setRelation('badgeType', null);
+        $svg = $service->svgForTest($template, $sample);
+        $xml = simplexml_load_string('<svg>'.$svg.'</svg>');
+        $this->assertNotFalse($xml);
+        $this->assertCount(2, $xml->text);
+        $this->assertSame('A & <B>', (string) $xml->text[0]);
+        $this->assertSame('WELCOME', (string) $xml->text[1]);
+        $this->assertSame('start', (string) $xml->text[0]['text-anchor']);
+        $this->assertSame('end', (string) $xml->text[1]['text-anchor']);
+        $this->assertSame('210', (string) $xml->text[0]['x']);
+        $this->assertSame('320', (string) $xml->text[1]['x']);
+        $this->assertSame('#007AB2', (string) $xml->text[0]['fill']);
+    }
 }
