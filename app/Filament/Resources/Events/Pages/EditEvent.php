@@ -184,24 +184,19 @@ class EditEvent extends EditRecord
 
             ActionGroup::make([
                 Action::make('registration_status')
-                    ->label(
-                        fn (): string =>
-                            $this->getRecord()->registration_is_open
-                                ? 'Registration Open'
-                                : 'Registration Closed'
-                    )
-                    ->icon(
-                        fn (): string =>
-                            $this->getRecord()->registration_is_open
-                                ? 'heroicon-o-check-circle'
-                                : 'heroicon-o-x-circle'
-                    )
-                    ->color(
-                        fn (): string =>
-                            $this->getRecord()->registration_is_open
-                                ? 'success'
-                                : 'danger'
-                    )
+                    ->label(fn (): string => $this->getRecord()->isDraft()
+                        ? 'Registration not published'
+                        : (EventResource::canOpenPublicRegistration($this->getRecord())
+                            ? 'Registration Open'
+                            : 'Registration Closed'))
+                    ->icon(fn (): string => $this->getRecord()->isDraft()
+                        ? 'heroicon-o-clock'
+                        : (EventResource::canOpenPublicRegistration($this->getRecord())
+                            ? 'heroicon-o-check-circle'
+                            : 'heroicon-o-x-circle'))
+                    ->color(fn (): string => $this->getRecord()->isDraft()
+                        ? 'gray'
+                        : (EventResource::canOpenPublicRegistration($this->getRecord()) ? 'success' : 'danger'))
                     ->disabled(),
 
                 Action::make('open_registration_page')
