@@ -13,14 +13,15 @@ use App\Filament\Pages\CheckInStation;
 use App\Filament\Pages\CommunicationCenter;
 use App\Filament\Resources\Attendees\AttendeeResource;
 use App\Filament\Resources\Events\EventResource;
-use App\Filament\Resources\Events\Widgets\EventOverviewStats;
-use App\Filament\Resources\Events\Widgets\EventSummaryWidget;
 use App\Jobs\GenerateEventBadgesJob;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Schemas\Components\Livewire;
+use Filament\Schemas\Schema as FormSchema;
+use Illuminate\Contracts\Support\Htmlable;
 use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Js;
@@ -32,9 +33,45 @@ class EditEvent extends EditRecord
 
     protected Width | string | null $maxContentWidth = Width::Full;
 
+    public function getTitle(): string|Htmlable
+    {
+        $manager = $this->selectedRelationManager();
+
+        return $manager ? $manager::getTitle($this->getRecord(), static::class) : 'Event settings';
+    }
+
     public function getSubheading(): ?string
     {
-        return 'Manage event settings, admission, programme and public appearance.';
+        return $this->getRecord()->name;
+    }
+
+    protected function selectedRelationManager(): ?string
+    {
+        if ($this->activeRelationManager === null || $this->activeRelationManager === '') {
+            return null;
+        }
+
+        // Preserve existing relation URLs and Filament's record-level visibility checks.
+        $manager = $this->getRelationManagers()[$this->activeRelationManager] ?? null;
+        abort_unless(is_string($manager), 404);
+
+        return $manager;
+    }
+
+    public function content(FormSchema $schema): FormSchema
+    {
+        $manager = $this->selectedRelationManager();
+
+        if ($manager === null) {
+            return $schema->components([$this->getFormContentComponent()]);
+        }
+
+        return $schema->components([
+            Livewire::make($manager, [
+                ...$this->getRelationManagerLivewireData(),
+                ...$manager::getDefaultProperties(),
+            ])->key($manager),
+        ]);
     }
 
     protected function getSaveFormAction(): Action
@@ -57,6 +94,10 @@ class EditEvent extends EditRecord
 
     protected function getHeaderActions(): array
     {
+        if ($this->selectedRelationManager() !== null) {
+            return [];
+        }
+
         return [
             Action::make('share_scanner_link')
                 ->label('Share Scanner Link')
@@ -599,26 +640,6 @@ class EditEvent extends EditRecord
 
             DeleteAction::make(),
         ];
-    }
-
-    protected function getHeaderWidgets(): array
-    {
-        return [
-            EventSummaryWidget::class,
-            EventOverviewStats::class,
-        ];
-    }
-
-    public function getWidgetData(): array
-    {
-        return [
-            'record' => $this->getRecord(),
-        ];
-    }
-
-    public function getHeaderWidgetsColumns(): int|array
-    {
-        return 4;
     }
 
     public function hasCombinedRelationManagerTabsWithContent(): bool
