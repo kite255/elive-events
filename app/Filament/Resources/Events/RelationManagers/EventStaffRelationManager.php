@@ -65,6 +65,10 @@ class EventStaffRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->heading('')
+            ->emptyStateHeading('No event team members')
+            ->emptyStateDescription('Assign staff to manage this event.')
+            ->emptyStateIcon('heroicon-o-user-group')
             ->recordTitleAttribute('name')
             ->columns([
                 TextColumn::make('name')
@@ -181,6 +185,7 @@ class EventStaffRelationManager extends RelationManager
                     }),
                 AttachAction::make()
                     ->label('Assign Staff')
+                    ->color('info')
                     ->modalHeading('Assign Staff to Event')
                     ->modalSubmitActionLabel('Assign Staff')
                     ->recordSelectSearchColumns([
