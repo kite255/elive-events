@@ -168,6 +168,10 @@ class SessionsRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->heading('')
+            ->emptyStateHeading('No sessions or activities')
+            ->emptyStateDescription('Add sessions or activities to build the programme.')
+            ->emptyStateIcon('heroicon-o-calendar-days')
             ->modifyQueryUsing(
                 fn (Builder $query): Builder =>
                     $query->with(['eventDay', 'event'])
@@ -237,7 +241,7 @@ class SessionsRelationManager extends RelationManager
             ->defaultSort('display_order')
             ->headerActions([
                 CreateAction::make()
-                    ->label('Add Session / Activity')
+                    ->label('Add Session / Activity')->color('info')
                     ->mutateDataUsing(
                         function (array $data): array {
                             $data['event_id'] =
