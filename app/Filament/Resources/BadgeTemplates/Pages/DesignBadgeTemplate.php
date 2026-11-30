@@ -46,6 +46,16 @@ class DesignBadgeTemplate extends Page
             'print_height_mm' => data_get($config, 'canvas.print_height_mm', 100),
             'background_image_path' => $record->background_image_path,
             'background_color' => $record->background_color ?: '#FFFFFF',
+            'photo_enabled' => (bool) data_get($config, 'participant_photo.enabled', false),
+            'photo_x' => data_get($config, 'participant_photo.x', 20),
+            'photo_y' => data_get($config, 'participant_photo.y', 20),
+            'photo_width' => data_get($config, 'participant_photo.width', 80),
+            'photo_height' => data_get($config, 'participant_photo.height', 80),
+            'photo_shape' => data_get($config, 'participant_photo.shape', 'rectangle'),
+            'photo_fit' => data_get($config, 'participant_photo.fit', 'cover'),
+            'photo_border_color' => data_get($config, 'participant_photo.border_color', '#FFFFFF'),
+            'photo_border_width' => data_get($config, 'participant_photo.border_width', 0),
+            'photo_missing' => data_get($config, 'participant_photo.missing', 'placeholder'),
             'logo_path' => $record->logo_path,
             'logo_enabled' => (bool) data_get($config, 'logo.enabled', false),
             'logo_x' => data_get($config, 'logo.x', 20),
@@ -268,6 +278,25 @@ class DesignBadgeTemplate extends Page
                             TextInput::make('logo_y')->label('Top')->numeric()->integer()->minValue(0)->maxValue(5000)->required()->live(onBlur: true)->suffix('px'),
                             TextInput::make('logo_width')->label('Width')->numeric()->integer()->minValue(1)->maxValue(5000)->required()->live(onBlur: true)->suffix('px'),
                             TextInput::make('logo_height')->label('Height')->numeric()->integer()->minValue(1)->maxValue(5000)->required()->live(onBlur: true)->suffix('px'),
+                        ]),
+                    ]),
+
+                Section::make('Participant Photo')
+                    ->description('Optional photograph from the attendee record. The designer uses a sample placeholder.')
+                    ->visible(fn ($get): bool => $get('render_mode') === 'custom_v1')
+                    ->collapsible()->collapsed()
+                    ->schema([
+                        \Filament\Forms\Components\Toggle::make('photo_enabled')->label('Show participant photo')->default(false)->live(),
+                        Grid::make(2)->visible(fn ($get): bool => (bool) $get('photo_enabled'))->schema([
+                            TextInput::make('photo_x')->label('Left')->numeric()->integer()->minValue(0)->maxValue(5000)->required()->live(onBlur: true)->suffix('px'),
+                            TextInput::make('photo_y')->label('Top')->numeric()->integer()->minValue(0)->maxValue(5000)->required()->live(onBlur: true)->suffix('px'),
+                            TextInput::make('photo_width')->label('Width')->numeric()->integer()->minValue(1)->maxValue(5000)->required()->live(onBlur: true)->suffix('px'),
+                            TextInput::make('photo_height')->label('Height')->numeric()->integer()->minValue(1)->maxValue(5000)->required()->live(onBlur: true)->suffix('px'),
+                            \Filament\Forms\Components\Select::make('photo_shape')->label('Shape')->options(['rectangle' => 'Rectangle', 'rounded' => 'Rounded rectangle', 'circle' => 'Circle'])->required()->in(['rectangle', 'rounded', 'circle'])->live(),
+                            \Filament\Forms\Components\Select::make('photo_fit')->label('Image fit')->options(['cover' => 'Crop to fill', 'contain' => 'Fit inside'])->required()->in(['cover', 'contain'])->live(),
+                            ColorPicker::make('photo_border_color')->label('Border colour')->required()->live(),
+                            TextInput::make('photo_border_width')->label('Border thickness')->numeric()->integer()->minValue(0)->maxValue(50)->required()->live(onBlur: true)->suffix('px'),
+                            \Filament\Forms\Components\Select::make('photo_missing')->label('Missing photo')->options(['placeholder' => 'Show placeholder', 'hidden' => 'Hide photo'])->required()->in(['placeholder', 'hidden'])->live(),
                         ]),
                     ]),
 
@@ -772,6 +801,22 @@ class DesignBadgeTemplate extends Page
             $logoSettings = ['logo' => $logo];
             $logoAttributes = ['logo_path' => $path];
         }
+        $photoSettings = [];
+        if ($mode === 'custom_v1') {
+            $photo = $this->photoConfig(array_replace($this->data ?? [], $data));
+            if ($photo['enabled']) {
+                if ($photo['x'] + $photo['width'] > $width || $photo['y'] + $photo['height'] > $height) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['data.photo_width' => 'The participant photo must fit within the canvas.']);
+                }
+                if ($photo['shape'] === 'circle' && $photo['width'] !== $photo['height']) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['data.photo_height' => 'Circular photos must have equal width and height.']);
+                }
+                if ($photo['border_width'] * 2 >= min($photo['width'], $photo['height'])) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['data.photo_border_width' => 'The border must leave space for the photograph.']);
+                }
+            }
+            $photoSettings = ['participant_photo' => $photo];
+        }
         $customTextSettings = [];
         if ($mode === 'custom_v1') {
             try {
@@ -789,7 +834,7 @@ class DesignBadgeTemplate extends Page
             'background_color' => $data['background_color'],
             'width' => (int) ($data['width'] ?? 420),
             'height' => (int) ($data['height'] ?? 620),
-            'design_config' => array_merge($previous, $fixedConfig, $logoSettings, $customTextSettings, [
+            'design_config' => array_merge($previous, $fixedConfig, $logoSettings, $customTextSettings, $photoSettings, [
                 'render_mode' => $mode,
                 'canvas' => array_merge($previous['canvas'] ?? [], $printSettings, [
                     'width' => (int) ($data['width'] ?? 420),
@@ -827,6 +872,7 @@ class DesignBadgeTemplate extends Page
             'background_preview_url' => $this->resolveArtworkPreviewUrl(
                 $data['background_image_path'] ?? $this->record->background_image_path
             ),
+            'participant_photo' => $this->photoConfig($data),
             'logo' => $this->logoConfig($data),
             'logo_path' => ($path = $this->normalizeFileUploadPath($data['logo_path'] ?? null)) && ($path === $this->record->logo_path || str_starts_with($path, 'badge-template-logos/'.$this->record->getKey().'/')) ? $path : null,
             'background_color' => preg_match('/^#[0-9a-fA-F]{6}$/D', (string) ($data['background_color'] ?? '')) ? $data['background_color'] : '#FFFFFF',
@@ -907,6 +953,22 @@ class DesignBadgeTemplate extends Page
         }
         $this->data['width'] = $width;
         $this->data['height'] = $height;
+    }
+
+    protected function photoConfig(array $data): array
+    {
+        return [
+            'enabled' => ($data['render_mode'] ?? 'legacy') === 'custom_v1' && (bool) ($data['photo_enabled'] ?? false),
+            'x' => max(0, min(5000, (int) ($data['photo_x'] ?? 20))),
+            'y' => max(0, min(5000, (int) ($data['photo_y'] ?? 20))),
+            'width' => max(1, min(5000, (int) ($data['photo_width'] ?? 80))),
+            'height' => max(1, min(5000, (int) ($data['photo_height'] ?? 80))),
+            'shape' => in_array($data['photo_shape'] ?? null, ['rectangle', 'rounded', 'circle'], true) ? $data['photo_shape'] : 'rectangle',
+            'fit' => in_array($data['photo_fit'] ?? null, ['cover', 'contain'], true) ? $data['photo_fit'] : 'cover',
+            'border_color' => preg_match('/^#[0-9a-fA-F]{6}$/D', (string) ($data['photo_border_color'] ?? '')) ? $data['photo_border_color'] : '#FFFFFF',
+            'border_width' => max(0, min(50, (int) ($data['photo_border_width'] ?? 0))),
+            'missing' => ($data['photo_missing'] ?? null) === 'hidden' ? 'hidden' : 'placeholder',
+        ];
     }
 
     protected function logoConfig(array $data): array
