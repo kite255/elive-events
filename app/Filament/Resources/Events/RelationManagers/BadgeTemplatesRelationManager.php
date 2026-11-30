@@ -168,6 +168,40 @@ class BadgeTemplatesRelationManager extends RelationManager
             ]);
     }
 
+    protected function creationFields(): array
+    {
+        return [
+            TextInput::make('name')
+                ->label('Template Name')
+                ->placeholder('e.g. Conference Delegate Badge')
+                ->required()
+                ->maxLength(255)
+                ->columnSpanFull(),
+            Grid::make(['default' => 1, 'sm' => 2])->schema([
+                Select::make('category_id')
+                    ->label('Participant Type')
+                    ->placeholder('All participant types')
+                    ->relationship('category', 'name', modifyQueryUsing: fn ($query) => $query->where('event_id', $this->getOwnerRecord()->id))
+                    ->rule(fn () => \Illuminate\Validation\Rule::exists('attendee_categories', 'id')->where('event_id', $this->getOwnerRecord()->id))
+                    ->searchable()->preload(),
+                Select::make('badge_type_id')
+                    ->label('Badge Type')
+                    ->placeholder('All badge types')
+                    ->relationship('badgeType', 'name', modifyQueryUsing: fn ($query) => $query->where('event_id', $this->getOwnerRecord()->id))
+                    ->rule(fn () => \Illuminate\Validation\Rule::exists('badge_types', 'id')->where('event_id', $this->getOwnerRecord()->id))
+                    ->searchable()->preload(),
+            ])->columnSpanFull(),
+            Grid::make(2)->schema([
+                TextInput::make('width')->label('Width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(420)->required()->suffix('px'),
+                TextInput::make('height')->label('Height')->numeric()->integer()->minValue(100)->maxValue(5000)->default(620)->required()->suffix('px'),
+            ])->columnSpanFull(),
+            Grid::make(['default' => 1, 'sm' => 2])->schema([
+                Toggle::make('is_default')->label('Default Template')->onColor('info')->default(false),
+                Toggle::make('is_active')->label('Active')->onColor('info')->default(true),
+            ])->columnSpanFull(),
+        ];
+    }
+
     public function table(Table $table): Table
     {
         return $table
@@ -222,8 +256,20 @@ class BadgeTemplatesRelationManager extends RelationManager
             ->headerActions([
                 CreateAction::make()
                     ->label('Add Badge Template')->color('info')
+                    ->modalWidth('xl')
+                    ->modalDescription('Create the template, then customize artwork in the Badge Designer. Additional legacy artwork settings remain available under Edit.')
+                    ->modalSubmitActionLabel('Create & Design')
+                    ->createAnother(false)
+                    ->schema(fn (): array => $this->creationFields())
+                    ->successRedirectUrl(fn ($record): string => BadgeTemplateResource::getUrl('design', ['record' => $record]))
                     ->mutateDataUsing(function (array $data): array {
                         $data['event_id'] = $this->getOwnerRecord()->id;
+                        $data += [
+                            'background_color' => '#F8FAFC', 'header_color' => '#161943',
+                            'accent_color' => '#F99A12', 'text_color' => '#0B1F3A', 'footer_color' => '#0B1F3A',
+                            'show_category' => true, 'show_badge_type' => true, 'show_badge_number' => true,
+                            'show_organization' => true, 'show_position' => true,
+                        ];
 
                         return $data;
                     })
