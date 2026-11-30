@@ -534,11 +534,12 @@ class AttendeesTable
                                     ->success()
                                     ->send();
                             } catch (Throwable $e) {
+                                report($e);
                                 self::markBadgeFailed($record);
 
                                 Notification::make()
                                     ->title('Badge generation failed')
-                                    ->body($e->getMessage())
+                                    ->body('Unable to generate the badge. Please try again or contact your system administrator.')
                                     ->danger()
                                     ->send();
                             }

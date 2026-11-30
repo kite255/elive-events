@@ -51,6 +51,13 @@ return [
             'driver' => 'local',
             'root' => storage_path('app/private/badges'),
             'visibility' => 'private',
+            'directory_visibility' => 'private',
+            // PHP-FPM and root-run queue workers share the www-data group.
+            // Retain group inheritance on newly created private directories.
+            'permissions' => [
+                'file' => ['public' => 0644, 'private' => 0660],
+                'dir' => ['public' => 0755, 'private' => 02770],
+            ],
             'throw' => true,
         ],
 

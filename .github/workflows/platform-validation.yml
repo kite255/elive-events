@@ -2,9 +2,9 @@ name: Platform validation
 
 on:
   push:
-    branches: [feature/platform-ui-redesign]
+    branches: [feature/platform-ui-redesign, test/badge-designer-browser, feature/badge-custom-text, feature/badge-participant-photo]
   pull_request:
-    branches: [feature/platform-ui-redesign]
+    branches: [feature/platform-ui-redesign, recovery/badge-designer-local]
   workflow_dispatch:
 
 permissions:
@@ -48,7 +48,7 @@ jobs:
       - name: Install rendering dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y librsvg2-bin poppler-utils
+          sudo apt-get install -y librsvg2-bin poppler-utils zbar-tools
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Prepare test environment
@@ -61,6 +61,8 @@ jobs:
         run: |
           npm ci
           npm run build
+      - name: Run Badge Designer frontend regression tests
+        run: node --test tests/Frontend/BadgeDesignerState.test.cjs
       - name: Compile Blade templates
         run: php artisan view:cache
       - name: Run Laravel regression tests

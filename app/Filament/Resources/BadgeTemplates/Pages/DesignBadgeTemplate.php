@@ -5,7 +5,9 @@ namespace App\Filament\Resources\BadgeTemplates\Pages;
 use App\Filament\Resources\BadgeTemplates\BadgeTemplateResource;
 use App\Filament\Resources\Events\EventResource;
 use App\Models\BadgeTemplate;
+use App\Services\BadgeCustomTextConfig;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\ColorPicker;
 use Filament\Forms\Components\FileUpload;
@@ -38,11 +40,22 @@ class DesignBadgeTemplate extends Page
 
         $data = [
             'render_mode' => data_get($record->design_config, 'render_mode', ! $hasSavedDesign && in_array($setupSource, ['upload', 'blank'], true) ? 'custom_v1' : 'legacy'),
+            'custom_texts' => array_values((array) data_get($config, 'custom_texts', [])),
             'match_artwork_size' => ! $hasSavedDesign && $setupSource === 'upload',
             'print_width_mm' => data_get($config, 'canvas.print_width_mm', 80),
             'print_height_mm' => data_get($config, 'canvas.print_height_mm', 100),
             'background_image_path' => $record->background_image_path,
             'background_color' => $record->background_color ?: '#FFFFFF',
+            'photo_enabled' => (bool) data_get($config, 'participant_photo.enabled', false),
+            'photo_x' => data_get($config, 'participant_photo.x', 20),
+            'photo_y' => data_get($config, 'participant_photo.y', 20),
+            'photo_width' => data_get($config, 'participant_photo.width', 80),
+            'photo_height' => data_get($config, 'participant_photo.height', 80),
+            'photo_shape' => data_get($config, 'participant_photo.shape', 'rectangle'),
+            'photo_fit' => data_get($config, 'participant_photo.fit', 'cover'),
+            'photo_border_color' => data_get($config, 'participant_photo.border_color', '#FFFFFF'),
+            'photo_border_width' => data_get($config, 'participant_photo.border_width', 0),
+            'photo_missing' => data_get($config, 'participant_photo.missing', 'placeholder'),
             'logo_path' => $record->logo_path,
             'logo_enabled' => (bool) data_get($config, 'logo.enabled', false),
             'logo_x' => data_get($config, 'logo.x', 20),
@@ -52,7 +65,11 @@ class DesignBadgeTemplate extends Page
             'width' => data_get($config, 'canvas.width', $record->width ?? 420),
             'height' => data_get($config, 'canvas.height', $record->height ?? 620),
 
-            'enabled_elements' => $this->resolveEnabledElements($config),
+            'enabled_elements' => ! $hasSavedDesign
+                && in_array($setupSource, ['upload', 'blank'], true)
+                && ! array_key_exists('enabled_elements', $config)
+                ? ['name', 'category', 'qr_code']
+                : $this->resolveEnabledElements($config),
 
             'name_font_family' => data_get($config, 'name.font_family', 'Bebas Neue'),
             'name_font_weight' => in_array((string) data_get($config, 'name.font_weight'), ['400', '500', '700', '800', '900'], true) ? (string) data_get($config, 'name.font_weight') : '700',
@@ -140,23 +157,23 @@ class DesignBadgeTemplate extends Page
         return $schema
             ->statePath('data')
             ->components([
-                Hidden::make('name_x')->default(210),
-                Hidden::make('name_y')->default(250),
-                Hidden::make('category_x')->default(210),
-                Hidden::make('category_y')->default(315),
-                Hidden::make('organization_x')->default(210),
-                Hidden::make('organization_y')->default(360),
-                Hidden::make('position_x')->default(210),
-                Hidden::make('position_y')->default(385),
-                Hidden::make('badge_number_x')->default(210),
-                Hidden::make('badge_number_y')->default(420),
-                Hidden::make('badge_type_x')->default(210),
-                Hidden::make('badge_type_y')->default(210),
+
+
+
+
+
+
+
+
+
+
+
+
                 Hidden::make('qr_code_x')->default(150),
                 Hidden::make('qr_code_y')->default(465),
 
                 Section::make('Canvas Settings')
-                    ->description('Set artwork and canvas dimensions.')
+                    ->description('Artwork and dimensions.')
                     ->collapsible()
                     ->schema([
                         ColorPicker::make('background_color')
@@ -164,16 +181,22 @@ class DesignBadgeTemplate extends Page
                             ->required()
                             ->rule('regex:/^#[0-9a-fA-F]{6}$/')
                             ->live()
-                            ->helperText('Visible when no background image is uploaded.'),
+                            ->helperText('Used without artwork.'),
                         \Filament\Forms\Components\Toggle::make('match_artwork_size')
                             ->label('Match canvas to uploaded artwork')
-                            ->helperText('Automatically use the image dimensions on upload. Existing element positions will scale to fit.')
+                            ->helperText('Resize canvas and elements to match artwork.')
                             ->default(false)->live()->dehydrated(false)->onColor('info'),
                         FileUpload::make('background_image_path')
                             ->label('Upload Badge Artwork')
                             ->disk('public')
                             ->directory(fn (): string => 'badge-template-backgrounds/'.$this->record->getKey())
-                            ->preventFilePathTampering()
+                            ->preventFilePathTampering(false)
+                            ->rule(fn () => function (string $attribute, mixed $value, \Closure $fail): void {
+                                $path = $this->normalizeFileUploadPath($value);
+                                if ($path && ! $this->isAllowedArtworkPath($path)) {
+                                    $fail('Select artwork uploaded for this template.');
+                                }
+                            })
                             ->live()
                             ->afterStateUpdated(fn ($state) => $this->detectArtworkDimensions($state))
                             ->image()
@@ -185,17 +208,12 @@ class DesignBadgeTemplate extends Page
                             ])
                             ->maxSize(5120)
                             ->previewable(true)
-                            ->imagePreviewHeight('100')
+                            ->imagePreviewHeight('70')
                             ->downloadable()
                             ->openable()
                             ->preserveFilenames(false)
                             ->helperText(fn ($get): string => 'Match the artwork to the current canvas: '.(int) $get('width').' × '.(int) $get('height').' px.'),
 
-                        \Filament\Forms\Components\Select::make('render_mode')
-                            ->label('Rendering mode')
-                            ->options(['legacy' => 'Legacy (preserve existing output)', 'custom_v1' => 'Custom (use saved positions)'])
-                            ->default('legacy')->required()->in(['legacy', 'custom_v1'])->live()
-                            ->helperText('Legacy output remains 80 × 100 mm with fixed rendering positions. Custom mode uses the saved design. Preview before regenerating.'),
                         Grid::make(2)->schema([
                             TextInput::make('width')
                                 ->label('Canvas width')
@@ -213,12 +231,48 @@ class DesignBadgeTemplate extends Page
                         ]),
                     ]),
 
-                Section::make('Logo')
+                Section::make('Element Library')
+
+                    ->schema([
+                        CheckboxList::make('enabled_elements')->live()
+                            ->hiddenLabel()
+                            ->options([
+                                'name' => 'Attendee Name',
+                                'category' => 'Participant Type',
+                                'organization' => 'Organization',
+                                'position' => 'Position / Title',
+                                'qr_code' => 'QR Code',
+                                'badge_number' => 'Badge Number',
+                                'badge_type' => 'Badge Type',
+                            ])
+                            ->columns(2)
+                            ->bulkToggleable()
+                            ->default(['name', 'category', 'qr_code'])
+                            ->helperText('Select an element on the canvas to edit its properties.')
+                            ->extraAttributes(['class' => 'elive-element-library']),
+                        \Filament\Forms\Components\Toggle::make('logo_enabled')
+                            ->label('Logo')
+                            ->live()->default(false)->onColor('info')
+                            ->visible(fn ($get): bool => $get('render_mode') === 'custom_v1'),
+                    ])
+                    ->collapsible(),
+
+                Section::make('Advanced Settings')
+                    ->collapsible()
+                    ->collapsed()
+                    ->schema([
+                        \Filament\Forms\Components\Select::make('render_mode')
+                            ->label('Rendering mode')
+                            ->options(['legacy' => 'Legacy (preserve existing output)', 'custom_v1' => 'Custom (use saved positions)'])
+                            ->default('legacy')->required()->in(['legacy', 'custom_v1'])->live()
+                            ->helperText('Legacy output remains 80 × 100 mm with fixed rendering positions. Custom mode uses the saved design. Preview before regenerating.'),
+                    ]),
+
+                Section::make('Logo Properties')
                     ->collapsible()
                     ->collapsed()
                     ->visible(fn ($get): bool => $get('render_mode') === 'custom_v1')
                     ->schema([
-                        \Filament\Forms\Components\Toggle::make('logo_enabled')->label('Show logo')->live()->default(false)->onColor('info'),
                         FileUpload::make('logo_path')->label('Logo Image')
                             ->disk('public')->directory(fn (): string => 'badge-template-logos/'.$this->record->getKey())
                             ->image()->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])
@@ -233,8 +287,40 @@ class DesignBadgeTemplate extends Page
                         ]),
                     ]),
 
+                Section::make('Participant Photo')
+                    ->description('Optional photograph from the attendee record. The designer uses a sample placeholder.')
+                    ->visible(fn ($get): bool => $get('render_mode') === 'custom_v1')
+                    ->collapsible()->collapsed()
+                    ->schema([
+                        \Filament\Forms\Components\Toggle::make('photo_enabled')->label('Show participant photo')->default(false)->live(),
+                        Grid::make(2)->visible(fn ($get): bool => (bool) $get('photo_enabled'))->schema([
+                            TextInput::make('photo_x')->label('Left')->numeric()->integer()->minValue(0)->maxValue(5000)->required()->live(onBlur: true)->suffix('px'),
+                            TextInput::make('photo_y')->label('Top')->numeric()->integer()->minValue(0)->maxValue(5000)->required()->live(onBlur: true)->suffix('px'),
+                            TextInput::make('photo_width')->label('Width')->numeric()->integer()->minValue(1)->maxValue(5000)->required()->live(onBlur: true)->suffix('px')->afterStateUpdated(function ($state, $get, $set): void {
+                                if ($get('photo_shape') === 'circle') {
+                                    $set('photo_height', $state);
+                                }
+                            }),
+                            TextInput::make('photo_height')->label('Height')->numeric()->integer()->minValue(1)->maxValue(5000)->required()->live(onBlur: true)->suffix('px')->afterStateUpdated(function ($state, $get, $set): void {
+                                if ($get('photo_shape') === 'circle') {
+                                    $set('photo_width', $state);
+                                }
+                            }),
+                            \Filament\Forms\Components\Select::make('photo_shape')->label('Shape')->options(['rectangle' => 'Rectangle', 'rounded' => 'Rounded rectangle', 'circle' => 'Circle'])->required()->in(['rectangle', 'rounded', 'circle'])->live()
+                                ->afterStateUpdated(function ($state, $get, $set): void {
+                                    if ($state === 'circle') {
+                                        $set('photo_height', $get('photo_width'));
+                                    }
+                                }),
+                            \Filament\Forms\Components\Select::make('photo_fit')->label('Image fit')->options(['cover' => 'Crop to fill', 'contain' => 'Fit inside'])->required()->in(['cover', 'contain'])->live(),
+                            ColorPicker::make('photo_border_color')->label('Border colour')->required()->live(),
+                            TextInput::make('photo_border_width')->label('Border thickness')->numeric()->integer()->minValue(0)->maxValue(50)->required()->live(onBlur: true)->suffix('px'),
+                            \Filament\Forms\Components\Select::make('photo_missing')->label('Missing photo')->options(['placeholder' => 'Show placeholder', 'hidden' => 'Hide photo'])->required()->in(['placeholder', 'hidden'])->live(),
+                        ]),
+                    ]),
+
                 Section::make('Physical Print Size')
-                    ->description('Custom mode only. Choose the final paper size independently of canvas pixels. Match the canvas aspect ratio for edge-to-edge output; otherwise the PDF will fit the artwork with white margins.')
+                    ->description('Set the final printed badge dimensions.')
                     ->schema([
                         \Filament\Forms\Components\Select::make('print_size_preset')
                             ->label('Print size preset')
@@ -262,46 +348,47 @@ class DesignBadgeTemplate extends Page
                         ]),
                     ])
                     ->visible(fn ($get): bool => $get('render_mode') === 'custom_v1')
-                    ->collapsible(),
-
-                Section::make('Element Library')
-                    ->description('Choose which badge elements should appear on this template. Position them by dragging on the preview.')
-                    ->schema([
-                        CheckboxList::make('enabled_elements')->live()
-                            ->label('Visible Elements')
-                            ->options($this->elementOptions())
-                            ->columns(2)
-                            ->bulkToggleable()
-                            ->default(array_keys($this->elementOptions()))
-                            ->helperText('Uncheck an element to hide it from the badge. You can re-enable it anytime.'),
-                    ])
-                    ->collapsible(),
+                    ->collapsible()->collapsed(),
 
                 Section::make('Selected Element Settings')
-                    ->description('Select an element from the badge preview to edit its style.')
+                    ->description('Select an element on the canvas.')
                     ->schema([])
                     ->extraAttributes([
                         'x-show' => '! selectedKey',
                         'x-cloak' => 'x-cloak',
                     ]),
 
-                Section::make('Attendee Name Settings')
-                    ->description('Style the attendee name. Drag it on the preview to change position.')
+                Section::make('Attendee Name Properties')
                     ->schema([
                         Grid::make(2)->schema([
+
+                            TextInput::make('name_x')
+                                ->label('X position')
+                                ->numeric()->integer()
+                                ->minValue(0)->maxValue(5000)
+                                ->required()->live(onBlur: true)
+                                ->suffix('px'),
+
+                            TextInput::make('name_y')
+                                ->label('Y position')
+                                ->numeric()->integer()
+                                ->minValue(0)->maxValue(5000)
+                                ->required()->live(onBlur: true)
+                                ->suffix('px'),
+
                             TextInput::make('name_font_size')->live(onBlur: true)
-                                ->label('Font Size')
+                                ->label('Font size')
                                 ->numeric()->integer()->minValue(1)->maxValue(500)
                                 ->required(),
 
                             ColorPicker::make('name_color')->live()
-                                ->label('Color'),
-                            \Filament\Forms\Components\Select::make('name_font_family')->live()->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
-                            \Filament\Forms\Components\Select::make('name_font_weight')->live()->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
+                                ->label('Text colour'),
+                            \Filament\Forms\Components\Select::make('name_font_family')->live()->label('Font family')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
+                            \Filament\Forms\Components\Select::make('name_font_weight')->live()->label('Font weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
                             \Filament\Forms\Components\Select::make('name_align')->live()->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
-                            \Filament\Forms\Components\Toggle::make('name_uppercase')->live()->label('Uppercase')->default(true),
-                            TextInput::make('name_max_width')->live(onBlur: true)->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
-                            TextInput::make('name_min_font_size')->live(onBlur: true)->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
+                            \Filament\Forms\Components\Toggle::make('name_uppercase')->live()->label('Uppercase text')->default(true),
+                            TextInput::make('name_max_width')->live(onBlur: true)->label('Max. width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
+                            TextInput::make('name_min_font_size')->live(onBlur: true)->label('Min. font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px')->lte('name_font_size'),
                         ]),
                     ])
                     ->extraAttributes([
@@ -309,23 +396,37 @@ class DesignBadgeTemplate extends Page
                         'x-cloak' => 'x-cloak',
                     ]),
 
-                Section::make('Category Settings')
-                    ->description('Style the category label. Drag it on the preview to change position.')
+                Section::make('Participant Type Properties')
                     ->schema([
-                        Grid::make(3)->schema([
+                        Grid::make(2)->schema([
+
+                            TextInput::make('category_x')
+                                ->label('X position')
+                                ->numeric()->integer()
+                                ->minValue(0)->maxValue(5000)
+                                ->required()->live(onBlur: true)
+                                ->suffix('px'),
+
+                            TextInput::make('category_y')
+                                ->label('Y position')
+                                ->numeric()->integer()
+                                ->minValue(0)->maxValue(5000)
+                                ->required()->live(onBlur: true)
+                                ->suffix('px'),
+
                             TextInput::make('category_font_size')->live(onBlur: true)
-                                ->label('Font Size')
+                                ->label('Font size')
                                 ->numeric()->integer()->minValue(1)->maxValue(500)
                                 ->required(),
 
                             ColorPicker::make('category_color')->live()
-                                ->label('Text Color'),
-                            \Filament\Forms\Components\Select::make('category_font_family')->live()->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
-                            \Filament\Forms\Components\Select::make('category_font_weight')->live()->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
+                                ->label('Text colour'),
+                            \Filament\Forms\Components\Select::make('category_font_family')->live()->label('Font family')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
+                            \Filament\Forms\Components\Select::make('category_font_weight')->live()->label('Font weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
                             \Filament\Forms\Components\Select::make('category_align')->live()->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
-                            \Filament\Forms\Components\Toggle::make('category_uppercase')->live()->label('Uppercase')->default(true),
-                            TextInput::make('category_max_width')->live(onBlur: true)->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
-                            TextInput::make('category_min_font_size')->live(onBlur: true)->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
+                            \Filament\Forms\Components\Toggle::make('category_uppercase')->live()->label('Uppercase text')->default(true),
+                            TextInput::make('category_max_width')->live(onBlur: true)->label('Max. width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
+                            TextInput::make('category_min_font_size')->live(onBlur: true)->label('Min. font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px')->lte('category_font_size'),
 
                             ColorPicker::make('category_background')->live()
                                 ->label('Background'),
@@ -336,23 +437,37 @@ class DesignBadgeTemplate extends Page
                         'x-cloak' => 'x-cloak',
                     ]),
 
-                Section::make('Organization Settings')
-                    ->description('Style the organization name. Drag it on the preview to change position.')
+                Section::make('Organization Properties')
                     ->schema([
                         Grid::make(2)->schema([
+
+                            TextInput::make('organization_x')
+                                ->label('X position')
+                                ->numeric()->integer()
+                                ->minValue(0)->maxValue(5000)
+                                ->required()->live(onBlur: true)
+                                ->suffix('px'),
+
+                            TextInput::make('organization_y')
+                                ->label('Y position')
+                                ->numeric()->integer()
+                                ->minValue(0)->maxValue(5000)
+                                ->required()->live(onBlur: true)
+                                ->suffix('px'),
+
                             TextInput::make('organization_font_size')->live(onBlur: true)
-                                ->label('Font Size')
+                                ->label('Font size')
                                 ->numeric()->integer()->minValue(1)->maxValue(500)
                                 ->required(),
 
                             ColorPicker::make('organization_color')->live()
-                                ->label('Color'),
-                            \Filament\Forms\Components\Select::make('organization_font_family')->live()->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
-                            \Filament\Forms\Components\Select::make('organization_font_weight')->live()->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
+                                ->label('Text colour'),
+                            \Filament\Forms\Components\Select::make('organization_font_family')->live()->label('Font family')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
+                            \Filament\Forms\Components\Select::make('organization_font_weight')->live()->label('Font weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
                             \Filament\Forms\Components\Select::make('organization_align')->live()->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
-                            \Filament\Forms\Components\Toggle::make('organization_uppercase')->live()->label('Uppercase')->default(false),
-                            TextInput::make('organization_max_width')->live(onBlur: true)->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
-                            TextInput::make('organization_min_font_size')->live(onBlur: true)->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
+                            \Filament\Forms\Components\Toggle::make('organization_uppercase')->live()->label('Uppercase text')->default(false),
+                            TextInput::make('organization_max_width')->live(onBlur: true)->label('Max. width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
+                            TextInput::make('organization_min_font_size')->live(onBlur: true)->label('Min. font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px')->lte('organization_font_size'),
                         ]),
                     ])
                     ->extraAttributes([
@@ -360,23 +475,37 @@ class DesignBadgeTemplate extends Page
                         'x-cloak' => 'x-cloak',
                     ]),
 
-                Section::make('Position / Title Settings')
-                    ->description('Style the attendee position. Drag it on the preview to change position.')
+                Section::make('Position / Title Properties')
                     ->schema([
                         Grid::make(2)->schema([
+
+                            TextInput::make('position_x')
+                                ->label('X position')
+                                ->numeric()->integer()
+                                ->minValue(0)->maxValue(5000)
+                                ->required()->live(onBlur: true)
+                                ->suffix('px'),
+
+                            TextInput::make('position_y')
+                                ->label('Y position')
+                                ->numeric()->integer()
+                                ->minValue(0)->maxValue(5000)
+                                ->required()->live(onBlur: true)
+                                ->suffix('px'),
+
                             TextInput::make('position_font_size')->live(onBlur: true)
-                                ->label('Font Size')
+                                ->label('Font size')
                                 ->numeric()->integer()->minValue(1)->maxValue(500)
                                 ->required(),
 
                             ColorPicker::make('position_color')->live()
-                                ->label('Color'),
-                            \Filament\Forms\Components\Select::make('position_font_family')->live()->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
-                            \Filament\Forms\Components\Select::make('position_font_weight')->live()->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
+                                ->label('Text colour'),
+                            \Filament\Forms\Components\Select::make('position_font_family')->live()->label('Font family')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
+                            \Filament\Forms\Components\Select::make('position_font_weight')->live()->label('Font weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
                             \Filament\Forms\Components\Select::make('position_align')->live()->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
-                            \Filament\Forms\Components\Toggle::make('position_uppercase')->live()->label('Uppercase')->default(false),
-                            TextInput::make('position_max_width')->live(onBlur: true)->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
-                            TextInput::make('position_min_font_size')->live(onBlur: true)->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
+                            \Filament\Forms\Components\Toggle::make('position_uppercase')->live()->label('Uppercase text')->default(false),
+                            TextInput::make('position_max_width')->live(onBlur: true)->label('Max. width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
+                            TextInput::make('position_min_font_size')->live(onBlur: true)->label('Min. font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px')->lte('position_font_size'),
                         ]),
                     ])
                     ->extraAttributes([
@@ -384,23 +513,37 @@ class DesignBadgeTemplate extends Page
                         'x-cloak' => 'x-cloak',
                     ]),
 
-                Section::make('Badge Number Settings')
-                    ->description('Style the badge number. Drag it on the preview to change position.')
+                Section::make('Badge Number Properties')
                     ->schema([
                         Grid::make(2)->schema([
+
+                            TextInput::make('badge_number_x')
+                                ->label('X position')
+                                ->numeric()->integer()
+                                ->minValue(0)->maxValue(5000)
+                                ->required()->live(onBlur: true)
+                                ->suffix('px'),
+
+                            TextInput::make('badge_number_y')
+                                ->label('Y position')
+                                ->numeric()->integer()
+                                ->minValue(0)->maxValue(5000)
+                                ->required()->live(onBlur: true)
+                                ->suffix('px'),
+
                             TextInput::make('badge_number_font_size')->live(onBlur: true)
-                                ->label('Font Size')
+                                ->label('Font size')
                                 ->numeric()->integer()->minValue(1)->maxValue(500)
                                 ->required(),
 
                             ColorPicker::make('badge_number_color')->live()
-                                ->label('Color'),
-                            \Filament\Forms\Components\Select::make('badge_number_font_family')->live()->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
-                            \Filament\Forms\Components\Select::make('badge_number_font_weight')->live()->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
+                                ->label('Text colour'),
+                            \Filament\Forms\Components\Select::make('badge_number_font_family')->live()->label('Font family')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
+                            \Filament\Forms\Components\Select::make('badge_number_font_weight')->live()->label('Font weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
                             \Filament\Forms\Components\Select::make('badge_number_align')->live()->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
-                            \Filament\Forms\Components\Toggle::make('badge_number_uppercase')->live()->label('Uppercase')->default(false),
-                            TextInput::make('badge_number_max_width')->live(onBlur: true)->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
-                            TextInput::make('badge_number_min_font_size')->live(onBlur: true)->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
+                            \Filament\Forms\Components\Toggle::make('badge_number_uppercase')->live()->label('Uppercase text')->default(false),
+                            TextInput::make('badge_number_max_width')->live(onBlur: true)->label('Max. width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
+                            TextInput::make('badge_number_min_font_size')->live(onBlur: true)->label('Min. font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px')->lte('badge_number_font_size'),
                         ]),
                     ])
                     ->extraAttributes([
@@ -408,28 +551,99 @@ class DesignBadgeTemplate extends Page
                         'x-cloak' => 'x-cloak',
                     ]),
 
-                Section::make('Badge Type Settings')
-                    ->description('Style the badge number. Drag it on the preview to change position.')
+                Section::make('Badge Type Properties')
                     ->schema([
                         Grid::make(2)->schema([
+
+                            TextInput::make('badge_type_x')
+                                ->label('X position')
+                                ->numeric()->integer()
+                                ->minValue(0)->maxValue(5000)
+                                ->required()->live(onBlur: true)
+                                ->suffix('px'),
+
+                            TextInput::make('badge_type_y')
+                                ->label('Y position')
+                                ->numeric()->integer()
+                                ->minValue(0)->maxValue(5000)
+                                ->required()->live(onBlur: true)
+                                ->suffix('px'),
+
                             TextInput::make('badge_type_font_size')->live(onBlur: true)
-                                ->label('Font Size')
+                                ->label('Font size')
                                 ->numeric()->integer()->minValue(1)->maxValue(500)
                                 ->required(),
 
                             ColorPicker::make('badge_type_color')->live()
-                                ->label('Color'),
-                            \Filament\Forms\Components\Select::make('badge_type_font_family')->live()->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
-                            \Filament\Forms\Components\Select::make('badge_type_font_weight')->live()->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
+                                ->label('Text colour'),
+                            \Filament\Forms\Components\Select::make('badge_type_font_family')->live()->label('Font family')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
+                            \Filament\Forms\Components\Select::make('badge_type_font_weight')->live()->label('Font weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
                             \Filament\Forms\Components\Select::make('badge_type_align')->live()->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
-                            \Filament\Forms\Components\Toggle::make('badge_type_uppercase')->live()->label('Uppercase')->default(false),
-                            TextInput::make('badge_type_max_width')->live(onBlur: true)->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
-                            TextInput::make('badge_type_min_font_size')->live(onBlur: true)->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
+                            \Filament\Forms\Components\Toggle::make('badge_type_uppercase')->live()->label('Uppercase text')->default(false),
+                            TextInput::make('badge_type_max_width')->live(onBlur: true)->label('Max. width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
+                            TextInput::make('badge_type_min_font_size')->live(onBlur: true)->label('Min. font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px')->lte('badge_type_font_size'),
                         ]),
                     ])
                     ->extraAttributes([
                         'x-show' => "selectedKey === 'badge_type'",
                         'x-cloak' => 'x-cloak',
+                    ]),
+
+
+                Section::make('Custom text')
+                    ->visible(fn ($get): bool => $get('render_mode') === 'custom_v1')
+                    ->schema([
+                        \Filament\Forms\Components\Repeater::make('custom_texts')
+                            ->label('Text elements')
+                            ->defaultItems(0)
+                            ->maxItems(BadgeCustomTextConfig::MAX_ELEMENTS)
+                            ->addActionLabel('Add custom text')
+                            ->extraItemActions([
+                                Action::make('duplicateCustomText')
+                                    ->label('Duplicate text')
+                                    ->icon('heroicon-o-document-duplicate')
+                                    ->action(function (array $arguments, \Filament\Forms\Components\Repeater $component): void {
+                                        abort_unless(BadgeTemplateResource::canEdit($this->record), 403);
+                                        $items = $component->getState() ?? [];
+                                        if (count($items) >= BadgeCustomTextConfig::MAX_ELEMENTS) {
+                                            Notification::make()->title('Custom text limit reached')->body('A badge can contain up to 20 custom text elements.')->warning()->send();
+
+                                            return;
+                                        }
+                                        $source = $items[$arguments['item'] ?? ''] ?? null;
+                                        if (! is_array($source)) {
+                                            return;
+                                        }
+                                        $id = (string) \Illuminate\Support\Str::uuid();
+                                        $source['id'] = $id;
+                                        $source['x'] = min((int) ($this->data['width'] ?? 420), max(0, (int) ($source['x'] ?? 0) + 12));
+                                        $source['y'] = min((int) ($this->data['height'] ?? 620), max(0, (int) ($source['y'] ?? 0) + 12));
+                                        $items[$id] = $source;
+                                        $component->state($items);
+                                        $component->callAfterStateUpdated();
+                                    }),
+                            ])
+                            ->reorderable(false)
+                            ->collapsible()
+                            ->collapsed()
+                            ->itemLabel(fn (array $state): ?string => $state['text'] ?? 'Custom text')
+                            ->live()
+                            ->schema([
+                                Hidden::make('id')->default(fn (): string => (string) \Illuminate\Support\Str::uuid()),
+                                TextInput::make('text')->required()->maxLength(BadgeCustomTextConfig::MAX_LENGTH)->live(onBlur: true),
+                                Grid::make(2)->schema([
+                                    TextInput::make('x')->label('X position')->numeric()->integer()->minValue(0)->maxValue(5000)->default(50)->required()->live(onBlur: true),
+                                    TextInput::make('y')->label('Y position')->numeric()->integer()->minValue(0)->maxValue(5000)->default(50)->required()->live(onBlur: true),
+                                    TextInput::make('font_size')->numeric()->integer()->minValue(1)->maxValue(500)->default(24)->required()->live(onBlur: true),
+                                    TextInput::make('min_font_size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->lte('font_size')->live(onBlur: true),
+                                    TextInput::make('width')->label('Maximum width')->numeric()->integer()->minValue(1)->maxValue(5000)->default(100)->required()->live(onBlur: true),
+                                    ColorPicker::make('color')->default('#FFFFFF')->required()->live(),
+                                    \Filament\Forms\Components\Select::make('font_family')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->live(),
+                                    \Filament\Forms\Components\Select::make('font_weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->live(),
+                                    \Filament\Forms\Components\Select::make('align')->options(['left' => 'Left', 'center' => 'Centre', 'right' => 'Right'])->default('center')->required()->live(),
+                                    \Filament\Forms\Components\Toggle::make('uppercase')->default(false)->live(),
+                                ]),
+                            ]),
                     ]),
 
                 Section::make('QR Code Settings')
@@ -453,27 +667,6 @@ class DesignBadgeTemplate extends Page
     protected function getHeaderActions(): array
     {
         return [
-            Action::make('add_default_elements')
-                ->label('Add Default Elements')
-                ->icon('heroicon-o-plus-circle')
-                ->color('gray')
-                ->action('addDefaultElements'),
-
-            Action::make('save_design')
-                ->label('Save Design')
-                ->icon('heroicon-o-check-circle')
-                ->color('primary')
-                ->action('saveDesign'),
-
-            Action::make('reset_design')
-                ->label('Reset Layout')
-                ->icon('heroicon-o-arrow-path')
-                ->color('gray')
-                ->requiresConfirmation()
-                ->modalHeading('Reset badge layout?')
-                ->modalDescription('This resets element positions and sizes for the current canvas, and enables all elements. Artwork, colors and print dimensions remain unchanged. Save Design to keep the changes.')
-                ->action('resetDesign'),
-
             Action::make('preview_badge')
                 ->label('Preview Badge')
                 ->icon('heroicon-o-eye')
@@ -482,19 +675,42 @@ class DesignBadgeTemplate extends Page
                     'record' => $this->record,
                 ])),
 
-            Action::make('back_to_event')
-                ->label('Back to Event')
-                ->icon('heroicon-o-arrow-left')
-                ->color('gray')
-                ->visible(fn (): bool => filled($this->record->event_id))
-                ->url(fn (): string => EventResource::getUrl('edit', [
-                    'record' => $this->record->event_id,
-                ])),
+            ActionGroup::make([
+                Action::make('add_default_elements')
+                    ->label('Add Default Elements')
+                    ->icon('heroicon-o-plus-circle')
+                    ->action('addDefaultElements'),
 
-            Action::make('back')
-                ->label('Back to Templates')
+                Action::make('reset_design')
+                    ->label('Reset Layout')
+                    ->icon('heroicon-o-arrow-path')
+                    ->requiresConfirmation()
+                    ->modalHeading('Reset badge layout?')
+                    ->modalDescription('Reset element positions and sizes. Artwork, colors and print dimensions remain unchanged. Save Design to keep the changes.')
+                    ->action('resetDesign'),
+
+                Action::make('back_to_event')
+                    ->label('Back to Event')
+                    ->icon('heroicon-o-arrow-left')
+                    ->visible(fn (): bool => filled($this->record->event_id))
+                    ->url(fn (): string => EventResource::getUrl('edit', [
+                        'record' => $this->record->event_id,
+                    ])),
+
+                Action::make('back')
+                    ->label('Back to Templates')
+                    ->url(BadgeTemplateResource::getUrl('index')),
+            ])
+                ->label('More')
+                ->icon('heroicon-o-ellipsis-horizontal')
                 ->color('gray')
-                ->url(BadgeTemplateResource::getUrl('index')),
+                ->button(),
+
+            Action::make('save_design')
+                ->label('Save Design')
+                ->icon('heroicon-o-check-circle')
+                ->color('primary')
+                ->action('saveDesign'),
         ];
     }
 
@@ -573,6 +789,9 @@ class DesignBadgeTemplate extends Page
         $data = $this->form->getState();
 
         $backgroundImagePath = $this->normalizeFileUploadPath($data['background_image_path'] ?? null);
+        if ($backgroundImagePath && ! $this->isAllowedArtworkPath($backgroundImagePath)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['data.background_image_path' => 'Select artwork uploaded for this template.']);
+        }
         $enabledElements = $this->normalizeEnabledElements($data['enabled_elements'] ?? []);
 
         $previous = $this->record->design_config ?? [];
@@ -604,6 +823,30 @@ class DesignBadgeTemplate extends Page
             $logoSettings = ['logo' => $logo];
             $logoAttributes = ['logo_path' => $path];
         }
+        $photoSettings = [];
+        if ($mode === 'custom_v1') {
+            $photo = $this->photoConfig(array_replace($this->data ?? [], $data));
+            if ($photo['enabled']) {
+                if ($photo['x'] + $photo['width'] > $width || $photo['y'] + $photo['height'] > $height) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['data.photo_width' => 'The participant photo must fit within the canvas.']);
+                }
+                if ($photo['shape'] === 'circle' && $photo['width'] !== $photo['height']) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['data.photo_height' => 'Circular photos must have equal width and height.']);
+                }
+                if ($photo['border_width'] * 2 >= min($photo['width'], $photo['height'])) {
+                    throw \Illuminate\Validation\ValidationException::withMessages(['data.photo_border_width' => 'The border must leave space for the photograph.']);
+                }
+            }
+            $photoSettings = ['participant_photo' => $photo];
+        }
+        $customTextSettings = [];
+        if ($mode === 'custom_v1') {
+            try {
+                $customTextSettings = ['custom_texts' => BadgeCustomTextConfig::validate(array_values($data['custom_texts'] ?? []), $width, $height)];
+            } catch (\Illuminate\Validation\ValidationException $exception) {
+                throw \Illuminate\Validation\ValidationException::withMessages(collect($exception->errors())->mapWithKeys(fn ($messages, $key) => ['data.'.$key => $messages])->all());
+            }
+        }
         $fixedConfig = $this->buildFixedConfig($data, $enabledElements);
         $flexibleElements = $this->buildFlexibleElements($data, $enabledElements);
 
@@ -613,7 +856,7 @@ class DesignBadgeTemplate extends Page
             'background_color' => $data['background_color'],
             'width' => (int) ($data['width'] ?? 420),
             'height' => (int) ($data['height'] ?? 620),
-            'design_config' => array_merge($previous, $fixedConfig, $logoSettings, [
+            'design_config' => array_merge($previous, $fixedConfig, $logoSettings, $customTextSettings, $photoSettings, [
                 'render_mode' => $mode,
                 'canvas' => array_merge($previous['canvas'] ?? [], $printSettings, [
                     'width' => (int) ($data['width'] ?? 420),
@@ -648,12 +891,49 @@ class DesignBadgeTemplate extends Page
             'width' => (int) ($data['width'] ?? 420),
             'height' => (int) ($data['height'] ?? 620),
             'background_image_path' => $backgroundImagePath,
+            'background_preview_url' => $this->resolveArtworkPreviewUrl(
+                $data['background_image_path'] ?? $this->record->background_image_path
+            ),
+            'participant_photo' => $this->photoConfig($data),
             'logo' => $this->logoConfig($data),
             'logo_path' => ($path = $this->normalizeFileUploadPath($data['logo_path'] ?? null)) && ($path === $this->record->logo_path || str_starts_with($path, 'badge-template-logos/'.$this->record->getKey().'/')) ? $path : null,
             'background_color' => preg_match('/^#[0-9a-fA-F]{6}$/D', (string) ($data['background_color'] ?? '')) ? $data['background_color'] : '#FFFFFF',
             'enabled_elements' => $enabledElements,
             'elements' => $this->buildFlexibleElements($data, $enabledElements),
         ]);
+    }
+
+    protected function isAllowedArtworkPath(string $path): bool
+    {
+        if ($path === $this->record->background_image_path) {
+            return true;
+        }
+
+        return str_starts_with($path, 'badge-template-backgrounds/'.$this->record->getKey().'/')
+            && ! str_contains($path, '\\') && ! in_array('..', explode('/', $path), true);
+    }
+
+    protected function resolveArtworkPreviewUrl(mixed $state): ?string
+    {
+        if (is_array($state)) {
+            $state = collect($state)->filter()->first();
+        }
+
+        if ($state instanceof \Livewire\Features\SupportFileUploads\TemporaryUploadedFile) {
+            return $state->temporaryUrl();
+        }
+
+        $path = $this->normalizeFileUploadPath($state);
+
+        if (! $path) {
+            return null;
+        }
+
+        if (! $this->isAllowedArtworkPath($path)) {
+            return null;
+        }
+
+        return asset('storage/'.$path);
     }
 
     protected function detectArtworkDimensions(mixed $state): void
@@ -704,6 +984,22 @@ class DesignBadgeTemplate extends Page
         $this->data['height'] = $height;
     }
 
+    protected function photoConfig(array $data): array
+    {
+        return [
+            'enabled' => ($data['render_mode'] ?? 'legacy') === 'custom_v1' && (bool) ($data['photo_enabled'] ?? false),
+            'x' => max(0, min(5000, (int) ($data['photo_x'] ?? 20))),
+            'y' => max(0, min(5000, (int) ($data['photo_y'] ?? 20))),
+            'width' => max(1, min(5000, (int) ($data['photo_width'] ?? 80))),
+            'height' => max(1, min(5000, (int) ($data['photo_height'] ?? 80))),
+            'shape' => in_array($data['photo_shape'] ?? null, ['rectangle', 'rounded', 'circle'], true) ? $data['photo_shape'] : 'rectangle',
+            'fit' => in_array($data['photo_fit'] ?? null, ['cover', 'contain'], true) ? $data['photo_fit'] : 'cover',
+            'border_color' => preg_match('/^#[0-9a-fA-F]{6}$/D', (string) ($data['photo_border_color'] ?? '')) ? $data['photo_border_color'] : '#FFFFFF',
+            'border_width' => max(0, min(50, (int) ($data['photo_border_width'] ?? 0))),
+            'missing' => ($data['photo_missing'] ?? null) === 'hidden' ? 'hidden' : 'placeholder',
+        ];
+    }
+
     protected function logoConfig(array $data): array
     {
         return [
@@ -744,6 +1040,17 @@ class DesignBadgeTemplate extends Page
                     'size' => (int) data_get($element, 'size', $this->defaultElement($key)['size'] ?? 120),
                     'visible' => (bool) data_get($element, 'visible', true),
                 ];
+            }
+
+            // Custom rendering uses the fixed properties as its canonical layout.
+            // Flexible elements supply missing values only; stale copies must
+            // not override coordinates or typography when reopening a design.
+            if (data_get($config, 'render_mode') === 'custom_v1') {
+                foreach ($fixed as $key => $fallback) {
+                    $config[$key] = array_replace($fallback, (array) ($config[$key] ?? []));
+                }
+
+                return $config;
             }
 
             return array_replace_recursive($config, $fixed);

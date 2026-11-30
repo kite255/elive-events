@@ -292,7 +292,19 @@ class BadgeGenerationService
             |--------------------------------------------------------------------------
             */
 
+            // Never publish badges containing participant photographs to a public disk.
+            if (data_get($layout, 'render_mode') === 'custom_v1'
+                && data_get($layout, 'participant_photo.enabled')
+                && ! config('badges.private_generation')) {
+                throw new RuntimeException('Participant photo badges require private badge storage.');
+            }
             $logoSvg = $this->renderLogoSvg($layout, $width, $height);
+            $photo = BadgeParticipantPhotoRenderer::render($attendee, $layout, $width, $height);
+            $photoSvg = '';
+            if ($photo !== null) {
+                $encoded = base64_encode($photo['bytes']);
+                $photoSvg = "<image x=\"{$photo['x']}\" y=\"{$photo['y']}\" width=\"{$photo['width']}\" height=\"{$photo['height']}\" xlink:href=\"data:image/png;base64,{$encoded}\" />";
+            }
             $svg = <<<SVG
 <svg
     width="{$width}"
@@ -304,6 +316,8 @@ class BadgeGenerationService
 {$backgroundSvg}
 
 {$logoSvg}
+
+{$photoSvg}
 
 {$elementsSvg}
 
@@ -706,6 +720,16 @@ SVG;
             */
 
             $this->compositeLogo($canvas, $layout, $width, $height);
+            $photo = BadgeParticipantPhotoRenderer::render($attendee, $layout, $width, $height);
+            if ($photo !== null) {
+                $tile = new Imagick();
+                try {
+                    $tile->readImageBlob($photo['bytes']);
+                    $canvas->compositeImage($tile, Imagick::COMPOSITE_OVER, $photo['x'], $photo['y']);
+                } finally {
+                    $tile->clear();
+                }
+            }
 
             $enabledElements =
                 data_get(
@@ -890,7 +914,7 @@ SVG;
                 if ($preview) {
                     // Deliberately not a check-in URL or a real attendee token.
                     $qrSvg = (string) QrCode::format('svg')->size(500)->margin(0)
-                        ->generate('eLive Events — SAMPLE PREVIEW ONLY — NOT VALID FOR CHECK-IN');
+                        ->generate('eLive Events - SAMPLE PREVIEW ONLY - NOT VALID FOR CHECK-IN');
                 } else {
                     $qrPath =
                         sprintf(
@@ -1402,7 +1426,7 @@ SVG;
                     $minimumFontSize,
 
                 maxWidth:
-                    $maxWidth,
+                    ($config['designer_category_pill'] ?? false) ? max(100, $maxWidth - 40) : $maxWidth,
             );
 
         /*
@@ -1440,6 +1464,36 @@ SVG;
                 $color
             )
         );
+
+        if (array_key_exists('designer_center_y', $config)) {
+            $metrics = $image->queryFontMetrics($draw, $value);
+            $centerY = (int) $config['designer_center_y'];
+            $y = $centerY + ((float) $metrics['ascender'] + (float) $metrics['descender']) / 2;
+
+            if (($config['designer_category_pill'] ?? false)
+                && preg_match('/^#[0-9a-f]{6}$/i', (string) ($config['background'] ?? ''))) {
+                $textWidth = (float) $metrics['textWidth'];
+                $pillWidth = $textWidth + 40;
+                $pillHeight = $fontSize + 16;
+                $left = match (data_get($config, 'align', 'center')) {
+                    'left' => $x,
+                    'right' => $x - $pillWidth,
+                    default => $x - $pillWidth / 2,
+                };
+                $pill = new ImagickDraw();
+                $pill->setFillColor(new ImagickPixel($config['background']));
+                $pill->setStrokeWidth(0);
+                $pill->roundRectangle($left, $centerY - $pillHeight / 2, $left + $pillWidth,
+                    $centerY + $pillHeight / 2, $pillHeight / 2, $pillHeight / 2);
+                $image->drawImage($pill);
+                $pill->clear();
+                $x += match (data_get($config, 'align', 'center')) {
+                    'left' => 20,
+                    'right' => -20,
+                    default => 0,
+                };
+            }
+        }
 
         $image->annotateImage(
             $draw,
@@ -2244,6 +2298,16 @@ SVG;
             $fields[] = [(string) $value, $config];
         }
 
+        foreach (BadgeCustomTextConfig::validate(
+            data_get($layout, 'custom_texts', []),
+            (int) data_get($layout, 'canvas.width'),
+            (int) data_get($layout, 'canvas.height'),
+        ) as $config) {
+            $config['designer_center_y'] = $config['y'];
+            $config['y'] += (int) round($config['font_size'] * 0.35);
+            $fields[] = [$config['text'], $config];
+        }
+
         return $fields;
     }
 
@@ -2421,8 +2485,48 @@ SVG;
             . "'Liberation Sans Narrow', "
             . 'Arial, sans-serif';
 
-        return <<<SVG
+        $pillSvg = '';
+        if (array_key_exists('designer_center_y', $config)) {
+            $centerY = (int) $config['designer_center_y'];
+            $y = $centerY + $fontSize * 0.35;
+            if (($config['designer_category_pill'] ?? false)
+                && preg_match('/^#[0-9a-f]{6}$/i', (string) ($config['background'] ?? ''))) {
+                // Use the same installed font metrics as the PNG renderer.
+                if (class_exists(Imagick::class)) {
+                    $measureImage = new Imagick();
+                    $measureImage->newImage(1, 1, new ImagickPixel('transparent'));
+                    $measure = new ImagickDraw();
+                    $measure->setFont($this->resolveImagickFontPath($fontFamily, (int) $fontWeight));
+                    $measure->setFontWeight((int) $fontWeight);
+                    $fontSize = $this->fitImagickFontSize($measureImage, $value,
+                        $this->resolveImagickFontPath($fontFamily, (int) $fontWeight),
+                        (int) $fontWeight, $fontSize, $minFontSize, max(100, $maxWidth - 40));
+                    $measure->setFontSize($fontSize);
+                    $metrics = $measureImage->queryFontMetrics($measure, $value);
+                    $textWidth = (float) $metrics['textWidth'];
+                    $y = $centerY + ((float) $metrics['ascender'] + (float) $metrics['descender']) / 2;
+                    $measure->clear();
+                    $measureImage->clear();
+                } else {
+                    $textWidth = min($maxWidth, mb_strlen($value) * $fontSize * 0.6);
+                }
+                $pillWidth = $textWidth + 40;
+                $pillHeight = $fontSize + 16;
+                $left = match ($align) {
+                    'left' => $x,
+                    'right' => $x - $pillWidth,
+                    default => $x - $pillWidth / 2,
+                };
+                $top = $centerY - $pillHeight / 2;
+                $radius = $pillHeight / 2;
+                $background = e($config['background']);
+                $pillSvg = "<rect x=\"{$left}\" y=\"{$top}\" width=\"{$pillWidth}\" height=\"{$pillHeight}\" rx=\"{$radius}\" fill=\"{$background}\" />";
+                $x += match ($align) { 'left' => 20, 'right' => -20, default => 0 };
+            }
+        }
 
+        return <<<SVG
+    {$pillSvg}
     <text
         x="{$x}"
         y="{$y}"
@@ -2701,7 +2805,11 @@ SVG;
             foreach (['name', 'category', 'organization', 'position', 'badge_number', 'badge_type'] as $key) {
                 $config = (array) data_get($layout, $key, []);
                 $fontSize = max(1, (int) ($config['font_size'] ?? 14));
-                $config['y'] = (int) ($config['y'] ?? 0) + (int) round($fontSize * 0.35);
+                $config['designer_center_y'] = (int) ($config['y'] ?? 0);
+                $config['y'] = $config['designer_center_y'] + (int) round($fontSize * 0.35);
+                if ($key === 'category') {
+                    $config['designer_category_pill'] = true;
+                }
                 $config['width'] = max(100, (int) ($config['width'] ?? ($width - 40)));
                 $config['min_font_size'] = min($fontSize, (int) ($config['min_font_size'] ?? max(1, (int) round($fontSize * 0.6))));
                 data_set($layout, $key, $config);
