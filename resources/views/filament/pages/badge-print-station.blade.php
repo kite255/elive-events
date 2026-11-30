@@ -881,12 +881,12 @@
                                             min="1"
                                             max="100"
                                             class="elive-input"
-                                            wire:model="printCopies.{{ $selectedAttendee->
-                                        @error("printCopies.{$selectedAttendee->id}")
-                                            <span class="elive-error">{{ $message }}</span>
-                                        @enderrorid }}"
+                                            wire:model="printCopies.{{ $selectedAttendee->id }}"
                                             placeholder="1"
                                         >
+                                        @error("printCopies.{$selectedAttendee->id}")
+                                            <span class="elive-error">{{ $message }}</span>
+                                        @enderror
                                     </div>
 
                                     <div class="elive-form-group">
@@ -894,12 +894,12 @@
                                         <input
                                             type="text"
                                             class="elive-input"
-                                            wire:model="printerNames.{{ $selectedAttendee->
-                                        @error("printerNames.{$selectedAttendee->id}")
-                                            <span class="elive-error">{{ $message }}</span>
-                                        @enderrorid }}"
+                                            wire:model="printerNames.{{ $selectedAttendee->id }}"
                                             placeholder="Example: Zebra ZD421"
                                         >
+                                        @error("printerNames.{$selectedAttendee->id}")
+                                            <span class="elive-error">{{ $message }}</span>
+                                        @enderror
                                     </div>
 
                                     @if ($selectedIsReprint)
