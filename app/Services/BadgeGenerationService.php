@@ -1402,7 +1402,7 @@ SVG;
                     $minimumFontSize,
 
                 maxWidth:
-                    $maxWidth,
+                    ($config['designer_category_pill'] ?? false) ? max(100, $maxWidth - 40) : $maxWidth,
             );
 
         /*
@@ -1440,6 +1440,36 @@ SVG;
                 $color
             )
         );
+
+        if (array_key_exists('designer_center_y', $config)) {
+            $metrics = $image->queryFontMetrics($draw, $value);
+            $centerY = (int) $config['designer_center_y'];
+            $y = $centerY + ((float) $metrics['ascender'] + (float) $metrics['descender']) / 2;
+
+            if (($config['designer_category_pill'] ?? false)
+                && preg_match('/^#[0-9a-f]{6}$/i', (string) ($config['background'] ?? ''))) {
+                $textWidth = (float) $metrics['textWidth'];
+                $pillWidth = $textWidth + 40;
+                $pillHeight = $fontSize + 16;
+                $left = match (data_get($config, 'align', 'center')) {
+                    'left' => $x,
+                    'right' => $x - $pillWidth,
+                    default => $x - $pillWidth / 2,
+                };
+                $pill = new ImagickDraw();
+                $pill->setFillColor(new ImagickPixel($config['background']));
+                $pill->setStrokeWidth(0);
+                $pill->roundRectangle($left, $centerY - $pillHeight / 2, $left + $pillWidth,
+                    $centerY + $pillHeight / 2, $pillHeight / 2, $pillHeight / 2);
+                $image->drawImage($pill);
+                $pill->clear();
+                $x += match (data_get($config, 'align', 'center')) {
+                    'left' => 20,
+                    'right' => -20,
+                    default => 0,
+                };
+            }
+        }
 
         $image->annotateImage(
             $draw,
@@ -2421,8 +2451,48 @@ SVG;
             . "'Liberation Sans Narrow', "
             . 'Arial, sans-serif';
 
-        return <<<SVG
+        $pillSvg = '';
+        if (array_key_exists('designer_center_y', $config)) {
+            $centerY = (int) $config['designer_center_y'];
+            $y = $centerY + $fontSize * 0.35;
+            if (($config['designer_category_pill'] ?? false)
+                && preg_match('/^#[0-9a-f]{6}$/i', (string) ($config['background'] ?? ''))) {
+                // Use the same installed font metrics as the PNG renderer.
+                if (class_exists(Imagick::class)) {
+                    $measureImage = new Imagick();
+                    $measureImage->newImage(1, 1, new ImagickPixel('transparent'));
+                    $measure = new ImagickDraw();
+                    $measure->setFont($this->resolveImagickFontPath($fontFamily, (int) $fontWeight));
+                    $measure->setFontWeight((int) $fontWeight);
+                    $fontSize = $this->fitImagickFontSize($measureImage, $value,
+                        $this->resolveImagickFontPath($fontFamily, (int) $fontWeight),
+                        (int) $fontWeight, $fontSize, $minFontSize, max(100, $maxWidth - 40));
+                    $measure->setFontSize($fontSize);
+                    $metrics = $measureImage->queryFontMetrics($measure, $value);
+                    $textWidth = (float) $metrics['textWidth'];
+                    $y = $centerY + ((float) $metrics['ascender'] + (float) $metrics['descender']) / 2;
+                    $measure->clear();
+                    $measureImage->clear();
+                } else {
+                    $textWidth = min($maxWidth, mb_strlen($value) * $fontSize * 0.6);
+                }
+                $pillWidth = $textWidth + 40;
+                $pillHeight = $fontSize + 16;
+                $left = match ($align) {
+                    'left' => $x,
+                    'right' => $x - $pillWidth,
+                    default => $x - $pillWidth / 2,
+                };
+                $top = $centerY - $pillHeight / 2;
+                $radius = $pillHeight / 2;
+                $background = e($config['background']);
+                $pillSvg = "<rect x=\"{$left}\" y=\"{$top}\" width=\"{$pillWidth}\" height=\"{$pillHeight}\" rx=\"{$radius}\" fill=\"{$background}\" />";
+                $x += match ($align) { 'left' => 20, 'right' => -20, default => 0 };
+            }
+        }
 
+        return <<<SVG
+    {$pillSvg}
     <text
         x="{$x}"
         y="{$y}"
@@ -2701,7 +2771,11 @@ SVG;
             foreach (['name', 'category', 'organization', 'position', 'badge_number', 'badge_type'] as $key) {
                 $config = (array) data_get($layout, $key, []);
                 $fontSize = max(1, (int) ($config['font_size'] ?? 14));
-                $config['y'] = (int) ($config['y'] ?? 0) + (int) round($fontSize * 0.35);
+                $config['designer_center_y'] = (int) ($config['y'] ?? 0);
+                $config['y'] = $config['designer_center_y'] + (int) round($fontSize * 0.35);
+                if ($key === 'category') {
+                    $config['designer_category_pill'] = true;
+                }
                 $config['width'] = max(100, (int) ($config['width'] ?? ($width - 40)));
                 $config['min_font_size'] = min($fontSize, (int) ($config['min_font_size'] ?? max(1, (int) round($fontSize * 0.6))));
                 data_set($layout, $key, $config);
