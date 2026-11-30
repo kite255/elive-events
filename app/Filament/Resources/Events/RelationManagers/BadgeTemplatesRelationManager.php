@@ -57,11 +57,11 @@ class BadgeTemplatesRelationManager extends RelationManager
                         Grid::make(2)
                             ->schema([
                                 Select::make('category_id')
-                                    ->label('Category')
+                                    ->label('Participant Type')
                                     ->relationship('category', 'name')
                                     ->searchable()
                                     ->preload()
-                                    ->helperText('Optional. Leave empty for all categories.'),
+                                    ->helperText('Optional. Leave empty for all participant types.'),
 
                                 Select::make('badge_type_id')
                                     ->label('Badge Type')
@@ -193,16 +193,15 @@ class BadgeTemplatesRelationManager extends RelationManager
                     ->placeholder('All')
                     ->sortable(),
 
-                TextColumn::make('width')
-                    ->label('Width'),
-
-                TextColumn::make('height')
-                    ->label('Height'),
+                TextColumn::make('size')
+                    ->label('Size')
+                    ->getStateUsing(fn ($record): string => $record->width.' × '.$record->height.' px'),
 
                 IconColumn::make('background_image_path')
                     ->label('Background')
                     ->boolean()
-                    ->getStateUsing(fn ($record): bool => filled($record->background_image_path)),
+                    ->getStateUsing(fn ($record): bool => filled($record->background_image_path))
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 IconColumn::make('is_default')
                     ->label('Default')
@@ -255,10 +254,12 @@ class BadgeTemplatesRelationManager extends RelationManager
                         ])),
 
                     Action::make('create_default_elements')
-                        ->label('Create Default Elements')
+                        ->label('Reset Default Elements')
                         ->icon('heroicon-o-squares-plus')
-                        ->color('gray')
+                        ->color('warning')
                         ->requiresConfirmation()
+                        ->modalHeading('Reset badge design elements?')
+                        ->modalDescription('This replaces all existing design elements with the default layout. Custom positions and styling will be lost.')
                         ->action(function ($record): void {
                             $this->createDefaultElements($record, true);
 
