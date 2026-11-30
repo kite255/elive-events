@@ -65,7 +65,9 @@ class EventWorkspaceNavigation
 
         $links = collect(EventWorkspace::linksFor($event))->keyBy('label');
         $groupIcons = [
-            'Event management' => 'heroicon-o-users',
+            'Participants' => 'heroicon-o-users',
+            'Programme' => 'heroicon-o-calendar-days',
+            'Badges' => 'heroicon-o-identification',
             'Ticketing' => 'heroicon-o-ticket',
             'Operations' => 'heroicon-o-qr-code',
             'Merchandise' => 'heroicon-o-shopping-bag',
@@ -75,9 +77,11 @@ class EventWorkspaceNavigation
         ];
 
         foreach ([
-            'Event management' => ['Registration', 'Attendees', 'Event days', 'Programme'],
+            'Participants' => ['Attendees', 'Participant Types', 'Registration'],
+            'Programme' => ['Event days', 'Programme'],
             'Ticketing' => ['Ticket types', 'Ticket templates', 'Ticket orders'],
-            'Operations' => ['Check-in station', 'Badge templates', 'Badge types', 'Badge Management', 'Badge printing', 'Certificates', 'Communications'],
+            'Operations' => ['Check-in station', 'Communications', 'Certificates'],
+            'Badges' => ['Badge Management', 'Badge types', 'Badge templates', 'Badge printing'],
             'Merchandise' => ['Merchandise products', 'Attendee merchandise', 'Shop products', 'Shop orders'],
             'Finance' => ['Finance overview', 'Financial audit'],
             'Reports' => ['Event performance', 'Attendee report', 'Attendance dashboard', 'Attendance report', 'Ticket sales report', 'Merchandise sales report'],
