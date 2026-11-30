@@ -2,7 +2,7 @@ name: Badge Designer browser acceptance
 
 on:
   push:
-    branches: [test/badge-designer-browser]
+    branches: [test/badge-designer-browser, feature/badge-custom-text]
   pull_request:
     branches: [recovery/badge-designer-local]
   workflow_dispatch:
