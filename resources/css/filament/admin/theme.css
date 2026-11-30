@@ -1056,3 +1056,47 @@
         outline-color: #7dd3fc;
     }
 }
+
+
+/* Designer chrome only: never style the artwork or draggable elements. */
+.fi-page .elive-designer-shell .elive-preview-card {
+    background: var(--elive-surface);
+    border-color: var(--elive-border);
+    border-radius: var(--elive-radius-card);
+    box-shadow: var(--elive-shadow-card);
+}
+.fi-page .elive-designer-shell .elive-preview-title {
+    font-size: 1rem;
+    line-height: 1.4;
+    font-weight: 600;
+    color: inherit;
+}
+.fi-page .elive-designer-shell .elive-preview-description {
+    color: var(--elive-muted);
+}
+.fi-page .elive-designer-shell :is(.elive-preview-size, .elive-selected-muted) {
+    background: var(--elive-bg);
+    color: var(--elive-muted);
+    border-color: var(--elive-border);
+}
+.fi-page .elive-designer-shell .elive-preview-header {
+    flex-wrap: wrap;
+}
+.dark .fi-page .elive-designer-shell .elive-preview-help {
+    background: #19354b;
+    border-color: #34536a;
+    color: #bae6fd;
+}
+.dark .fi-page .elive-designer-shell .elive-preview-kicker {
+    background: #19354b;
+    color: #7dd3fc;
+}
+/* The draft editors expose a named canvas ref. Match their surrounding
+   workspace only, leaving the canvas size and preview colors untouched. */
+.fi-page div.space-y-4:has(> .grid > div > div > [x-ref="canvas"]) > .flex > .flex {
+    flex-wrap: wrap;
+}
+.fi-page div.space-y-4:has(> .grid > div > div > [x-ref="canvas"]) > p.text-gray-500,
+.fi-page div.space-y-4:has(> .grid > div > div > [x-ref="canvas"]) > .flex p.text-gray-500 {
+    color: var(--elive-muted);
+}
