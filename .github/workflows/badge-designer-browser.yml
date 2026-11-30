@@ -22,7 +22,8 @@ jobs:
       APP_URL: http://127.0.0.1:8000
       DB_CONNECTION: sqlite
       DB_URL: ''
-      CACHE_STORE: array
+      # Filament 5.11 notification mailbox must survive separate HTTP requests.
+      CACHE_STORE: file
       SESSION_DRIVER: file
       QUEUE_CONNECTION: sync
       MAIL_MAILER: array
@@ -63,6 +64,7 @@ jobs:
       - name: Run badge preview and frontend regressions
         env:
           APP_ENV: testing
+          CACHE_STORE: array
         run: |
           php artisan test --filter=BadgePreviewPngTest
           node --test tests/Frontend/BadgeDesignerState.test.cjs
