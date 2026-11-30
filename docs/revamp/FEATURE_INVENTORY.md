@@ -18,3 +18,11 @@ Source: complete recursive tree at baseline 86185e6; selected files reviewed in 
 | Photo Frames | No dedicated named files found in baseline tree | Confirm source absence; proposed module |
 | Monitoring | config/backup.php, Docker configuration, finance-validation CI | Live health, recovery and CI scope |
 Counts: 29 Filament page files, 27 resource classes, 52 model files, 70 service files, 135 migration files, 194 test directory files, 8 job files, 2 policy files. No files under resources/views/components/ at baseline; reusable patterns may exist elsewhere.
+
+## Participant Photo — feature branch checkpoint
+| Feature | Implementation and status |
+|---|---|
+| Optional attendee photo | Private storage, authorized upload/replace/remove/preview; service security tests passed at 26cb11a; actual UI acceptance pending |
+| Badge photo element | Optional custom-mode configuration, shape, fitting, border, missing-photo behavior, drag and resize; photo-specific browser extension at 2135022 pending result |
+| Badge outputs | Shared GD photo tile in SVG/PNG, PDF from PNG; regression passed at 58884c1 and 26cb11a; visual and physical acceptance pending |
+| Security | Scoped paths, bounded uploads, JPEG re-encoding, private badge generation prerequisite; staging configuration/delivery validation pending |
