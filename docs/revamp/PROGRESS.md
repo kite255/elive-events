@@ -43,3 +43,10 @@ Documentation-only initial phase. No business logic, migrations, deployments or 
 - Frontend build completed successfully.
 - Creato Display runtime font availability requires verification.
 - Pending: visual rendering parity, QR scanning and physical print validation.
+
+### 2026-11-30 — Badge Designer recovery and cloud validation
+- Recovery branch `recovery/badge-designer-local` contains the compact designer, Livewire/Alpine synchronization, numeric positioning, typography, sample name fitting, QR controls and Element Library/Logo Properties changes. Recovery commit 514627bf974845d192eb68d98699327f2a4697a2; draft PR #216 targets `feature/platform-ui-redesign`.
+- GitHub Actions Platform validation #118 (46458912459) passed for the recovery commit: full Laravel suite 970 passed, 7 skipped, 4585 assertions; PostgreSQL targeted suite 15 passed, 39 assertions; PostgreSQL concurrency suite 2 passed, 15 assertions. PHP syntax, Vite build and Blade compilation passed. These are separate test runs; skipped tests remain open.
+- User-reported local frontend state tests: 12 passed before the latest library changes. CI commit a205a750cbcc637db1d7cbb4b168dd5c8513d9f9 adds the explicit Node frontend regression step. Run #119 started; final results not yet verified at this checkpoint.
+- No new migrations or changes to badge generation service in the recovery diff. Browser verification of selection, field synchronization, dragging, artwork, logo, QR resizing, saved templates, new-template defaults, light/dark modes and actual rendered/printed output remains required. Do not treat isolated JavaScript tests as browser integration coverage.
+- Phase 3 remains open. Custom Text and Participant Photo are approved follow-up scope, not implemented. Do not merge PR #216 until latest CI and browser acceptance are reviewed. No staging or production deployment performed.
