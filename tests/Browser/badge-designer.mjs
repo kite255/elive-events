@@ -9,7 +9,11 @@ const page = await browser.newPage({ viewport: { width: 1600, height: 1050 } });
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 const element = key => page.locator('[wire\\:key="badge-designer-element-' + key + '"]');
-const field = key => page.locator('input[id="data.' + key + '"]');
+const field = key => page.locator('input').filter({ visible: true }).and(page.locator('input[id="data.' + key + '"], input[id$=".data.' + key + '"], input[id$=".' + key + '"]'));
+async function select(key) {
+    await element(key).click();
+    await until(async () => await element(key).evaluate(el => el.classList.contains('is-selected')), 'Canvas selection did not activate: ' + key);
+}
 async function until(fn, message) {
     const deadline = Date.now() + 15000;
     do {
@@ -32,27 +36,27 @@ try {
     await page.locator('button[type=submit]').click();
     await page.waitForURL(url);
     await element('name').waitFor({ state: 'visible' });
-    await element('name').click();
+    await select('name');
     await field('name_x').waitFor({ state: 'visible' });
     await edit('name_x', 180);
     await left('name', 180);
     await edit('name_font_size', 36);
     await until(async () => await element('name').evaluate(el => parseFloat(getComputedStyle(el).fontSize)) === 36, 'Font size did not update');
-    await element('category').click();
+    await select('category');
     await field('category_x').waitFor({ state: 'visible' });
     assert.equal(await field('category_x').inputValue(), '210');
-    await element('name').click();
+    await select('name');
     await field('name_x').waitFor({ state: 'visible' });
     assert.equal(await field('name_x').inputValue(), '180');
     console.log('PASS: login, selection, independent text properties and numeric positioning');
 
-    await element('qr_code').click();
+    await select('qr_code');
     await field('qr_code_size').waitFor({ state: 'visible' });
     await edit('qr_code_size', 100);
     await until(async () => await element('qr_code').evaluate(el => el.style.width) === '100px', 'QR width did not update');
     console.log('PASS: numeric QR resize');
 
-    await element('name').click();
+    await select('name');
     const before = Number(await field('name_x').inputValue());
     const rect = await element('name').boundingBox();
     assert.ok(rect);
@@ -65,16 +69,22 @@ try {
     await page.getByRole('button', { name: 'Save Design', exact: true }).click();
     await page.getByText('Badge design saved', { exact: true }).waitFor({ state: 'visible' });
     await page.reload();
-    await element('name').click();
+    await select('name');
     await field('name_x').waitFor({ state: 'visible' });
     assert.equal(await field('name_x').inputValue(), savedX);
     assert.equal(await field('name_font_size').inputValue(), '36');
-    await element('qr_code').click();
+    await select('qr_code');
     await field('qr_code_size').waitFor({ state: 'visible' });
     assert.equal(await field('qr_code_size').inputValue(), '100');
     assert.deepEqual(errors, []);
     console.log('PASS: drag, save, reload and persisted properties');
 } catch (error) {
+    console.log('Browser diagnostics:', JSON.stringify(await page.evaluate(() => ({
+        selected: [...document.querySelectorAll('.is-selected')].map(el => el.getAttribute('data-element-label')),
+        inputs: [...document.querySelectorAll('input[type=number]')].map(el => ({id: el.id, visible: !!el.getClientRects().length})),
+        headings: [...document.querySelectorAll('h2,h3')].filter(el => el.getClientRects().length).map(el => el.textContent.trim()).slice(0,20),
+    }))));
+    console.log('Page errors:', errors);
     await page.screenshot({ path: process.env.RUNNER_TEMP + '/badge-browser-failure.png', fullPage: true });
     throw error;
 } finally {
