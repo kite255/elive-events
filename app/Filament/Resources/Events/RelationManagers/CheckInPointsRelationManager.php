@@ -63,6 +63,10 @@ class CheckInPointsRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->heading('')
+            ->emptyStateHeading('No check-in points')
+            ->emptyStateDescription('Add check-in points for your event.')
+            ->emptyStateIcon('heroicon-o-map-pin')
             ->recordTitleAttribute('name')
             ->columns([
                 TextColumn::make('name')
@@ -93,7 +97,7 @@ class CheckInPointsRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
-                    ->label('Add Check-in Point')
+                    ->label('Add Check-in Point')->color('info')
                     ->mutateDataUsing(function (array $data): array {
                         $data['event_id'] = $this->getOwnerRecord()->id;
 
