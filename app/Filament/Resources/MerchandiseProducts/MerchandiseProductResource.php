@@ -18,6 +18,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\Resource;
 use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Section;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Table;
@@ -52,37 +53,52 @@ class MerchandiseProductResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        return $schema->components([
-            Select::make('event_id')->label('Event')->options(fn ($livewire) => static::accessibleEvents()->when(($livewire->workspaceEventId ?? null) !== null, fn ($query) => $query->whereKey($livewire->workspaceEventId))->get()->filter(fn (Event $event) => static::canManageMerchandiseFor($event))->pluck('name', 'id')->all())->default(fn ($livewire) => $livewire->workspaceEventId ?? null)
-                ->disabled(fn ($livewire, string $operation) => $operation === 'edit' || ($livewire->workspaceEventId ?? null) !== null)
-                ->live()->afterStateUpdated(fn (\Filament\Schemas\Components\Utilities\Set $set) => $set('event_merchandise_id', null))
-                ->searchable()->required(),
-            Select::make('event_merchandise_id')
-                ->label('Existing event merchandise (optional)')
-                ->helperText('Link an existing attendee merchandise item. Linked products cannot accept new public reservations until shared-stock checkout is completed.')
-                ->options(function (\Filament\Schemas\Components\Utilities\Get $get, $livewire): array {
-                    $id = ($livewire->workspaceEventId ?? null) ?: $get('event_id');
-                    $event = $id ? static::accessibleEvents()->whereKey($id)->first() : null;
-
-                    return $event && static::canManageMerchandiseFor($event)
-                        ? $event->merchandise()->orderBy('name')->pluck('name', 'id')->all()
-                        : [];
-                })
-                ->searchable(),
-            TextInput::make('name')->required()->maxLength(255),
-            TextInput::make('slug')->required()->maxLength(255)->helperText('Unique within this event.'),
-            Select::make('category')->options([
-                'clothing' => 'Clothing', 'accessories' => 'Accessories', 'drinkware' => 'Drinkware',
-                'books' => 'Books', 'music' => 'Music', 'other' => 'Other',
-            ])->default('other')->required(),
-            Textarea::make('description')->columnSpanFull(),
-            FileUpload::make('image_path')->image()->disk('public')->directory('merchandise/products')->maxSize(5120),
-            TextInput::make('price_tzs')->label('Price (TZS)')->numeric()->minValue(1)->required(),
-            TagsInput::make('colors')->label('Available colours')->helperText('Optional; leave blank for products without colour options.'),
-            TagsInput::make('sizes')->label('Available sizes / options')->helperText('Optional; leave blank for products without sizes.'),
-            TextInput::make('stock_quantity')->label('Available stock')->numeric()->minValue(0)->required()->default(0),
-            TextInput::make('sort_order')->numeric()->default(0)->minValue(0),
-            Toggle::make('is_active')->label('Published for ordering')->default(false),
+        return $schema->columns(1)->components([
+            Section::make('Product information')
+                ->columns(['default' => 1, 'md' => 2])
+                ->schema([
+                    Select::make('event_id')->label('Event')->options(fn ($livewire) => static::accessibleEvents()->when(($livewire->workspaceEventId ?? null) !== null, fn ($query) => $query->whereKey($livewire->workspaceEventId))->get()->filter(fn (Event $event) => static::canManageMerchandiseFor($event))->pluck('name', 'id')->all())->default(fn ($livewire) => $livewire->workspaceEventId ?? null)
+                        ->disabled(fn ($livewire, string $operation) => $operation === 'edit' || ($livewire->workspaceEventId ?? null) !== null)
+                        ->live()->afterStateUpdated(fn (\Filament\Schemas\Components\Utilities\Set $set) => $set('event_merchandise_id', null))
+                        ->searchable()->required(),
+                    Select::make('event_merchandise_id')
+                        ->label('Existing event merchandise (optional)')
+                        ->helperText('Link an existing attendee merchandise item. Linked products cannot accept new public reservations until shared-stock checkout is completed.')
+                        ->options(function (\Filament\Schemas\Components\Utilities\Get $get, $livewire): array {
+                            $id = ($livewire->workspaceEventId ?? null) ?: $get('event_id');
+                            $event = $id ? static::accessibleEvents()->whereKey($id)->first() : null;
+        
+                            return $event && static::canManageMerchandiseFor($event)
+                                ? $event->merchandise()->orderBy('name')->pluck('name', 'id')->all()
+                                : [];
+                        })
+                        ->searchable(),
+                    TextInput::make('name')->required()->maxLength(255),
+                    TextInput::make('slug')->required()->maxLength(255)->helperText('Unique within this event.'),
+                    Select::make('category')->options([
+                        'clothing' => 'Clothing', 'accessories' => 'Accessories', 'drinkware' => 'Drinkware',
+                        'books' => 'Books', 'music' => 'Music', 'other' => 'Other',
+                    ])->default('other')->required(),
+                    Textarea::make('description')->columnSpanFull(),
+                ]),
+            Section::make('Pricing and stock')
+                ->columns(['default' => 1, 'md' => 2])
+                ->schema([
+                    TextInput::make('price_tzs')->label('Price (TZS)')->numeric()->minValue(1)->required(),
+                    TextInput::make('stock_quantity')->label('Available stock')->numeric()->minValue(0)->required()->default(0),
+                    TagsInput::make('colors')->label('Available colours')->helperText('Optional; leave blank for products without colour options.'),
+                    TagsInput::make('sizes')->label('Available sizes / options')->helperText('Optional; leave blank for products without sizes.'),
+                ]),
+            Section::make('Product image')
+                ->schema([
+                    FileUpload::make('image_path')->label('Product image')->image()->disk('public')->directory('merchandise/products')->maxSize(5120),
+                ]),
+            Section::make('Availability')
+                ->columns(['default' => 1, 'md' => 2])
+                ->schema([
+                    TextInput::make('sort_order')->numeric()->default(0)->minValue(0),
+                    Toggle::make('is_active')->label('Published for ordering')->onColor('info')->default(false),
+                ]),
         ]);
     }
 
