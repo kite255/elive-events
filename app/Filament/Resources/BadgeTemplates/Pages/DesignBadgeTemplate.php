@@ -190,7 +190,13 @@ class DesignBadgeTemplate extends Page
                             ->label('Upload Badge Artwork')
                             ->disk('public')
                             ->directory(fn (): string => 'badge-template-backgrounds/'.$this->record->getKey())
-                            ->preventFilePathTampering()
+                            ->preventFilePathTampering(false)
+                            ->rule(fn () => function (string $attribute, mixed $value, \Closure $fail): void {
+                                $path = $this->normalizeFileUploadPath($value);
+                                if ($path && ! $this->isAllowedArtworkPath($path)) {
+                                    $fail('Select artwork uploaded for this template.');
+                                }
+                            })
                             ->live()
                             ->afterStateUpdated(fn ($state) => $this->detectArtworkDimensions($state))
                             ->image()
@@ -290,9 +296,22 @@ class DesignBadgeTemplate extends Page
                         Grid::make(2)->visible(fn ($get): bool => (bool) $get('photo_enabled'))->schema([
                             TextInput::make('photo_x')->label('Left')->numeric()->integer()->minValue(0)->maxValue(5000)->required()->live(onBlur: true)->suffix('px'),
                             TextInput::make('photo_y')->label('Top')->numeric()->integer()->minValue(0)->maxValue(5000)->required()->live(onBlur: true)->suffix('px'),
-                            TextInput::make('photo_width')->label('Width')->numeric()->integer()->minValue(1)->maxValue(5000)->required()->live(onBlur: true)->suffix('px'),
-                            TextInput::make('photo_height')->label('Height')->numeric()->integer()->minValue(1)->maxValue(5000)->required()->live(onBlur: true)->suffix('px'),
-                            \Filament\Forms\Components\Select::make('photo_shape')->label('Shape')->options(['rectangle' => 'Rectangle', 'rounded' => 'Rounded rectangle', 'circle' => 'Circle'])->required()->in(['rectangle', 'rounded', 'circle'])->live(),
+                            TextInput::make('photo_width')->label('Width')->numeric()->integer()->minValue(1)->maxValue(5000)->required()->live(onBlur: true)->suffix('px')->afterStateUpdated(function ($state, $get, $set): void {
+                                if ($get('photo_shape') === 'circle') {
+                                    $set('photo_height', $state);
+                                }
+                            }),
+                            TextInput::make('photo_height')->label('Height')->numeric()->integer()->minValue(1)->maxValue(5000)->required()->live(onBlur: true)->suffix('px')->afterStateUpdated(function ($state, $get, $set): void {
+                                if ($get('photo_shape') === 'circle') {
+                                    $set('photo_width', $state);
+                                }
+                            }),
+                            \Filament\Forms\Components\Select::make('photo_shape')->label('Shape')->options(['rectangle' => 'Rectangle', 'rounded' => 'Rounded rectangle', 'circle' => 'Circle'])->required()->in(['rectangle', 'rounded', 'circle'])->live()
+                                ->afterStateUpdated(function ($state, $get, $set): void {
+                                    if ($state === 'circle') {
+                                        $set('photo_height', $get('photo_width'));
+                                    }
+                                }),
                             \Filament\Forms\Components\Select::make('photo_fit')->label('Image fit')->options(['cover' => 'Crop to fill', 'contain' => 'Fit inside'])->required()->in(['cover', 'contain'])->live(),
                             ColorPicker::make('photo_border_color')->label('Border colour')->required()->live(),
                             TextInput::make('photo_border_width')->label('Border thickness')->numeric()->integer()->minValue(0)->maxValue(50)->required()->live(onBlur: true)->suffix('px'),
@@ -770,6 +789,9 @@ class DesignBadgeTemplate extends Page
         $data = $this->form->getState();
 
         $backgroundImagePath = $this->normalizeFileUploadPath($data['background_image_path'] ?? null);
+        if ($backgroundImagePath && ! $this->isAllowedArtworkPath($backgroundImagePath)) {
+            throw \Illuminate\Validation\ValidationException::withMessages(['data.background_image_path' => 'Select artwork uploaded for this template.']);
+        }
         $enabledElements = $this->normalizeEnabledElements($data['enabled_elements'] ?? []);
 
         $previous = $this->record->design_config ?? [];
@@ -881,6 +903,16 @@ class DesignBadgeTemplate extends Page
         ]);
     }
 
+    protected function isAllowedArtworkPath(string $path): bool
+    {
+        if ($path === $this->record->background_image_path) {
+            return true;
+        }
+
+        return str_starts_with($path, 'badge-template-backgrounds/'.$this->record->getKey().'/')
+            && ! str_contains($path, '\\') && ! in_array('..', explode('/', $path), true);
+    }
+
     protected function resolveArtworkPreviewUrl(mixed $state): ?string
     {
         if (is_array($state)) {
@@ -897,10 +929,7 @@ class DesignBadgeTemplate extends Page
             return null;
         }
 
-        if (
-            $path !== $this->record->background_image_path
-            && ! str_starts_with($path, 'badge-template-backgrounds/'.$this->record->getKey().'/')
-        ) {
+        if (! $this->isAllowedArtworkPath($path)) {
             return null;
         }
 
