@@ -16,7 +16,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
@@ -158,12 +157,15 @@ class AttendeeCategoriesRelationManager extends RelationManager
                     ->searchable()
                     ->sortable()
                     ->weight('bold')
-                    ->extraAttributes(['class' => 'elive-configuration-cell']),
+                    ->extraAttributes(['class' => 'elive-configuration-cell'])
+                    ->description(fn ($record): string => $record->group_name ?: 'General Participants'),
 
                 TextColumn::make('group_name')
                     ->label('Group')
                     ->placeholder('General Participants')
-                    ->sortable(),
+                    ->searchable()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('badgeType.name')
                     ->label('Default Badge')
@@ -171,24 +173,27 @@ class AttendeeCategoriesRelationManager extends RelationManager
                     ->sortable(),
 
                 TextColumn::make('registration_fee_override')
-                    ->label(fn (): string => config('registration.category_pricing_enabled') && $this->getOwnerRecord()->paymentSetting?->registration_pricing_mode === 'category' ? 'Category fee' : 'Inactive fee override')
+                    ->label(fn (): string => config('registration.category_pricing_enabled') && $this->getOwnerRecord()->paymentSetting?->registration_pricing_mode === 'category' ? 'Registration Fee' : 'Inactive fee override')
                     ->formatStateUsing(fn ($state): string => (float) $state === 0.0
                         ? 'Complimentary'
-                        : $this->getOwnerRecord()->paymentCurrency().' '.number_format((float) $state, 2))
+                        : $this->getOwnerRecord()->paymentCurrency().' '.number_format((float) $state, (float) $state === floor((float) $state) ? 0 : 2))
                     ->placeholder('Default event fee')
                     ->visible(fn (): bool => $this->getOwnerRecord()->paymentsAreEnabled()),
 
-                IconColumn::make('is_public')
-                    ->label('Public')
-                    ->boolean(),
+                TextColumn::make('is_public')
+                    ->label('Visibility')
+                    ->state(fn ($record): string => $record->is_public ? 'Public' : 'Private'),
 
-                IconColumn::make('is_active')
-                    ->label('Active')
-                    ->boolean(),
+                TextColumn::make('is_active')
+                    ->label('Status')
+                    ->state(fn ($record): string => $record->is_active ? 'Active' : 'Inactive')
+                    ->badge()
+                    ->color(fn (string $state): string => $state === 'Active' ? 'success' : 'gray'),
 
                 TextColumn::make('sort_order')
                     ->label('Order')
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
             ])
             ->toolbarActions([
                 CreateAction::make()
@@ -196,7 +201,8 @@ class AttendeeCategoriesRelationManager extends RelationManager
                     ->modalWidth('3xl')
                     ->createAnother(false)
                     ->modalSubmitActionLabel('Create Participant Type')
-                    ->label('Add Participant Type')->color('info'),
+                    ->label('Add Participant Type')->color('info')
+                    ->icon('heroicon-o-plus'),
             ])
             ->recordActions([
                 ActionGroup::make([
