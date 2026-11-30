@@ -95,6 +95,81 @@ class BadgeParticipantPhotoRendererTest extends TestCase
         $this->assertNull(AttendeePhotoStorage::read($attendee));
     }
 
+
+    public function test_actual_photo_survives_png_and_pdf_output_at_saved_dimensions(): void
+    {
+        config(['badges.private_generation' => true]);
+        Storage::fake('local');
+        Storage::fake('badges');
+        $attendee = $this->attendee();
+        $attendee->forceFill(['full_name' => 'Synthetic participant']);
+        $attendee->setRelation('category', null);
+        $attendee->setRelation('badgeType', null);
+        $path = AttendeePhotoStorage::directory($attendee).'/'.Str::uuid().'.jpg';
+        $source = imagecreatetruecolor(100, 100);
+        imagefill($source, 0, 0, imagecolorallocate($source, 208, 32, 32));
+        ob_start();
+        imagejpeg($source);
+        $bytes = ob_get_clean();
+        imagedestroy($source);
+        Storage::disk('local')->put($path, $bytes);
+        $attendee->forceFill(['photo_path' => $path]);
+
+        $template = new \App\Models\BadgeTemplate([
+            'event_id' => 9, 'width' => 420, 'height' => 620,
+            'background_color' => '#FFFFFF',
+            'design_config' => array_merge($this->layout(), [
+                'canvas' => ['width' => 420, 'height' => 620],
+                'enabled_elements' => [],
+            ]),
+        ]);
+        $service = new class extends \App\Services\BadgeGenerationService {
+            public function pdfForTest(string $png, string $pdf): string
+            {
+                return $this->generatePdfBadge($png, $pdf, 84, 124, true);
+            }
+        };
+        $png = $service->previewPng($template, $attendee);
+        $image = imagecreatefromstring($png);
+        $this->assertSame(420, imagesx($image));
+        $this->assertSame(620, imagesy($image));
+        $pixel = imagecolorsforindex($image, imagecolorat($image, 50, 60));
+        $this->assertGreaterThan(150, $pixel['red']);
+        $this->assertLessThan(80, $pixel['green']);
+        imagedestroy($image);
+
+        $pngPath = 'events/9/badges/png/attendee-42-sample.png';
+        $pdfPath = 'events/9/badges/pdf/attendee-42-sample.pdf';
+        Storage::disk('badges')->put($pngPath, $png);
+        $service->pdfForTest($pngPath, $pdfPath);
+        $pdf = Storage::disk('badges')->get($pdfPath);
+        $this->assertStringStartsWith('%PDF-', $pdf);
+
+        $file = tempnam(sys_get_temp_dir(), 'badge-photo-pdf-');
+        try {
+            file_put_contents($file, $pdf);
+            $process = new \Symfony\Component\Process\Process(['pdfinfo', $file], null, ['LC_ALL' => 'C']);
+            $process->setTimeout(10);
+            $process->mustRun();
+            $this->assertSame(1, preg_match('/^Page size:\s+([\d.]+)\s+x\s+([\d.]+)\s+pts/m', $process->getOutput(), $matches));
+            $this->assertEqualsWithDelta(84, (float) $matches[1] * 25.4 / 72, .1);
+            $this->assertEqualsWithDelta(124, (float) $matches[2] * 25.4 / 72, .1);
+            $render = new \Symfony\Component\Process\Process(['pdftoppm', '-r', '127', '-singlefile', '-png', $file, $file]);
+            $render->setTimeout(15);
+            $render->mustRun();
+            $printed = imagecreatefrompng($file.'.png');
+            $pixel = imagecolorsforindex($printed, imagecolorat($printed, 50, 60));
+            $this->assertGreaterThan(150, $pixel['red']);
+            $this->assertLessThan(80, $pixel['green']);
+            imagedestroy($printed);
+        } finally {
+            unlink($file);
+            if (is_file($file.'.png')) {
+                unlink($file.'.png');
+            }
+        }
+    }
+
     public function test_invalid_placement_fails_closed(): void
     {
         $this->expectException(RuntimeException::class);
