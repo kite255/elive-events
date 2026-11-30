@@ -157,7 +157,7 @@
         </div>
 
         <div class="elive-preview-column">
-            <div class="elive-preview-card">
+            <div class="elive-preview-card" x-ref="previewCard" @fullscreenchange="previewExpanded = Boolean(document.fullscreenElement === $refs.previewCard); if (fitMode) $nextTick(() => fitCanvas())">
                 <div class="elive-preview-header">
                     <div>
                         <div class="elive-preview-kicker">
@@ -197,29 +197,8 @@
                     <x-filament::button size="sm" color="gray" type="button" x-on:click="changeZoom(0.1)" aria-label="Zoom in" icon="heroicon-o-plus"/>
                     <x-filament::button size="sm" color="gray" type="button" x-on:click="fitCanvas()">Fit</x-filament::button>
                     <x-filament::button size="sm" color="gray" type="button" x-on:click="zoomTo(1)">100%</x-filament::button>
+                    <x-filament::button size="sm" color="gray" type="button" class="ml-auto" x-on:click="togglePreviewFullscreen()" x-show="fullscreenAvailable" aria-label="Toggle fullscreen preview" icon="heroicon-o-arrows-pointing-out"><span x-text="previewExpanded ? 'Exit fullscreen' : 'Expand'"></span></x-filament::button>
                 </div>
-                @if ($showName)
-                    <div class="elive-sample-name">
-                        <label for="badge-sample-name">Sample participant name</label>
-
-                        <input id="badge-sample-name"
-                               type="text"
-                               maxlength="150"
-                               x-model="sampleName"
-                               class="fi-input"
-                               autocomplete="off">
-
-                        <div class="elive-name-fit-status">
-                            <span x-show="fittedNameSize !== null"
-                                  x-text="'Fitted font size: ' + fittedNameSize + ' px'"></span>
-
-                            <span x-show="nameOverflow"
-                                  class="elive-name-overflow">
-                                Name exceeds the available text width.
-                            </span>
-                        </div>
-                    </div>
-                @endif
 
                 <div class="elive-preview-stage" wire:ignore.self x-ref="stage" :style="{ overflow: fitMode ? 'hidden' : 'auto' }">
                     <div class="elive-scaled-frame" wire:ignore.self :style="{width: width * scale + 'px', height: height * scale + 'px'}">
@@ -490,6 +469,29 @@
                     </div>
                     </div>
                 </div>
+
+                @if ($showName)
+                    <div class="elive-sample-name">
+                        <label for="badge-sample-name">Sample participant name</label>
+
+                        <input id="badge-sample-name"
+                               type="text"
+                               maxlength="150"
+                               x-model="sampleName"
+                               class="fi-input"
+                               autocomplete="off">
+
+                        <div class="elive-name-fit-status">
+                            <span x-show="fittedNameSize !== null"
+                                  x-text="'Fitted font size: ' + fittedNameSize + ' px'"></span>
+
+                            <span x-show="nameOverflow"
+                                  class="elive-name-overflow">
+                                Name exceeds the available text width.
+                            </span>
+                        </div>
+                    </div>
+                @endif
 
                 <div class="elive-preview-help">
                     <div class="elive-help-icon">i</div>
@@ -894,7 +896,9 @@
 
         .elive-preview-stage {
             padding: 12px;
-            max-height: 65vh;
+            box-sizing: border-box;
+            height: clamp(320px, calc(100dvh - 240px), 900px);
+            max-height: none;
             background: #f1f5f9;
         }
 
@@ -1014,14 +1018,19 @@
         .elive-sample-name {
             position: relative;
             z-index: 3;
-            margin-bottom: 10px;
+            margin-top: 8px;
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr);
+            align-items: center;
+            gap: 4px 10px;
             font-size: 12px;
         }
 
         .elive-sample-name input {
             display: block;
             width: 100%;
-            margin-top: 4px;
+            min-width: 0;
+            margin-top: 0;
             padding: 7px 10px;
             border: 1px solid #cbd5e1;
             border-radius: 6px;
@@ -1029,6 +1038,7 @@
         }
 
         .elive-name-fit-status {
+            grid-column: 1 / -1;
             display: flex;
             flex-wrap: wrap;
             justify-content: space-between;
@@ -1064,6 +1074,27 @@
         .dark .elive-text-alignment-tools {
             border-color: #3f3f46;
         }
+        .elive-preview-card:fullscreen {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            height: 100%;
+            border-radius: 0;
+        }
+
+        .elive-preview-card:fullscreen .elive-preview-stage {
+            flex: 1 1 0;
+            min-height: 0;
+            height: auto;
+        }
+
+        @media (max-width: 1023px) {
+            .elive-preview-stage { height: clamp(300px, 65dvh, 620px); }
+        }
+
+        @media (max-width: 480px) {
+            .elive-sample-name { grid-template-columns: minmax(0, 1fr); }
+        }
     </style>
 
     <script>
@@ -1074,6 +1105,16 @@
                 elements: config.elements,
                 scale: 1,
                 fitMode: true,
+                previewExpanded: false,
+                get fullscreenAvailable() { return Boolean(document.fullscreenEnabled && this.$refs.previewCard?.requestFullscreen); },
+                async togglePreviewFullscreen() {
+                    try {
+                        if (document.fullscreenElement === this.$refs.previewCard) await document.exitFullscreen();
+                        else if (this.fullscreenAvailable && !document.fullscreenElement) await this.$refs.previewCard.requestFullscreen();
+                    } catch (error) {
+                        console.warn('Badge preview fullscreen unavailable', error);
+                    }
+                },
                 observer: null,
                 destroyed: false,
                 initCanvas() {
@@ -1239,13 +1280,7 @@
                         1, stage.clientWidth - paddingX - 4
                     );
 
-                    const availableHeight = Math.max(
-                        100,
-                        Math.min(
-                            window.innerHeight - stage.getBoundingClientRect().top - 35,
-                            window.innerHeight * 0.65
-                        ) - paddingY - 4
-                    );
+                    const availableHeight = Math.max(1, stage.clientHeight - paddingY - 4);
 
                     this.scale = Math.min(
                         1,
