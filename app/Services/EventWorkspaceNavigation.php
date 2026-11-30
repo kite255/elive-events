@@ -48,21 +48,6 @@ class EventWorkspaceNavigation
                 ->isActiveWhen(fn (): bool => $name === 'filament.admin.resources.events.workspace'),
         ]));
 
-        $otherEvents = EventWorkspace::authorizedEvents($user)
-            ->where('events.id', '!=', $event->id)
-            ->orderByDesc('starts_at')->orderByDesc('events.id')
-            ->limit(8)->get(['events.id', 'events.name']);
-
-        if ($otherEvents->isNotEmpty()) {
-            $builder->group(NavigationGroup::make('Switch event')->icon('heroicon-o-arrows-right-left')
-                ->items($otherEvents->map(
-                    fn (Event $other): NavigationItem => NavigationItem::make($other->name)
-                        ->icon('heroicon-o-calendar')
-                        ->url(EventResource::getUrl('workspace', ['record' => $other->id]))
-                        ->isActiveWhen(fn (): bool => false)
-                )->all())->collapsed());
-        }
-
         $links = collect(EventWorkspace::linksFor($event))->keyBy('label');
         $groupIcons = [
             'Participants' => 'heroicon-o-users',
