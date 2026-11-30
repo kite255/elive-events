@@ -169,6 +169,10 @@ class BadgeTemplatesRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->heading('')
+            ->emptyStateHeading('No badge templates')
+            ->emptyStateDescription('Create a template to design participant badges.')
+            ->emptyStateIcon('heroicon-o-identification')
             ->recordTitleAttribute('name')
             ->columns([
                 TextColumn::make('name')
@@ -216,7 +220,7 @@ class BadgeTemplatesRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
-                    ->label('Add Badge Template')
+                    ->label('Add Badge Template')->color('info')
                     ->mutateDataUsing(function (array $data): array {
                         $data['event_id'] = $this->getOwnerRecord()->id;
 
