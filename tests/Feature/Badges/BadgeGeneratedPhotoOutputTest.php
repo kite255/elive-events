@@ -89,13 +89,13 @@ class BadgeGeneratedPhotoOutputTest extends TestCase
         $attendee->refresh();
         $this->assertNotEmpty($attendee->public_token);
         foreach (['png' => $pngPath, 'pdf' => $pdfPath, 'original' => $svgPath] as $format => $file) {
-            $response = $this->get(route('public.attendees.badge', ['token' => $attendee->public_token, 'format' => $format]));
+            $response = $this->get(route('public.attendees.badge', ['token' => $attendee->public_token]).'?'.http_build_query(['format' => $format]));
             $response->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
             $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
-            $this->assertSame(Storage::disk('badges')->get($file), $response->streamedContent());
+            $this->assertSame(hash('sha256', Storage::disk('badges')->get($file)), hash('sha256', $response->streamedContent()), 'Unexpected badge bytes for '.$format);
         }
         $this->get(route('public.attendees.badge', ['token' => (string) Str::uuid()]))->assertNotFound();
-        $this->get(route('public.attendees.badge', ['token' => $attendee->public_token, 'format' => 'photo']))->assertNotFound();
+        $this->get(route('public.attendees.badge', ['token' => $attendee->public_token]).'?format=photo')->assertNotFound();
 
         $other = Attendee::create(['event_id' => $event->id, 'full_name' => 'Other attendee', 'status' => 'registered']);
         $other->forceFill(['badge_path' => $svgPath])->save();
