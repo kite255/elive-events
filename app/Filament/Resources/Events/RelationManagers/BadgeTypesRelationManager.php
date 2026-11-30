@@ -8,7 +8,6 @@ use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
-use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\RelationManagers\RelationManager;
@@ -42,22 +41,11 @@ class BadgeTypesRelationManager extends RelationManager
         return $schema
             ->schema([
                 TextInput::make('name')
+                    ->label('Badge Type Name')
+                    ->placeholder('e.g. VIP, Delegate, Staff')
+                    ->helperText('Configure badge artwork in Badge Templates.')
                     ->required()
                     ->maxLength(255),
-
-                Grid::make(2)
-                    ->schema([
-                        TextInput::make('width')->label('Width')->numeric()->minValue(100)->default(600)->required(),
-                        TextInput::make('height')->label('Height')->numeric()->minValue(100)->default(900)->required(),
-                    ]),
-
-                FileUpload::make('background_path')
-                    ->label('Badge Background')
-                    ->image()
-                    ->disk('public')
-                    ->directory('badges/backgrounds')
-                    ->maxSize(4096)
-                    ->helperText('Existing badge-type background configuration. Use Badge Templates to control generated artwork.'),
 
                 Grid::make(2)
                     ->schema([
@@ -86,10 +74,6 @@ class BadgeTypesRelationManager extends RelationManager
                     ->searchable()
                     ->sortable()
                     ->weight('bold'),
-
-                TextColumn::make('size')
-                    ->label('Size')
-                    ->getStateUsing(fn ($record): string => $record->width.' × '.$record->height.' px'),
 
                 IconColumn::make('is_default')
                     ->label('Default')
