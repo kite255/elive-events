@@ -92,7 +92,14 @@ try {
         assert.equal(Object.keys(validation).length, 0, 'Save validation errors: ' + JSON.stringify(validation));
     }
     console.log('PASS: save request without validation errors');
-    await page.getByText('Badge design saved', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
+    // Keep notification acceptance independent from persisted data acceptance.
+    const notificationVisible = await page.getByText('Badge design saved', { exact: true })
+        .waitFor({ state: 'visible', timeout: 5000 }).then(() => true, () => false);
+    console.log('Save notification visible:', notificationVisible);
+    if (!notificationVisible) {
+        console.log('Save response effect keys:', JSON.stringify((savePayload.components || []).map(c => Object.keys(c.effects || {}))));
+        console.log('Save dispatch events:', JSON.stringify((savePayload.components || []).flatMap(c => (c.effects?.dispatches || []).map(d => d.name))));
+    }
     await page.reload();
     await select('name');
     await field('name_x').waitFor({ state: 'visible' });
@@ -103,6 +110,7 @@ try {
     assert.equal(await field('qr_code_size').inputValue(), '100');
     assert.deepEqual(errors, []);
     console.log('PASS: drag, save, reload and persisted properties');
+    assert.ok(notificationVisible, 'Save persisted, but success notification was not visible');
 } catch (error) {
     console.log('Browser diagnostics:', JSON.stringify(await page.evaluate(() => ({
         selected: [...document.querySelectorAll('.is-selected')].map(el => el.getAttribute('data-element-label')),
