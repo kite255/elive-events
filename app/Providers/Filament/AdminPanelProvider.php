@@ -134,6 +134,11 @@ class AdminPanelProvider extends PanelProvider
             })
 
             ->renderHook(
+                \Filament\View\PanelsRenderHook::HEAD_END,
+                fn () => view('partials.platform-brand-palette'),
+            )
+
+            ->renderHook(
                 \Filament\Tables\View\TablesRenderHook::TOOLBAR_START,
                 fn () => new \Illuminate\Support\HtmlString('<span class="elive-events-toolbar-count">All events (' . \App\Filament\Resources\Events\EventResource::getEloquentQuery()->count() . ')</span>'),
                 scopes: \App\Filament\Resources\Events\Pages\ListEvents::class,

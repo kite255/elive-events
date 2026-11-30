@@ -119,3 +119,11 @@ Documentation-only initial phase. No business logic, migrations, deployments or 
 - Targeted Laravel suite passed 33 tests with 276 assertions. Both added tests failed on the old hardcoded path and passed with the configured path. Blade compilation, Vite build and 15 Badge Designer frontend tests passed.
 - Full isolated SQLite suite passed with the CI timezone and rendering tools: 991 passed, 7 skipped, 4,722 assertions. The skips cover PostgreSQL concurrency and an opt-in Redis worker test.
 - Next development task is to connect the public and Filament theme palette to the configured brand defaults, then review contrast across light and dark surfaces. Staging operations, database-backed brand editing and release acceptance remain open.
+
+### 2026-12-01 — Shared runtime brand palette
+
+- The palette follows `config/brand.php` through a shared Blade partial, the Filament head hook and the public Vite entry points. The CSS keeps the approved fallbacks and existing theme-specific shades. The partial emits only six-digit hex values for the three fixed roles. No migration or permission changes. Rollback is a revert of the palette commit.
+- The homepage and Filament login regression test first failed on the missing variables, then passed with 8 assertions. Vite and Blade compilation passed. The compiled public and admin CSS both contain the configured variable references and original fallback colors. The 15 Badge Designer frontend tests passed.
+- Full isolated SQLite suite: 992 passed, 7 skipped, 4,730 assertions. PostgreSQL concurrency and the opt-in Redis worker test remain separate.
+- Headless Chromium resolved all three approved colors on the homepage and Filament login with both light and dark system preferences. Checked representative configured default contrast pairs in source: white action text on secondary blue is 4.74:1, and dark sidebar labels on primary navy are 14.22:1. Broader visual review of authenticated admin and standalone public surfaces remains open.
+- Next development task is the Phase 4 event workspace audit against TEN-03 through TEN-08. Decide the scope of database-backed brand publishing before implementing settings, versioning or asset management.

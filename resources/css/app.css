@@ -112,9 +112,9 @@
     |--------------------------------------------------------------------------
     */
 
-    --color-elive-navy: #161943;
-    --color-elive-blue: #007AB2;
-    --color-elive-orange: #FF9800;
+    --color-elive-navy: var(--elive-brand-primary, #161943);
+    --color-elive-blue: var(--elive-brand-secondary, #007AB2);
+    --color-elive-orange: var(--elive-brand-accent, #FF9800);
 
     /*
     |--------------------------------------------------------------------------
@@ -607,9 +607,9 @@
         background:
             linear-gradient(
                 135deg,
-                #161943 0%,
-                #007AB2 70%,
-                #FF9800 100%
+                var(--color-elive-navy) 0%,
+                var(--color-elive-blue) 70%,
+                var(--color-elive-orange) 100%
             );
     }
 
@@ -623,7 +623,7 @@
         background:
             linear-gradient(
                 135deg,
-                #161943 0%,
+                var(--color-elive-navy) 0%,
                 #20265C 100%
             );
     }

@@ -6,6 +6,8 @@ Verified sources: resources/css/app.css, resources/css/filament/admin/theme.css,
 ## Architecture proposal
 `config/brand.php` defines the current platform defaults. Filament reads its identity, font and brand palette from this file. Active public pages, the scanner header, browser error pages and branded emails read the logo path from the same configuration. The shared mail header builds its absolute URL from `app.url` so it works for queued mail. Archived ticket terms retain their original markup.
 
-Runtime palette variables and independent semantic tokens remain proposed. Preserve native Filament components, existing contrast and surface styles, historical issued documents and templates, and scoped organization/event branding. Database-backed settings, preview, versioning, rollback and cache invalidation require further design work.
+The Filament panel and public pages using `resources/css/app.css` now emit the configured primary, secondary and accent colors as CSS variables. Both compiled themes retain the approved fallback values. The shared stylesheets use those variables for brand colors while keeping existing semantic colors and theme-specific shades. Standalone page styles, email and PDF palettes remain separate.
+
+Preserve native Filament components, existing contrast and surface styles, historical issued documents and templates, and scoped organization/event branding. Database-backed settings, preview, versioning, rollback and cache invalidation require further design work.
 ## Acceptance
 No uncontrolled hardcoded brand values in new UI; preserve brand and status semantics, accessible contrast, mobile and dark mode. Ordinary published color/logo changes should propagate to connected surfaces without editing individual pages; structural redesign still requires development.

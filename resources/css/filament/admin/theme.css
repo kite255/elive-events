@@ -12,9 +12,9 @@
 */
 
 :root {
-    --elive-navy: #161943;
-    --elive-blue: #007AB2;
-    --elive-orange: #FF9800;
+    --elive-navy: var(--elive-brand-primary, #161943);
+    --elive-blue: var(--elive-brand-secondary, #007AB2);
+    --elive-orange: var(--elive-brand-accent, #FF9800);
     --elive-bg: #F7F8FC;
     --elive-surface: #ffffff;
     --elive-border: #E6E8EF;
@@ -531,7 +531,7 @@
 .elive-dashboard-welcome-copy .elive-dashboard-eyebrow { color: var(--elive-blue); font-size: .75rem; font-weight: 600; }
 .elive-dashboard-welcome .elive-dashboard-toolbar { align-items: end; }
 .elive-dashboard-welcome .elive-dashboard-toolbar > label { flex-basis: 100%; color: var(--elive-muted); }
-.elive-dashboard-welcome .elive-dashboard-primary.fi-btn { background: #007AB2; border-color: #007AB2; }
+.elive-dashboard-welcome .elive-dashboard-primary.fi-btn { background: var(--elive-blue); border-color: var(--elive-blue); }
 .elive-dashboard-welcome .elive-dashboard-primary.fi-btn:hover { background: #00628f; }
 .elive-dashboard-section-title { font-size: 1rem; font-weight: 600; margin-block: .5rem .75rem; }
 .elive-operations-overview .elive-overview-stat {
@@ -549,7 +549,7 @@
     width: 2.25rem;
     height: 2.25rem;
     border-radius: .625rem;
-    color: #007AB2;
+    color: var(--elive-blue);
     background: #eaf5fb;
 }
 .dark :is(.elive-dashboard-stat-icon, .elive-dashboard-event-icon) { background: #19354b; color: #7dd3fc; }
@@ -594,12 +594,12 @@
     --elive-nav-muted: #475569;
     --elive-nav-hover: #f1f5f9;
     --elive-nav-border: #e6e8ef;
-    --elive-nav-active: #007AB2;
+    --elive-nav-active: var(--elive-blue);
     background: var(--elive-nav-bg) !important;
     border-right-color: var(--elive-nav-border);
 }
 .dark .fi-sidebar {
-    --elive-nav-bg: #161943;
+    --elive-nav-bg: var(--elive-navy);
     --elive-nav-text: #e7ecff;
     --elive-nav-muted: #b5bed7;
     --elive-nav-hover: #303e74;
@@ -656,7 +656,7 @@
 }
 
 /* Events listing only; allow long names to grow naturally. */
-.fi-btn.elive-create-event-button:not(:disabled) { background: #007AB2; color: #fff; }
+.fi-btn.elive-create-event-button:not(:disabled) { background: var(--elive-blue); color: #fff; }
 .fi-btn.elive-create-event-button:not(:disabled):hover { background: #00638f; }
 .fi-btn.elive-create-event-button .fi-icon { color: #fff; }
 .fi-ta-row:has(.elive-event-name-cell) .fi-ta-cell { padding-block: 0; }
@@ -752,7 +752,7 @@
 .elive-workspace-meta { color: var(--elive-muted); }
 .elive-workspace-meta > span { display: inline-flex; align-items: center; gap: .375rem; min-width: 0; overflow-wrap: anywhere; }
 .elive-workspace-meta .fi-icon { width: 1rem; height: 1rem; flex-shrink: 0; }
-.fi-btn.elive-workspace-settings-button { background: #007AB2; color: #fff; }
+.fi-btn.elive-workspace-settings-button { background: var(--elive-blue); color: #fff; }
 .fi-btn.elive-workspace-settings-button:hover { background: #00638f; }
 .fi-btn.elive-workspace-settings-button .fi-icon { color: #fff; }
 .elive-workspace-overview .elive-overview-stat { min-height: 6rem; gap: .375rem; padding: .875rem; }
@@ -768,14 +768,14 @@
 
 /* Guided event creation: retain native wizard validation and navigation. */
 :root:not(.dark) .fi-main:has(.elive-event-creation-wizard) { background: #fff; }
-.elive-event-creation-wizard .fi-sc-wizard-header-step:is(.fi-active, .fi-completed) .fi-sc-wizard-header-step-icon-ctn { background: #007AB2; border-color: #007AB2; color: #fff; }
+.elive-event-creation-wizard .fi-sc-wizard-header-step:is(.fi-active, .fi-completed) .fi-sc-wizard-header-step-icon-ctn { background: var(--elive-blue); border-color: var(--elive-blue); color: #fff; }
 .elive-event-creation-wizard .fi-sc-wizard-header-step:is(.fi-active, .fi-completed) .fi-sc-wizard-header-step-icon-ctn .fi-icon { color: #fff; }
-.elive-event-creation-wizard .fi-sc-wizard-header-step.fi-active .fi-sc-wizard-header-step-label { color: #007AB2; }
+.elive-event-creation-wizard .fi-sc-wizard-header-step.fi-active .fi-sc-wizard-header-step-label { color: var(--elive-blue); }
 .dark .elive-event-creation-wizard .fi-sc-wizard-header-step.fi-active .fi-sc-wizard-header-step-label { color: #7dd3fc; }
-.elive-event-creation-wizard .fi-sc-wizard-footer .fi-btn:is(.fi-color-info):not(:disabled):not([aria-disabled="true"]) { background: #007AB2; color: #fff; }
+.elive-event-creation-wizard .fi-sc-wizard-footer .fi-btn:is(.fi-color-info):not(:disabled):not([aria-disabled="true"]) { background: var(--elive-blue); color: #fff; }
 .elive-event-creation-wizard .fi-sc-wizard-footer .fi-btn.fi-color-info:not(:disabled):hover { background: #00638f; }
 .elive-event-creation-wizard .fi-sc-wizard-footer .fi-btn.fi-color-info .fi-icon { color: #fff; }
-.elive-event-creation-wizard .fi-sc-wizard-footer .fi-btn:focus-visible { outline: 2px solid #007AB2; outline-offset: 2px; }
+.elive-event-creation-wizard .fi-sc-wizard-footer .fi-btn:focus-visible { outline: 2px solid var(--elive-blue); outline-offset: 2px; }
 .elive-event-creation-wizard .fi-section { box-shadow: none; }
 @media (min-width: 768px) { .elive-event-creation-wizard .fi-sc-wizard-header-step-description { font-size: .8125rem; } }
 
@@ -791,12 +791,12 @@
 .elive-event-creation-wizard .elive-admission-options { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; gap: .75rem; align-items: stretch; }
 @media (min-width: 768px) { .elive-event-creation-wizard .elive-admission-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label { display: flex; align-items: flex-start; gap: .75rem; padding: 1rem; border: 1px solid #dce2e9; border-radius: .625rem; cursor: pointer; min-height: 5rem; box-sizing: border-box; }
-.elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label:has(input:checked) { border-color: #007AB2; background: #f0f8fc; box-shadow: inset 0 0 0 1px #007AB2; }
-.elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label:focus-within { outline: 2px solid #007AB2; outline-offset: 2px; }
+.elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label:has(input:checked) { border-color: var(--elive-blue); background: #f0f8fc; box-shadow: inset 0 0 0 1px var(--elive-blue); }
+.elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label:focus-within { outline: 2px solid var(--elive-blue); outline-offset: 2px; }
 .elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label-description { margin-top: .25rem; }
-.elive-event-creation-wizard .fi-radio-input:checked { background-color: #007AB2; border-color: #007AB2; }
-.elive-event-creation-wizard .fi-input-wrp:focus-within { --tw-ring-color: #007AB2; }
-.elive-event-creation-wizard .fi-fo-toggle.fi-toggle-on { background-color: #007AB2; }
+.elive-event-creation-wizard .fi-radio-input:checked { background-color: var(--elive-blue); border-color: var(--elive-blue); }
+.elive-event-creation-wizard .fi-input-wrp:focus-within { --tw-ring-color: var(--elive-blue); }
+.elive-event-creation-wizard .fi-fo-toggle.fi-toggle-on { background-color: var(--elive-blue); }
 .dark .elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label { border-color: #475569; }
 .dark .elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label:has(input:checked) { background: #19354b; border-color: #38bdf8; }
 
@@ -1103,7 +1103,7 @@
 
 /* Event badge type modal: preserve error rings and keyboard focus visibility. */
 .elive-badge-type-name .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
-    --tw-ring-color: var(--elive-blue, #007AB2);
+    --tw-ring-color: var(--elive-blue);
 }
 .dark .elive-badge-type-name .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
     --tw-ring-color: #38bdf8;
@@ -1118,23 +1118,23 @@
 }
 .fi-ta-row:has(.elive-badge-type-cell) .fi-ta-cell { padding-block: 0; }
 .fi-ta-row:has(.elive-badge-type-cell) .fi-ta-text { padding-block: .5rem; }
-.fi-btn.elive-add-badge-type:not(:disabled) { background: #007AB2; color: #fff; }
+.fi-btn.elive-add-badge-type:not(:disabled) { background: var(--elive-blue); color: #fff; }
 .fi-btn.elive-add-badge-type:not(:disabled):hover { background: #00638f; }
 .fi-btn.elive-add-badge-type .fi-icon { color: #fff; }
 
 /* Badge type list controls: retain visible keyboard focus in both themes. */
 .fi-ta-ctn:has(.elive-add-badge-type) .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
-    --tw-ring-color: var(--elive-blue, #007AB2);
+    --tw-ring-color: var(--elive-blue);
 }
 .dark .fi-ta-ctn:has(.elive-add-badge-type) .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
     --tw-ring-color: #38bdf8;
 }
 .fi-ta-ctn:has(.elive-add-badge-type) .fi-checkbox-input:focus-visible,
 .fi-ta-ctn:has(.elive-add-badge-type) .elive-badge-type-actions:focus-visible {
-    outline: 2px solid var(--elive-blue, #007AB2);
+    outline: 2px solid var(--elive-blue);
     outline-offset: 2px;
 }
-.fi-ta-ctn:has(.elive-add-badge-type) .elive-badge-type-actions:hover { color: var(--elive-blue, #007AB2); }
+.fi-ta-ctn:has(.elive-add-badge-type) .elive-badge-type-actions:hover { color: var(--elive-blue); }
 .dark .fi-ta-ctn:has(.elive-add-badge-type) .elive-badge-type-actions:hover { color: #38bdf8; }
 
 /* Compact event configuration tables, without affecting operational lists. */
@@ -1146,11 +1146,11 @@
 }
 .fi-ta-row:has(.elive-configuration-cell) .fi-ta-cell { padding-block: 0; }
 .fi-ta-row:has(.elive-configuration-cell) .fi-ta-text { padding-block: .5rem; }
-.fi-btn.elive-configuration-add:not(:disabled) { background: #007AB2; color: #fff; }
+.fi-btn.elive-configuration-add:not(:disabled) { background: var(--elive-blue); color: #fff; }
 .fi-btn.elive-configuration-add:not(:disabled):hover { background: #00638f; }
 .fi-btn.elive-configuration-add .fi-icon { color: #fff; }
 .fi-ta-ctn:has(.elive-configuration-add) .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
-    --tw-ring-color: var(--elive-blue, #007AB2);
+    --tw-ring-color: var(--elive-blue);
 }
 .dark .fi-ta-ctn:has(.elive-configuration-add) .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
     --tw-ring-color: #38bdf8;
@@ -1158,7 +1158,7 @@
 
 /* Participant type form: branded focus without overriding validation errors. */
 .elive-participant-type-field .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
-    --tw-ring-color: var(--elive-blue, #007AB2);
+    --tw-ring-color: var(--elive-blue);
 }
 .dark .elive-participant-type-field .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
     --tw-ring-color: #38bdf8;

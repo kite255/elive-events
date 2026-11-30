@@ -143,6 +143,7 @@
         file_exists(public_path('build/manifest.json'))
         || file_exists(public_path('hot'))
     )
+        @include('partials.platform-brand-palette')
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @else
         <script src="https://cdn.tailwindcss.com"></script>
