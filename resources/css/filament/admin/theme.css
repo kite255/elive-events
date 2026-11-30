@@ -1163,3 +1163,11 @@
 .dark .elive-participant-type-field .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
     --tw-ring-color: #38bdf8;
 }
+
+/* Keep configuration search compact on mobile, readable on desktop. */
+@media (min-width: 768px) {
+    .fi-ta-ctn:has(.elive-configuration-add) .fi-ta-search-field {
+        width: 17rem;
+        max-width: 100%;
+    }
+}
