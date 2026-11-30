@@ -6,6 +6,7 @@ use App\Models\Event;
 use App\Models\EventDay;
 use App\Models\EventSession;
 use Filament\Actions\CreateAction;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -169,6 +170,10 @@ class SessionsRelationManager extends RelationManager
     {
         return $table
             ->heading('')
+            ->paginated(fn (): bool => $this->getOwnerRecord()->sessions()->count() > 10)
+            ->paginationPageOptions([10, 25, 50, 100])
+            ->defaultPaginationPageOption(10)
+            ->searchPlaceholder('Search sessions')
             ->emptyStateHeading('No sessions or activities')
             ->emptyStateDescription('Add sessions or activities to build the programme.')
             ->emptyStateIcon('heroicon-o-calendar-days')
@@ -186,7 +191,8 @@ class SessionsRelationManager extends RelationManager
                     ->label('Session / Activity')
                     ->searchable()
                     ->sortable()
-                    ->weight('bold'),
+                    ->weight('bold')
+                    ->extraAttributes(['class' => 'elive-configuration-cell']),
 
                 TextColumn::make('session_type')
                     ->label('Type')
@@ -239,8 +245,9 @@ class SessionsRelationManager extends RelationManager
                     ),
             ])
             ->defaultSort('display_order')
-            ->headerActions([
+            ->toolbarActions([
                 CreateAction::make()
+                    ->extraAttributes(['class' => 'elive-configuration-add'])
                     ->modalWidth('xl')
                     ->createAnother(false)
                     ->modalSubmitActionLabel('Create Session')
@@ -253,14 +260,16 @@ class SessionsRelationManager extends RelationManager
                             return $data;
                         }
                     ),
+
+                DeleteBulkAction::make(),
             ])
             ->recordActions([
-                EditAction::make()
+                ActionGroup::make([
+                EditAction::make()->color('info')
                     ->modalWidth('xl'),
                 DeleteAction::make(),
+                ])->color('gray')->icon('heroicon-m-ellipsis-vertical')->tooltip('More actions'),
             ])
-            ->toolbarActions([
-                DeleteBulkAction::make(),
-            ]);
+;
     }
 }
