@@ -95,7 +95,8 @@ class EventWorkspaceNavigation
                         'Registration' => 'Registration fields',
                         'Event attendee records' => 'Attendee administration',
                         'Event communication records' => 'Event announcements',
-                        'Badge Management' => 'Badge overview',
+                        'Badge Management' => 'Badge Management',
+                        'Badge printing' => 'Print Station',
                         default => $label,
                     })->icon($link['icon'])->url($link['url'])
                         ->isActiveWhen(fn (): bool => ($name === 'filament.admin.resources.events.ticket-template-designer' && $label === 'Ticket templates') || ($label === 'Certificates' && in_array($name, ['filament.admin.resources.events.certificates', 'filament.admin.resources.events.certificate-settings', 'filament.admin.resources.events.certificate-templates', 'filament.admin.resources.events.certificate-designer', 'filament.admin.resources.events.certificate-report', 'filament.admin.resources.events.certificate-audit'], true)) || (request()->url() === strtok($link['url'], '?')
