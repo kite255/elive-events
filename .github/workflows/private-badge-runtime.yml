@@ -1,0 +1,34 @@
+name: Private badge storage runtime
+on:
+  push:
+    branches: [feature/badge-participant-photo]
+  pull_request:
+    branches: [feature/platform-ui-redesign]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build runtime image
+        run: docker build --tag elive-private-runtime-test .
+      - name: Verify shared private files across worker and web identities
+        shell: bash
+        run: |
+          set -euo pipefail
+          docker volume create elive-private-runtime-test
+          trap 'docker volume rm elive-private-runtime-test' EXIT
+          run() {
+            docker run --rm -v elive-private-runtime-test:/var/www/html/storage elive-private-runtime-test "$@"
+          }
+          run php artisan tinker --execute='Storage::disk("badges")->put("events/999/badges/png/attendee-999-runtime.png", "worker fixture", "private");'
+          run su -s /bin/sh www-data -c 'test -r storage/app/private/badges/events/999/badges/png/attendee-999-runtime.png && test -w storage/app/private/badges/events/999/badges/png/attendee-999-runtime.png'
+          run su -s /bin/sh www-data -c 'test "$(cat storage/app/private/badges/events/999/badges/png/attendee-999-runtime.png)" = "worker fixture"'
+          run sh -c 'test "$(stat -c %a storage/app/private/badges/events/999/badges/png/attendee-999-runtime.png)" = 660'
+          run sh -c 'test "$(stat -c %a storage/app/private/badges/events/999/badges/png)" = 2770'
+          run sh -c 'test ! -e storage/app/public/events/999/badges/png/attendee-999-runtime.png'
