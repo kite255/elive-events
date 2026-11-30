@@ -32,11 +32,13 @@ class DesignBadgeTemplate extends Page
         abort_unless(BadgeTemplateResource::canEdit($record), 403);
         $this->record = $record;
 
-        $hasSavedDesign = ! empty($record->design_config);
+        $hasSavedDesign = filled(data_get($record->design_config, 'canvas.width')) || filled(data_get($record->design_config, 'elements'));
+        $setupSource = data_get($record->design_config, 'setup_source');
         $config = $this->normalizeDesignConfig($record->design_config ?? []);
 
         $data = [
-            'render_mode' => data_get($record->design_config, 'render_mode', 'legacy'),
+            'render_mode' => data_get($record->design_config, 'render_mode', ! $hasSavedDesign && in_array($setupSource, ['upload', 'blank'], true) ? 'custom_v1' : 'legacy'),
+            'match_artwork_size' => ! $hasSavedDesign && $setupSource === 'upload',
             'print_width_mm' => data_get($config, 'canvas.print_width_mm', 80),
             'print_height_mm' => data_get($config, 'canvas.print_height_mm', 100),
             'background_image_path' => $record->background_image_path,
@@ -163,10 +165,17 @@ class DesignBadgeTemplate extends Page
                             ->rule('regex:/^#[0-9a-fA-F]{6}$/')
                             ->live()
                             ->helperText('Visible when no background image is uploaded.'),
+                        \Filament\Forms\Components\Toggle::make('match_artwork_size')
+                            ->label('Match canvas to uploaded artwork')
+                            ->helperText('Automatically use the image dimensions on upload. Existing element positions will scale to fit.')
+                            ->default(false)->live()->dehydrated(false)->onColor('info'),
                         FileUpload::make('background_image_path')
-                            ->label('Badge Background')
+                            ->label('Upload Badge Artwork')
                             ->disk('public')
-                            ->directory('badge-template-backgrounds')
+                            ->directory(fn (): string => 'badge-template-backgrounds/'.$this->record->getKey())
+                            ->preventFilePathTampering()
+                            ->live()
+                            ->afterStateUpdated(fn ($state) => $this->detectArtworkDimensions($state))
                             ->image()
                             ->visibility('public')
                             ->acceptedFileTypes([
@@ -645,6 +654,54 @@ class DesignBadgeTemplate extends Page
             'enabled_elements' => $enabledElements,
             'elements' => $this->buildFlexibleElements($data, $enabledElements),
         ]);
+    }
+
+    protected function detectArtworkDimensions(mixed $state): void
+    {
+        if (! ($this->data['match_artwork_size'] ?? false)) {
+            return;
+        }
+
+        $file = is_array($state) ? collect($state)->filter()->first() : $state;
+        if (! $file instanceof \Livewire\Features\SupportFileUploads\TemporaryUploadedFile) {
+            return;
+        }
+
+        $dimensions = @getimagesize($file->getRealPath());
+        if (! $dimensions || ! in_array($dimensions['mime'] ?? '', ['image/png', 'image/jpeg', 'image/webp'], true)) {
+            return;
+        }
+
+        [$width, $height] = $dimensions;
+        if ($width < 100 || $height < 100 || $width > 5000 || $height > 5000 || $width * $height > 16000000) {
+            Notification::make()->title('Artwork dimensions exceed canvas limits')
+                ->body('Use 100–5000 px per side and at most 16 megapixels, or keep manual canvas dimensions.')
+                ->warning()->send();
+            return;
+        }
+
+        $oldWidth = max(1, (int) ($this->data['width'] ?? 420));
+        $oldHeight = max(1, (int) ($this->data['height'] ?? 620));
+        $sx = $width / $oldWidth;
+        $sy = $height / $oldHeight;
+        $scale = min($sx, $sy);
+        foreach (array_keys($this->elementOptions()) as $key) {
+            foreach (['x' => $sx, 'y' => $sy, 'max_width' => $sx, 'font_size' => $scale, 'min_font_size' => $scale, 'size' => $scale] as $suffix => $factor) {
+                $field = $key.'_'.$suffix;
+                if (isset($this->data[$field])) {
+                    $min = match ($suffix) { 'max_width' => 100, 'size' => 20, 'x', 'y' => 0, default => 1 };
+                    $max = in_array($suffix, ['font_size', 'min_font_size'], true) ? 500 : 5000;
+                    $this->data[$field] = max($min, min($max, (int) round($this->data[$field] * $factor)));
+                }
+            }
+        }
+        foreach (['logo_x' => $sx, 'logo_y' => $sy, 'logo_width' => $sx, 'logo_height' => $sy] as $field => $factor) {
+            if (isset($this->data[$field])) {
+                $this->data[$field] = max(in_array($field, ['logo_x', 'logo_y'], true) ? 0 : 1, (int) round($this->data[$field] * $factor));
+            }
+        }
+        $this->data['width'] = $width;
+        $this->data['height'] = $height;
     }
 
     protected function logoConfig(array $data): array
