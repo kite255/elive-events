@@ -45,7 +45,8 @@ class BadgeTypesRelationManager extends RelationManager
                     ->placeholder('e.g. VIP, Delegate, Staff')
                     ->helperText('Configure badge artwork in Badge Templates.')
                     ->required()
-                    ->maxLength(255),
+                    ->maxLength(255)
+                    ->rule(fn (?\App\Models\BadgeType $record) => \Illuminate\Validation\Rule::unique('badge_types', 'name')->where('event_id', $this->getOwnerRecord()->id)->ignore($record?->getKey())),
 
                 Grid::make(2)
                     ->schema([
