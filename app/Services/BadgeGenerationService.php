@@ -2274,6 +2274,16 @@ SVG;
             $fields[] = [(string) $value, $config];
         }
 
+        foreach (BadgeCustomTextConfig::validate(
+            data_get($layout, 'custom_texts', []),
+            (int) data_get($layout, 'canvas.width'),
+            (int) data_get($layout, 'canvas.height'),
+        ) as $config) {
+            $config['designer_center_y'] = $config['y'];
+            $config['y'] += (int) round($config['font_size'] * 0.35);
+            $fields[] = [$config['text'], $config];
+        }
+
         return $fields;
     }
 
