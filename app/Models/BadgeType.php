@@ -30,6 +30,22 @@ class BadgeType extends Model
         ];
     }
 
+    protected static function booted(): void
+    {
+        static::deleting(function (BadgeType $badgeType): void {
+            if ($badgeType->attendees()->exists() || $badgeType->templates()->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'badge_type' => 'This badge type is in use. Deactivate it instead of deleting it.',
+                ]);
+            }
+        });
+    }
+
+    public function templates(): HasMany
+    {
+        return $this->hasMany(BadgeTemplate::class);
+    }
+
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class);
