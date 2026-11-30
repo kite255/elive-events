@@ -126,6 +126,10 @@ class RegistrationFieldsRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->heading('')
+            ->emptyStateHeading('No registration fields')
+            ->emptyStateDescription('Add custom fields to collect information from participants.')
+            ->emptyStateIcon('heroicon-o-clipboard-document-list')
             ->recordTitleAttribute('label')
             ->columns([
                 TextColumn::make('sort_order')
@@ -143,7 +147,7 @@ class RegistrationFieldsRelationManager extends RelationManager
                     ->label('Key')
                     ->searchable()
                     ->copyable()
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('field_type')
                     ->label('Type')
@@ -225,12 +229,13 @@ class RegistrationFieldsRelationManager extends RelationManager
                 CreateAction::make()
                     ->label('Add Field')
                     ->icon('heroicon-o-plus')
-                    ->color('success'),
+                    ->color('info'),
 
                 Action::make('add_common_fields')
                     ->label('Add Common Fields')
                     ->icon('heroicon-o-sparkles')
-                    ->color('primary')
+                    ->color('gray')
+                    ->outlined()
                     ->requiresConfirmation()
                     ->modalHeading('Add common registration fields?')
                     ->modalDescription('This will add useful fields such as dietary requirement, session selection, emergency contact, and special needs if they do not already exist.')
