@@ -2,9 +2,11 @@
     @php
         $event = $this->event();
         $stats = $this->metrics();
+        $blockers = $this->publicationBlockers();
         $links = collect($this->moduleLinks())->keyBy('label');
         $shortcuts = [
-            'Registration' => 'Configure event registration.',
+            'Participant Types' => 'Configure participant categories and registration fees.',
+            'Registration' => 'Configure event registration fields.',
             'Attendees' => 'Manage registered attendees.',
             'Ticket orders' => 'Review ticket purchases.',
             'Ticket types' => 'Manage ticket categories.',
@@ -42,6 +44,27 @@
                 <x-filament::button tag="a" color="info" icon="heroicon-o-cog-6-tooth" :href="$settings['url']" class="elive-workspace-settings-button">Event settings</x-filament::button>
             @endif
         </section>
+
+        @if ($blockers !== null)
+            <x-filament::section heading="Publication readiness">
+                @if ($blockers === [])
+                    <x-filament::badge color="success">Configuration checks passed</x-filament::badge>
+                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Review checkout and message delivery separately before publishing.</p>
+                @else
+                    <x-filament::badge color="warning">Setup required</x-filament::badge>
+                    <ul class="mt-3 list-disc space-y-1 ps-5 text-sm">
+                        @foreach ($blockers as $blocker)
+                            <li>{{ $blocker }}</li>
+                        @endforeach
+                    </ul>
+                @endif
+                @if ($settings = $links->get('Event settings'))
+                    <div class="mt-3">
+                        <x-filament::button tag="a" color="info" :href="$settings['url']">Review settings and publish</x-filament::button>
+                    </div>
+                @endif
+            </x-filament::section>
+        @endif
 
         @if ($stats !== [])
             <section aria-labelledby="elive-workspace-stats-heading">
