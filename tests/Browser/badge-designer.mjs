@@ -66,8 +66,22 @@ try {
     await page.mouse.up();
     await until(async () => Number(await field('name_x').inputValue()) > before, 'Drag did not update position field');
     const savedX = await field('name_x').inputValue();
-    await page.getByRole('button', { name: 'Save Design', exact: true }).click();
-    await page.getByText('Badge design saved', { exact: true }).waitFor({ state: 'visible' });
+    console.log('PASS: drag updates numeric position');
+    const [saveResponse] = await Promise.all([
+        page.waitForResponse(response => response.request().method() === 'POST'
+            && response.url().includes('livewire')
+            && (response.request().postData() || '').includes('save_design')),
+        page.getByRole('button', { name: 'Save Design', exact: true }).click(),
+    ]);
+    assert.ok(saveResponse.ok(), 'Save action HTTP status: ' + saveResponse.status());
+    const savePayload = await saveResponse.json();
+    for (const component of savePayload.components || []) {
+        const snapshot = JSON.parse(component.snapshot || '{}');
+        const validation = snapshot.memo?.errors || {};
+        assert.deepEqual(validation, {}, 'Save validation errors: ' + JSON.stringify(validation));
+    }
+    console.log('PASS: save request without validation errors');
+    await page.getByText('Badge design saved', { exact: true }).waitFor({ state: 'visible', timeout: 10000 });
     await page.reload();
     await select('name');
     await field('name_x').waitFor({ state: 'visible' });
@@ -82,6 +96,7 @@ try {
     console.log('Browser diagnostics:', JSON.stringify(await page.evaluate(() => ({
         selected: [...document.querySelectorAll('.is-selected')].map(el => el.getAttribute('data-element-label')),
         inputs: [...document.querySelectorAll('input[type=number]')].map(el => ({id: el.id, visible: !!el.getClientRects().length})),
+        validation: [...document.querySelectorAll('.fi-fo-field-wrp-error-message, [role=alert], .fi-no-notification')].filter(el => el.getClientRects().length).map(el => el.textContent.trim()),
         headings: [...document.querySelectorAll('h2,h3')].filter(el => el.getClientRects().length).map(el => el.textContent.trim()).slice(0,20),
     }))));
     console.log('Page errors:', errors);
