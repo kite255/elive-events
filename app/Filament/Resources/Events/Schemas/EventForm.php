@@ -278,9 +278,9 @@ class EventForm
                     ])
                     ->columns(2),
 
-                Section::make('Public Event Page')
+                Section::make('Public event page')
                     ->description(
-                        'Build the detailed page customers see before registering or buying tickets. Empty optional sections are hidden automatically.'
+                        'Manage public visibility, event content and sharing.'
                     )
                     ->schema([
                         Toggle::make('show_on_elive_website')
@@ -1188,7 +1188,7 @@ class EventForm
                     ->collapsible(),
 
                 Section::make(
-                    'Registration Communication'
+                    'Registration confirmations'
                 )
                     ->description(
                         'Configure automatic confirmation messages for attendee or guest registration.'
@@ -1198,7 +1198,7 @@ class EventForm
                             'registration_sms_enabled'
                         )
                             ->label(
-                                'Send Registration SMS'
+                                'Send confirmation SMS'
                             )
                             ->default(false)
                             ->live()
@@ -1232,7 +1232,7 @@ class EventForm
                             'registration_email_enabled'
                         )
                             ->label(
-                                'Send Registration Email'
+                                'Send confirmation email'
                             )
                             ->default(true)
                             ->live()
@@ -1259,7 +1259,7 @@ class EventForm
                             'registration_whatsapp_enabled'
                         )
                             ->label(
-                                'Send Registration WhatsApp'
+                                'Send confirmation via WhatsApp'
                             )
                             ->default(false)
                             ->live()
@@ -1362,7 +1362,7 @@ class EventForm
                     ->collapsible(),
 
                 Section::make(
-                    'Ticket Delivery Communication'
+                    'Ticket delivery'
                 )
                     ->description(
                         'Select the email and SMS templates used to deliver ticket access links after successful payment.'
@@ -1978,9 +1978,9 @@ class EventForm
                     ->collapsible()
                     ->collapsed(),
 
-                Section::make('Event Media')
+                Section::make('Event branding')
                     ->description(
-                        'Upload the main public-facing images for this event. These images can be used on event listings, event details, ticket pages, and registration pages.'
+                        'Upload a cover image and optional logo for your public event pages.'
                     )
                     ->schema([
                         FileUpload::make(
@@ -2023,7 +2023,7 @@ class EventForm
                     ->columns(2)
                     ->collapsible(),
 
-                Section::make('Registration Branding')
+                Section::make('Registration colors')
                     ->description(
                         'Customize colors used on the public attendee or guest registration experience.'
                     )
@@ -2055,7 +2055,7 @@ class EventForm
                     ->collapsed(),
         ];
 
-        $registrationMessages = Section::make('Registration messages')
+        $registrationMessages = Section::make('Registration page messages')
             ->description('Customize the messages attendees see during registration.')
             ->schema([
                         TextInput::make(
@@ -2134,16 +2134,27 @@ class EventForm
         }
 
         // Optional presentation settings remain available without overwhelming draft creation.
-        foreach ([1, 5, 6, 9, 10, 11, 13, 15] as $optionalSection) {
+        foreach ([1, 5, 6, 10, 11, 13, 15] as $optionalSection) {
             $sections[$optionalSection]->collapsible()->collapsed();
         }
         $registrationMessages->collapsed();
+
+        $registrationAppearance = Section::make('Registration appearance')
+            ->schema([$registrationMessages, $sections[15]])
+            ->visible(fn (Get $get): bool => self::showRegistration($get))
+            ->collapsible()->collapsed();
+
+        $communication = Section::make('Communication')
+            ->description('Choose confirmation and delivery channels. Manage campaigns and reminders after creating the event.')
+            ->schema([$sections[9], $sections[10]])
+            ->visible(fn (Get $get): bool => self::showRegistration($get) || self::showTicketing($get))
+            ->collapsible();
 
         $advancedSettings = Section::make('Advanced settings')
             ->schema([self::advancedFeaturesToggle(), $sections[5], $sections[3], $sections[13]])
             ->collapsible()->collapsed();
 
-        $draftNotice = Section::make('Save your draft')
+        $draftNotice = Section::make('Draft and publication')
             ->schema([
                 Placeholder::make('draft_creation_notice')
                     ->hiddenLabel()
@@ -2204,7 +2215,7 @@ class EventForm
                     ->schema([$admission, $sections[12], $sections[4], $sections[8], $sections[7], $sections[11], $sections[6], $advancedSettings]),
                 Step::make('Appearance and communication')
                     ->description('Customize the public experience')
-                    ->schema([$sections[14], $sections[1], $registrationMessages, $sections[15], $sections[9], $sections[10], $draftNotice]),
+                    ->schema([$sections[14], $sections[1], $registrationAppearance, $communication, $draftNotice]),
             ])
                 ->nextAction(fn (\Filament\Actions\Action $action) => $action->color('info')->icon('heroicon-o-arrow-right'))
                 ->cancelAction(new \Illuminate\Support\HtmlString(
