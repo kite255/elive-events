@@ -41,6 +41,12 @@ class DesignBadgeTemplate extends Page
             'print_height_mm' => data_get($config, 'canvas.print_height_mm', 100),
             'background_image_path' => $record->background_image_path,
             'background_color' => $record->background_color ?: '#FFFFFF',
+            'logo_path' => $record->logo_path,
+            'logo_enabled' => (bool) data_get($config, 'logo.enabled', false),
+            'logo_x' => data_get($config, 'logo.x', 20),
+            'logo_y' => data_get($config, 'logo.y', 20),
+            'logo_width' => data_get($config, 'logo.width', 80),
+            'logo_height' => data_get($config, 'logo.height', 80),
             'width' => data_get($config, 'canvas.width', $record->width ?? 420),
             'height' => data_get($config, 'canvas.height', $record->height ?? 620),
 
@@ -182,6 +188,26 @@ class DesignBadgeTemplate extends Page
                                 ->default(620)
                                 ->required()
                                 ->suffix('px'),
+                        ]),
+                    ]),
+
+                Section::make('Logo')
+                    ->collapsible()
+                    ->collapsed()
+                    ->visible(fn ($get): bool => $get('render_mode') === 'custom_v1')
+                    ->schema([
+                        \Filament\Forms\Components\Toggle::make('logo_enabled')->label('Show logo')->live()->default(false)->onColor('info'),
+                        FileUpload::make('logo_path')->label('Logo Image')
+                            ->disk('public')->directory(fn (): string => 'badge-template-logos/'.$this->record->getKey())
+                            ->image()->acceptedFileTypes(['image/png', 'image/jpeg', 'image/webp'])
+                            ->maxSize(2048)->visibility('public')->imagePreviewHeight('80')->live()
+                            ->preventFilePathTampering()
+                            ->required(fn ($get): bool => (bool) $get('logo_enabled')),
+                        Grid::make(2)->schema([
+                            TextInput::make('logo_x')->label('Left')->numeric()->integer()->minValue(0)->maxValue(5000)->required()->live(onBlur: true)->suffix('px'),
+                            TextInput::make('logo_y')->label('Top')->numeric()->integer()->minValue(0)->maxValue(5000)->required()->live(onBlur: true)->suffix('px'),
+                            TextInput::make('logo_width')->label('Width')->numeric()->integer()->minValue(1)->maxValue(5000)->required()->live(onBlur: true)->suffix('px'),
+                            TextInput::make('logo_height')->label('Height')->numeric()->integer()->minValue(1)->maxValue(5000)->required()->live(onBlur: true)->suffix('px'),
                         ]),
                     ]),
 
@@ -518,15 +544,30 @@ class DesignBadgeTemplate extends Page
                 'print_height_mm' => (float) $data['print_height_mm'],
             ];
         }
+        $logoSettings = [];
+        $logoAttributes = [];
+        if ($mode === 'custom_v1') {
+            $logo = $this->logoConfig($data);
+            $path = $this->normalizeFileUploadPath($data['logo_path'] ?? null);
+            if ($path && $path !== $this->record->logo_path && ! str_starts_with($path, 'badge-template-logos/'.$this->record->getKey().'/')) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['data.logo_path' => 'Select a logo uploaded for this template.']);
+            }
+            if ($logo['enabled'] && (! $path || $logo['x'] + $logo['width'] > $width || $logo['y'] + $logo['height'] > $height)) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['data.logo_width' => 'The logo must fit within the canvas and have an image.']);
+            }
+            $logoSettings = ['logo' => $logo];
+            $logoAttributes = ['logo_path' => $path];
+        }
         $fixedConfig = $this->buildFixedConfig($data, $enabledElements);
         $flexibleElements = $this->buildFlexibleElements($data, $enabledElements);
 
         $this->record->update([
+            ...$logoAttributes,
             'background_image_path' => $backgroundImagePath,
             'background_color' => $data['background_color'],
             'width' => (int) ($data['width'] ?? 420),
             'height' => (int) ($data['height'] ?? 620),
-            'design_config' => array_merge($previous, $fixedConfig, [
+            'design_config' => array_merge($previous, $fixedConfig, $logoSettings, [
                 'render_mode' => $mode,
                 'canvas' => array_merge($previous['canvas'] ?? [], $printSettings, [
                     'width' => (int) ($data['width'] ?? 420),
@@ -561,10 +602,23 @@ class DesignBadgeTemplate extends Page
             'width' => (int) ($data['width'] ?? 420),
             'height' => (int) ($data['height'] ?? 620),
             'background_image_path' => $backgroundImagePath,
+            'logo' => $this->logoConfig($data),
+            'logo_path' => ($path = $this->normalizeFileUploadPath($data['logo_path'] ?? null)) && ($path === $this->record->logo_path || str_starts_with($path, 'badge-template-logos/'.$this->record->getKey().'/')) ? $path : null,
             'background_color' => preg_match('/^#[0-9a-fA-F]{6}$/D', (string) ($data['background_color'] ?? '')) ? $data['background_color'] : '#FFFFFF',
             'enabled_elements' => $enabledElements,
             'elements' => $this->buildFlexibleElements($data, $enabledElements),
         ]);
+    }
+
+    protected function logoConfig(array $data): array
+    {
+        return [
+            'enabled' => ($data['render_mode'] ?? 'legacy') === 'custom_v1' && (bool) ($data['logo_enabled'] ?? false),
+            'x' => max(0, min(5000, (int) ($data['logo_x'] ?? 20))),
+            'y' => max(0, min(5000, (int) ($data['logo_y'] ?? 20))),
+            'width' => max(1, min(5000, (int) ($data['logo_width'] ?? 80))),
+            'height' => max(1, min(5000, (int) ($data['logo_height'] ?? 80))),
+        ];
     }
 
     protected function normalizeDesignConfig(mixed $config): array
