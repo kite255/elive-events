@@ -127,6 +127,8 @@ class EventStaffRelationManager extends RelationManager
             ])
             ->headerActions([
                 Action::make('create_gate_staff')
+                    ->modalWidth('xl')
+                    ->color('info')
                     ->label('Create Gate Staff')
                     ->modalHeading('Create Gate Staff Account')
                     ->modalDescription('This account can use the Ticket Scanner for the assigned event.')
@@ -184,6 +186,8 @@ class EventStaffRelationManager extends RelationManager
                             ->send();
                     }),
                 AttachAction::make()
+                    ->modalWidth('xl')
+                    ->attachAnother(false)
                     ->label('Assign Staff')
                     ->color('info')
                     ->modalHeading('Assign Staff to Event')
@@ -262,6 +266,7 @@ class EventStaffRelationManager extends RelationManager
             ])
             ->recordActions([
                 Action::make('edit_assignment')
+                    ->modalWidth('lg')
                     ->label('Edit Assignment')
                     ->icon('heroicon-o-pencil-square')
                     ->modalHeading('Edit Staff Assignment')
