@@ -19,15 +19,16 @@ jobs:
       APP_DEBUG: 'false'
       APP_URL: http://127.0.0.1:8000
       DB_CONNECTION: sqlite
-      DB_DATABASE: ${{ runner.temp }}/elive-badge-browser.sqlite
       DB_URL: ''
       CACHE_STORE: array
       SESSION_DRIVER: file
       QUEUE_CONNECTION: sync
       MAIL_MAILER: array
-      BCRYPT_ROUNDS: 4
+      BCRYPT_ROUNDS: '4'
       TZ: Africa/Dar_es_Salaam
     steps:
+      - name: Configure temporary database path
+        run: echo "DB_DATABASE=$RUNNER_TEMP/elive-badge-browser.sqlite" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
