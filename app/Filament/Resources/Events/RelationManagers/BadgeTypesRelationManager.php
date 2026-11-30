@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Events\RelationManagers;
 
 use App\Models\Event;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\DeleteAction;
@@ -12,7 +13,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Resources\RelationManagers\RelationManager;
 use Filament\Schemas\Schema;
-use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
 
@@ -79,24 +79,29 @@ class BadgeTypesRelationManager extends RelationManager
                     ->label('Badge Type')
                     ->searchable()
                     ->sortable()
-                    ->weight('bold'),
+                    ->weight('bold')
+                    ->extraAttributes(['class' => 'elive-badge-type-cell']),
 
-                IconColumn::make('is_default')
+                TextColumn::make('is_default')
                     ->label('Default')
-                    ->boolean(),
+                    ->state(fn ($record): string => $record->is_default ? 'Yes' : '—'),
 
-                IconColumn::make('is_active')
-                    ->label('Active')
-                    ->boolean(),
+                TextColumn::make('is_active')
+                    ->label('Status')
+                    ->state(fn ($record): string => $record->is_active ? 'Active' : 'Inactive')
+                    ->badge()
+                    ->color(fn (string $state): string => $state === 'Active' ? 'success' : 'gray'),
 
                 TextColumn::make('attendees_count')
                     ->label('Attendees')
                     ->counts('attendees')
                     ->sortable(),
             ])
-            ->headerActions([
+            ->toolbarActions([
                 CreateAction::make()
                     ->label('Add Badge Type')->color('info')
+                    ->icon('heroicon-o-plus')
+                    ->extraAttributes(['class' => 'elive-add-badge-type'])
                     ->modalWidth('lg')
                     ->modalSubmitActionLabel('Create Badge Type')
                     ->createAnother(false)
@@ -105,17 +110,17 @@ class BadgeTypesRelationManager extends RelationManager
 
                         return $data;
                     }),
-            ])
-            ->recordActions([
-                EditAction::make()
-                    ->modalWidth('lg'),
-                DeleteAction::make(),
-            ])
-            ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
                 ]),
             ])
-            ->defaultSort('created_at', 'desc');
+            ->recordActions([
+                ActionGroup::make([
+                    EditAction::make()->color('info')->modalWidth('lg'),
+                    DeleteAction::make(),
+                ])->icon('heroicon-m-ellipsis-vertical')->tooltip('More actions'),
+            ])
+            ->searchPlaceholder('Search badge types')
+            ->defaultSort(fn (\Illuminate\Database\Eloquent\Builder $query) => $query->orderByDesc('is_default')->orderBy('name'));
     }
 }
