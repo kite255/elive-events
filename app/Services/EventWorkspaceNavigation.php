@@ -77,15 +77,15 @@ class EventWorkspaceNavigation
         ];
 
         foreach ([
-            'Participants' => ['Attendees', 'Participant Types', 'Registration'],
+            'Participants' => ['Attendees', 'Participant Types', 'Registration', 'Event attendee records'],
             'Programme' => ['Event days', 'Programme'],
             'Ticketing' => ['Ticket types', 'Ticket templates', 'Ticket orders'],
-            'Operations' => ['Check-in station', 'Communications', 'Certificates'],
+            'Operations' => ['Check-in station', 'Check-in points', 'Check-in records', 'Communications', 'Event communication records', 'Certificates'],
             'Badges' => ['Badge Management', 'Badge types', 'Badge templates', 'Badge printing'],
             'Merchandise' => ['Merchandise products', 'Attendee merchandise', 'Shop products', 'Shop orders'],
             'Finance' => ['Finance overview', 'Financial audit'],
             'Reports' => ['Event performance', 'Attendee report', 'Attendance dashboard', 'Attendance report', 'Ticket sales report', 'Merchandise sales report'],
-            'Configuration' => ['Event settings'],
+            'Configuration' => ['Event settings', 'Event team'],
         ] as $heading => $labels) {
             $items = [];
             foreach ($labels as $label) {
