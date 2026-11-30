@@ -57,17 +57,8 @@ class BadgeTemplateElementResource extends Resource
 
     public static function shouldRegisterNavigation(): bool
     {
-        $user = Auth::user();
-
-        if (! $user) {
-            return false;
-        }
-
-        if ($user->isTicketOrganizer()) {
-            return false;
-        }
-
-        return parent::shouldRegisterNavigation();
+        // Elements remain accessible from each badge template.
+        return false;
     }
 
     public static function canViewAny(): bool
