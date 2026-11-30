@@ -248,6 +248,8 @@ class DaysRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
+                    ->modalWidth('xl')
+                    ->createAnother(false)
                     ->label('Add Event Day')->color('info')
                     ->icon('heroicon-o-plus')
                     ->modalHeading('Create Event Day')
@@ -263,6 +265,7 @@ class DaysRelationManager extends RelationManager
             ])
             ->recordActions([
                 EditAction::make()
+                    ->modalWidth('xl')
                     ->modalHeading('Edit Event Day')
                     ->modalDescription('Update the schedule, venue, capacity, or registration availability for this day.')
                     ->modalSubmitActionLabel('Save Changes'),
