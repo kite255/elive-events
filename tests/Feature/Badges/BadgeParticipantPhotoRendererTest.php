@@ -74,10 +74,18 @@ class BadgeParticipantPhotoRendererTest extends TestCase
         $image->newImage(100, 60, '#D02020', 'jpeg');
         $bytes = $image->getImageBlob();
         $image->clear();
+        $fixture = new Imagick();
+        $fixture->readImageBlob($bytes);
+        $fixturePixel = $fixture->getImagePixelColor(50, 30)->getColor();
+        $fixture->clear();
+        $this->assertGreaterThan(150, $fixturePixel['r'], 'Fixture JPEG red channel');
+        $this->assertLessThan(80, $fixturePixel['g'], 'Fixture JPEG green channel');
         Storage::disk('local')->put($path, $bytes);
         $attendee->forceFill(['photo_path' => $path]);
         $this->assertSame($bytes, AttendeePhotoStorage::read($attendee));
         $tile = BadgeParticipantPhotoRenderer::render($attendee, $this->layout(), 420, 620);
+        // Use a fresh decoder rather than reusing the fixture encoder.
+        $image = new Imagick();
         $image->readImageBlob($tile['bytes']);
         $pixel = $image->getImagePixelColor(40, 40)->getColor();
         $this->assertGreaterThan(150, $pixel['r']);
