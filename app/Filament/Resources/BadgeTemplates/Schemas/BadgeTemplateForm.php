@@ -9,6 +9,9 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Schema;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
+use Illuminate\Validation\Rule;
 
 class BadgeTemplateForm
 {
@@ -43,24 +46,31 @@ class BadgeTemplateForm
                             ->preload()
                             ->native(false)
                             ->required()
+                            ->live()
+                            ->afterStateUpdated(function (Set $set): void {
+                                $set('category_id', null);
+                                $set('badge_type_id', null);
+                            })
                             ->helperText(
                                 'Select the event that will use this badge.'
                             ),
 
                         Select::make('category_id')
-                            ->label('Specific Attendee Category')
-                            ->relationship('category', 'name')
+                            ->label('Specific Participant Type')
+                            ->relationship('category', 'name', modifyQueryUsing: fn ($query, Get $get) => filled($get('event_id')) ? $query->where('event_id', $get('event_id')) : $query->whereRaw('1 = 0'))
+                            ->rule(fn (Get $get) => Rule::exists('attendee_categories', 'id')->where(fn ($query) => filled($get('event_id')) ? $query->where('event_id', $get('event_id')) : $query->whereRaw('1 = 0')))
                             ->searchable()
                             ->preload()
                             ->native(false)
-                            ->placeholder('All categories')
+                            ->placeholder('All participant types')
                             ->helperText(
-                                'Leave empty to use this template for all attendee categories.'
+                                'Leave empty to use this template for all participant types.'
                             ),
 
                         Select::make('badge_type_id')
                             ->label('Specific Badge Type')
-                            ->relationship('badgeType', 'name')
+                            ->relationship('badgeType', 'name', modifyQueryUsing: fn ($query, Get $get) => filled($get('event_id')) ? $query->where('event_id', $get('event_id')) : $query->whereRaw('1 = 0'))
+                            ->rule(fn (Get $get) => Rule::exists('badge_types', 'id')->where(fn ($query) => filled($get('event_id')) ? $query->where('event_id', $get('event_id')) : $query->whereRaw('1 = 0')))
                             ->searchable()
                             ->preload()
                             ->native(false)
