@@ -16,7 +16,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
-      APP_ENV: testing
+      # Laravel forces HTTPS outside local; this job serves loopback HTTP only.
+      APP_ENV: local
       APP_DEBUG: 'false'
       APP_URL: http://127.0.0.1:8000
       DB_CONNECTION: sqlite
@@ -59,6 +60,12 @@ jobs:
           php artisan storage:link
           npm install --no-save --package-lock=false playwright@1.56.1
           npx --no-install playwright install --with-deps chromium
+      - name: Run badge preview and frontend regressions
+        env:
+          APP_ENV: testing
+        run: |
+          php artisan test --filter=BadgePreviewPngTest
+          node --test tests/Frontend/BadgeDesignerState.test.cjs
       - name: Create synthetic browser fixture
         run: |
           password=$(openssl rand -hex 24)
