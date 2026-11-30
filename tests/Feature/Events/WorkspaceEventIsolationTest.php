@@ -74,4 +74,51 @@ class WorkspaceEventIsolationTest extends TestCase
             ->test(ViewAttendee::class, ['record' => $second->id])
             ->assertStatus(404);
     }
+
+    public function test_ticket_type_listing_and_editing_remain_in_selected_event(): void
+    {
+        [$a, $b] = $this->records();
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => false]));
+        $first = \App\Models\TicketType::create(['event_id' => $a->id, 'name' => 'Alpha VIP', 'code' => 'ALPHA', 'price' => 50000, 'currency' => 'TZS', 'is_active' => true, 'is_public' => true]);
+        $second = \App\Models\TicketType::create(['event_id' => $b->id, 'name' => 'Beta VIP', 'code' => 'BETA', 'price' => 50000, 'currency' => 'TZS', 'is_active' => true, 'is_public' => true]);
+
+        Livewire::withQueryParams(['event_id' => $a->id])
+            ->test(\App\Filament\Resources\TicketTypes\Pages\ListTicketTypes::class)
+            ->assertCanSeeTableRecords([$first])
+            ->assertCanNotSeeTableRecords([$second]);
+
+        Livewire::withQueryParams(['event_id' => $a->id])
+            ->test(\App\Filament\Resources\TicketTypes\Pages\EditTicketType::class, ['record' => $second->id])
+            ->assertStatus(404);
+    }
+
+    public function test_merchandise_product_listing_and_editing_remain_in_selected_event(): void
+    {
+        [$a, $b] = $this->records();
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => false]));
+        $first = \App\Models\MerchandiseProduct::create(['event_id' => $a->id, 'name' => 'Alpha shirt', 'slug' => 'alpha-shirt', 'category' => 'clothing', 'price_tzs' => 10000, 'stock_quantity' => 5, 'is_active' => true]);
+        $second = \App\Models\MerchandiseProduct::create(['event_id' => $b->id, 'name' => 'Beta shirt', 'slug' => 'beta-shirt', 'category' => 'clothing', 'price_tzs' => 10000, 'stock_quantity' => 5, 'is_active' => true]);
+
+        Livewire::withQueryParams(['event_id' => $a->id])
+            ->test(\App\Filament\Resources\MerchandiseProducts\Pages\ListMerchandiseProducts::class)
+            ->assertCanSeeTableRecords([$first])
+            ->assertCanNotSeeTableRecords([$second]);
+
+        Livewire::withQueryParams(['event_id' => $a->id])
+            ->test(\App\Filament\Resources\MerchandiseProducts\Pages\EditMerchandiseProduct::class, ['record' => $second->id])
+            ->assertStatus(404);
+    }
+
+    public function test_check_in_station_rejects_switching_to_another_event(): void
+    {
+        [$a, $b] = $this->records();
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => false]));
+
+        Livewire::withQueryParams(['event_id' => $a->id])
+            ->test(\App\Filament\Pages\CheckInStation::class)
+            ->assertSet('workspaceEventId', $a->id)
+            ->assertSet('eventId', $a->id)
+            ->set('eventId', $b->id)
+            ->assertStatus(403);
+    }
 }
