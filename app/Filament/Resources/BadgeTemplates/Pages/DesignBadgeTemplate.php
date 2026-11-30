@@ -108,6 +108,17 @@ class DesignBadgeTemplate extends Page
             'badge_number_font_size' => data_get($config, 'badge_number.font_size', 13),
             'badge_number_color' => data_get($config, 'badge_number.color', '#FFFFFF'),
 
+            'badge_type_font_family' => data_get($config, 'badge_type.font_family', 'Bebas Neue'),
+            'badge_type_font_weight' => in_array((string) data_get($config, 'badge_type.font_weight'), ['400', '500', '700', '800', '900'], true) ? (string) data_get($config, 'badge_type.font_weight') : '700',
+            'badge_type_align' => data_get($config, 'badge_type.align', 'center'),
+            'badge_type_uppercase' => (bool) data_get($config, 'badge_type.uppercase', false),
+            'badge_type_max_width' => data_get($config, 'badge_type.width', max(100, (int) data_get($config, 'canvas.width', $record->width ?? 420) - 40)),
+            'badge_type_min_font_size' => data_get($config, 'badge_type.min_font_size', 8),
+            'badge_type_x' => data_get($config, 'badge_type.x', 210),
+            'badge_type_y' => data_get($config, 'badge_type.y', 210),
+            'badge_type_font_size' => data_get($config, 'badge_type.font_size', 13),
+            'badge_type_color' => data_get($config, 'badge_type.color', '#FFFFFF'),
+
             'qr_code_x' => data_get($config, 'qr_code.x', 150),
             'qr_code_y' => data_get($config, 'qr_code.y', 465),
             'qr_code_size' => data_get($config, 'qr_code.size', 120),
@@ -137,6 +148,8 @@ class DesignBadgeTemplate extends Page
                 Hidden::make('position_y')->default(385),
                 Hidden::make('badge_number_x')->default(210),
                 Hidden::make('badge_number_y')->default(420),
+                Hidden::make('badge_type_x')->default(210),
+                Hidden::make('badge_type_y')->default(210),
                 Hidden::make('qr_code_x')->default(150),
                 Hidden::make('qr_code_y')->default(465),
 
@@ -383,6 +396,30 @@ class DesignBadgeTemplate extends Page
                     ])
                     ->extraAttributes([
                         'x-show' => "selectedKey === 'badge_number'",
+                        'x-cloak' => 'x-cloak',
+                    ]),
+
+                Section::make('Badge Type Settings')
+                    ->description('Style the badge number. Drag it on the preview to change position.')
+                    ->schema([
+                        Grid::make(2)->schema([
+                            TextInput::make('badge_type_font_size')->live(onBlur: true)
+                                ->label('Font Size')
+                                ->numeric()->integer()->minValue(1)->maxValue(500)
+                                ->required(),
+
+                            ColorPicker::make('badge_type_color')->live()
+                                ->label('Color'),
+                            \Filament\Forms\Components\Select::make('badge_type_font_family')->live()->label('Font')->options(['Bebas Neue' => 'Bebas Neue', 'Creato Display' => 'Creato Display', 'DejaVu Sans' => 'DejaVu Sans'])->default('Bebas Neue')->required()->in(['Bebas Neue', 'Creato Display', 'DejaVu Sans']),
+                            \Filament\Forms\Components\Select::make('badge_type_font_weight')->live()->label('Weight')->options(['400' => 'Regular', '500' => 'Medium', '700' => 'Bold', '800' => 'Extra bold', '900' => 'Black'])->default('700')->required()->in(['400', '500', '700', '800', '900']),
+                            \Filament\Forms\Components\Select::make('badge_type_align')->live()->label('Alignment')->options(['left' => 'Left', 'center' => 'Center', 'right' => 'Right'])->default('center')->required()->in(['left', 'center', 'right']),
+                            \Filament\Forms\Components\Toggle::make('badge_type_uppercase')->live()->label('Uppercase')->default(false),
+                            TextInput::make('badge_type_max_width')->live(onBlur: true)->label('Maximum text width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(360)->required()->suffix('px'),
+                            TextInput::make('badge_type_min_font_size')->live(onBlur: true)->label('Minimum font size')->numeric()->integer()->minValue(1)->maxValue(500)->default(8)->required()->suffix('px'),
+                        ]),
+                    ])
+                    ->extraAttributes([
+                        'x-show' => "selectedKey === 'badge_type'",
                         'x-cloak' => 'x-cloak',
                     ]),
 
@@ -667,7 +704,7 @@ class DesignBadgeTemplate extends Page
         $enabled = [];
 
         foreach (array_keys($this->elementOptions()) as $key) {
-            if ((bool) data_get($config, "{$key}.visible", true)) {
+            if ((bool) data_get($config, "{$key}.visible", $key !== 'badge_type')) {
                 $enabled[] = $key;
             }
         }
@@ -731,6 +768,15 @@ class DesignBadgeTemplate extends Page
                 'align' => 'center',
                 'visible' => in_array('badge_number', $enabledElements, true),
             ],
+            'badge_type' => [
+                'x' => (int) ($data['badge_type_x'] ?? 210),
+                'y' => (int) ($data['badge_type_y'] ?? 210),
+                'font_size' => (int) ($data['badge_type_font_size'] ?? 13),
+                'font_weight' => 'bold',
+                'color' => $data['badge_type_color'] ?? '#FFFFFF',
+                'align' => 'center',
+                'visible' => in_array('badge_type', $enabledElements, true),
+            ],
             'qr_code' => [
                 'x' => (int) ($data['qr_code_x'] ?? 150),
                 'y' => (int) ($data['qr_code_y'] ?? 465),
@@ -738,7 +784,7 @@ class DesignBadgeTemplate extends Page
                 'visible' => in_array('qr_code', $enabledElements, true),
             ],
         ];
-        foreach (['name', 'category', 'organization', 'position', 'badge_number'] as $key) {
+        foreach (['name', 'category', 'organization', 'position', 'badge_number', 'badge_type'] as $key) {
             $config[$key]['font_family'] = $data[$key.'_font_family'] ?? 'Bebas Neue';
             $config[$key]['font_weight'] = (string) ($data[$key.'_font_weight'] ?? '700');
             $config[$key]['align'] = $data[$key.'_align'] ?? 'center';
@@ -836,6 +882,7 @@ class DesignBadgeTemplate extends Page
                 'font_weight' => '800',
                 'color' => '#FFFFFF',
             ],
+            'badge_type' => ['x' => 210, 'y' => 210, 'font_size' => 13, 'font_weight' => '700', 'color' => '#FFFFFF'],
             'qr_code' => [
                 'x' => 150,
                 'y' => 465,
@@ -859,6 +906,7 @@ class DesignBadgeTemplate extends Page
             'organization' => 'Organization',
             'position' => 'Position / Title',
             'badge_number' => 'Badge Number',
+            'badge_type' => 'Badge Type',
             'qr_code' => 'QR Code',
         ];
     }
@@ -871,6 +919,7 @@ class DesignBadgeTemplate extends Page
             'organization' => 'organization',
             'position' => 'position',
             'badge_number' => 'badge_number',
+            'badge_type' => 'badge_type',
             'qr_code' => 'qr_code',
             default => $key,
         };
@@ -884,6 +933,7 @@ class DesignBadgeTemplate extends Page
             'organization', 'organization_name' => 'organization',
             'position' => 'position',
             'badge_number' => 'badge_number',
+            'badge_type' => 'badge_type',
             'qr_code' => 'qr_code',
             default => null,
         };
