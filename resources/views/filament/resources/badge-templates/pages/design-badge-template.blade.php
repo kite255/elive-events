@@ -92,6 +92,7 @@
                 position: { x: {{ $positionX }}, y: {{ $positionY }}, xField: 'position_x', yField: 'position_y', mode: 'center', visible: {{ $showPosition ? 'true' : 'false' }} },
                 badge_type: { x: {{ (int) ($badgeType['x'] ?? 210) }}, y: {{ (int) ($badgeType['y'] ?? 210) }}, xField: 'badge_type_x', yField: 'badge_type_y', mode: 'center', visible: {{ $showBadgeType ? 'true' : 'false' }} },
                 badge_number: { x: {{ $badgeNumberX }}, y: {{ $badgeNumberY }}, xField: 'badge_number_x', yField: 'badge_number_y', mode: 'center', visible: {{ $showBadgeNumber ? 'true' : 'false' }} },
+                logo: { x: {{ (int) data_get($preview, 'logo.x', 20) }}, y: {{ (int) data_get($preview, 'logo.y', 20) }}, width: {{ (int) data_get($preview, 'logo.width', 80) }}, height: {{ (int) data_get($preview, 'logo.height', 80) }}, xField: 'logo_x', yField: 'logo_y', mode: 'top-left', visible: {{ data_get($preview, 'logo.enabled') && filled($preview['logo_path'] ?? null) ? 'true' : 'false' }} },
                 qr_code: { x: {{ $qrX }}, y: {{ $qrY }}, xField: 'qr_code_x', yField: 'qr_code_y', mode: 'top-left', visible: {{ $showQrCode ? 'true' : 'false' }} },
             }
         })"
@@ -171,9 +172,17 @@
                         @endif
 
                         @if (data_get($preview, 'logo.enabled') && filled($preview['logo_path'] ?? null))
-                            <img src="{{ asset('storage/'.$preview['logo_path']) }}"
-                                 alt="Badge logo" draggable="false"
-                                 style="position:absolute; z-index:2; pointer-events:none; object-fit:contain; left:{{ (int) $preview['logo']['x'] }}px; top:{{ (int) $preview['logo']['y'] }}px; width:{{ (int) $preview['logo']['width'] }}px; height:{{ (int) $preview['logo']['height'] }}px;">
+                            <div class="elive-draggable-badge-element elive-logo-element"
+                                 @click.stop="selectElement('logo')"
+                                 @pointerdown.prevent="dragStart($event, 'logo')"
+                                 :style="elementStyle('logo')"
+                                 :class="elementClass('logo')"
+                                 data-element-label="Logo"
+                                 style="width:{{ (int) $preview['logo']['width'] }}px; height:{{ (int) $preview['logo']['height'] }}px;">
+                                <img src="{{ asset('storage/'.$preview['logo_path']) }}"
+                                     alt="Badge logo" draggable="false"
+                                     style="width:100%; height:100%; object-fit:contain; pointer-events:none;">
+                            </div>
                         @endif
 
                         @if ($showName)
@@ -422,8 +431,8 @@
 
         .elive-designer-shell {
             display: grid;
-            grid-template-columns: minmax(0, 1fr) minmax(460px, 560px);
-            gap: 24px;
+            grid-template-columns: minmax(300px, 1fr) minmax(0, 1.15fr);
+            gap: 16px;
             align-items: start;
         }
 
@@ -473,10 +482,12 @@
             align-items: flex-start;
             justify-content: space-between;
             gap: 16px;
-            margin-bottom: 14px;
+            margin-bottom: 8px;
         }
 
+        .elive-logo-element { z-index: 2; }
         .elive-preview-kicker {
+            display: none !important;
             display: inline-flex;
             align-items: center;
             width: fit-content;
@@ -520,7 +531,7 @@
             min-height: 34px;
             display: flex;
             align-items: center;
-            margin-bottom: 12px;
+            margin-bottom: 8px;
         }
 
         .elive-selected-item {
@@ -820,6 +831,8 @@
                         organization: 'Organization',
                         position: 'Position',
                         badge_number: 'Badge Number',
+                        badge_type: 'Badge Type',
+                        logo: 'Logo',
                         qr_code: 'QR Code',
                     };
 
@@ -878,8 +891,10 @@
                     let newX = (event.clientX - rect.left) / this.scale - this.offsetX;
                     let newY = (event.clientY - rect.top) / this.scale - this.offsetY;
 
-                    newX = Math.round(Math.max(0, Math.min(this.width, newX)));
-                    newY = Math.round(Math.max(0, Math.min(this.height, newY)));
+                    const maxX = Math.max(0, this.width - (element.mode === 'top-left' ? (element.width || 0) : 0));
+                    const maxY = Math.max(0, this.height - (element.mode === 'top-left' ? (element.height || 0) : 0));
+                    newX = Math.round(Math.max(0, Math.min(maxX, newX)));
+                    newY = Math.round(Math.max(0, Math.min(maxY, newY)));
 
                     element.x = newX;
                     element.y = newY;
