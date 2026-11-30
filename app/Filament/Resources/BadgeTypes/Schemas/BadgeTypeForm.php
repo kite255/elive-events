@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\BadgeTypes\Schemas;
 
-use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -16,7 +15,7 @@ class BadgeTypeForm
         return $schema
             ->components([
                 Section::make('Badge Type Details')
-                    ->description('Define badge types such as VIP Badge, Speaker Badge, Staff Badge, or Delegate Badge.')
+                    ->description('Classify participants. Configure badge artwork and dimensions in Badge Templates.')
                     ->schema([
                         Select::make('event_id')
                             ->label('Event')
@@ -29,36 +28,8 @@ class BadgeTypeForm
                             ->placeholder('VIP Badge, Delegate Badge, Staff Badge')
                             ->required()
                             ->maxLength(255),
-
-                        TextInput::make('width')
-                            ->label('Badge Width')
-                            ->numeric()
-                            ->default(600)
-                            ->minValue(100)
-                            ->required(),
-
-                        TextInput::make('height')
-                            ->label('Badge Height')
-                            ->numeric()
-                            ->default(900)
-                            ->minValue(100)
-                            ->required(),
                     ])
                     ->columns(2),
-
-                Section::make('Badge Design')
-                    ->description('Optional badge-type background. Use Badge Templates for the visual designer.')
-                    ->schema([
-                        FileUpload::make('background_path')
-                            ->label('Badge Background')
-                            ->image()
-                            ->disk('public')
-                            ->directory('badges/backgrounds')
-                            ->imageEditor()
-                            ->maxSize(4096),
-                    ])
-                    ->columns(2)
-                    ->collapsible(),
 
                 Section::make('Status')
                     ->schema([
