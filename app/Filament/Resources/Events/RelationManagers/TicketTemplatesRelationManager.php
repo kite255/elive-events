@@ -76,7 +76,11 @@ class TicketTemplatesRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
-        return $table->recordTitleAttribute('name')
+        return $table
+            ->heading('')
+            ->emptyStateHeading('No ticket templates')
+            ->emptyStateDescription('Create a draft to design your event tickets.')
+            ->emptyStateIcon('heroicon-o-ticket')->recordTitleAttribute('name')
             ->columns([
                 TextColumn::make('name')->searchable(),
                 TextColumn::make('ticketType.name')->label('Ticket type')->placeholder('All ticket types'),
@@ -86,7 +90,7 @@ class TicketTemplatesRelationManager extends RelationManager
                 TextColumn::make('is_active')->label('Status')->formatStateUsing(fn ($state) => $state ? 'Active' : 'Draft'),
             ])
             ->headerActions([
-                CreateAction::make()->label('New draft')->mutateDataUsing(fn (array $data): array => $this->draftData($data)),
+                CreateAction::make()->label('New draft')->color('info')->mutateDataUsing(fn (array $data): array => $this->draftData($data)),
             ])
             ->recordActions([
                 \Filament\Actions\Action::make('design')->label('Design')->icon('heroicon-o-pencil-square')
