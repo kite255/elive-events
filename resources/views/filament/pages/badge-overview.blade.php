@@ -36,7 +36,7 @@
         <p class="text-xs text-gray-500 dark:text-gray-400">Recorded status counts. File availability and eligibility are checked individually below.</p>
         <x-filament::section>
             <x-slot name="heading">Participant badges</x-slot>
-            <x-slot name="description">Delivery shows the latest recorded badge resend per channel, not initial registration messages. Sent does not mean delivered.</x-slot>
+            <x-slot name="description">Latest badge resend per channel. Initial registration messages are excluded; sent does not mean delivered.</x-slot>
             <x-slot name="headerEnd">
                 <div class="flex flex-wrap items-center gap-2">
                 <x-filament::button size="sm" color="gray" icon="heroicon-o-arrow-path" wire:click="$refresh" wire:loading.attr="disabled">Refresh</x-filament::button>
@@ -115,7 +115,7 @@
                 <table class="w-full text-sm text-start">
                     <thead><tr class="border-b border-gray-200 dark:border-gray-700">
                         <th class="p-3 text-left">
-                            <button type="button" wire:click="selectCurrentPage" wire:loading.attr="disabled" class="text-xs font-medium text-info-600 dark:text-info-400" title="Select eligible attendees on this page">Select page</button>
+                            <button type="button" wire:click="selectCurrentPage" wire:loading.attr="disabled" class="text-xs font-medium text-info-600 dark:text-info-400" title="Replace selection with eligible attendees on this page">Select page</button>
                         </th>
                         <th class="p-3 text-left">Attendee</th>
                         <th class="p-3 text-left">Badge number</th>
@@ -158,7 +158,11 @@
                                                     'failed' => 'danger',
                                                     default => 'gray',
                                                 };
-                                                $deliveryLabel = $log->status === 'sending' && filled($log->error) ? 'Needs review' : $log->statusLabel();
+                                                $deliveryLabel = match (true) {
+                                                    $log->status === 'sending' && filled($log->error) => 'Needs review',
+                                                    $log->status === 'sent' => 'Sent (unconfirmed)',
+                                                    default => $log->statusLabel(),
+                                                };
                                                 $deliveryTime = match ($log->status) {
                                                     'delivered' => $log->delivered_at,
                                                     'sent' => $log->sent_at,
