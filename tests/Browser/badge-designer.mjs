@@ -221,7 +221,9 @@ try {
     assert.ok(notificationVisible, 'Save persisted, but success notification was not visible');
     // Exercise responsive layout and Filament's persisted theme initialization.
     for (const theme of ['dark', 'light']) {
-        await page.evaluate(value => localStorage.setItem('theme', value), theme);
+        await page.emulateMedia({colorScheme: theme});
+        await page.evaluate(() => localStorage.removeItem('theme'));
+        await page.evaluate(() => localStorage.setItem('theme', 'system'));
         await page.reload();
         await photo.waitFor({state: 'visible'});
         await until(async () => await page.locator('html').evaluate(el => el.classList.contains('dark')) === (theme === 'dark'), 'Theme did not apply: ' + theme);
