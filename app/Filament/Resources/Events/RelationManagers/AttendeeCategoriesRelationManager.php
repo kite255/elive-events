@@ -135,6 +135,10 @@ class AttendeeCategoriesRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->heading('')
+            ->emptyStateHeading('No participant types')
+            ->emptyStateDescription('Add participant types to organize event attendees.')
+            ->emptyStateIcon('heroicon-o-user-group')
             ->recordTitleAttribute('name')
             ->defaultSort('sort_order')
             ->columns([
@@ -176,7 +180,7 @@ class AttendeeCategoriesRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
-                    ->label('Add Participant Type'),
+                    ->label('Add Participant Type')->color('info'),
             ])
             ->recordActions([
                 EditAction::make(),
