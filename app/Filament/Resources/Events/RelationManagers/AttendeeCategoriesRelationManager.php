@@ -44,13 +44,15 @@ class AttendeeCategoriesRelationManager extends RelationManager
     public function form(Schema $schema): Schema
     {
         return $schema
-            ->columns(1)
+            ->columns(['default' => 1, 'md' => 2])
             ->components([
                 TextInput::make('name')
                     ->label('Participant Type')
                     ->required()
                     ->maxLength(255)
-                    ->placeholder('e.g. Delegate, Speaker, Invited VIP'),
+                    ->placeholder('e.g. Delegate, Speaker, Invited VIP')
+                    ->columnSpanFull()
+                    ->extraFieldWrapperAttributes(['class' => 'elive-participant-type-field']),
 
                 Select::make('group_name')
                     ->label('Category Group')
@@ -64,7 +66,7 @@ class AttendeeCategoriesRelationManager extends RelationManager
                     ->native(false)
                     ->placeholder('Select group')
                     ->helperText(
-                        'Used to organize participant types in the admin area.'
+                        'Optional administrative grouping.'
                     ),
 
                 Select::make('badge_type_id')
@@ -85,12 +87,13 @@ class AttendeeCategoriesRelationManager extends RelationManager
                     ->preload()
                     ->native(false)
                     ->nullable()
+                    ->rule(fn () => \Illuminate\Validation\Rule::exists('badge_types', 'id')->where('event_id', $this->getOwnerRecord()->id))
                     ->helperText(
-                        'This badge type will be automatically assigned when this participant type is selected.'
+                        'Automatically assigned to this participant type.'
                     ),
 
                 TextInput::make('registration_fee_override')
-                    ->label('Registration fee override')
+                    ->label('Registration Fee Override')
                     ->numeric()
                     ->minValue(0)
                     ->maxValue(999999999999.99)
@@ -99,25 +102,27 @@ class AttendeeCategoriesRelationManager extends RelationManager
                     ->rules(['decimal:0,2'])
                     ->prefix(fn (): string => $this->getOwnerRecord()->paymentCurrency())
                     ->helperText(fn (): string => config('registration.category_pricing_enabled') && $this->getOwnerRecord()->paymentSetting?->registration_pricing_mode === 'category'
-                        ? 'Leave blank to use the default fee. Enter 0 for complimentary registration.'
-                        : 'Fixed pricing is active. This override is not applied until category pricing is enabled.')
-                    ->visible(fn (): bool => $this->getOwnerRecord()->paymentsAreEnabled()),
+                        ? 'Blank = default fee; 0 = free.'
+                        : 'Saved for future category pricing; currently inactive.')
+                    ->visible(fn (?\App\Models\AttendeeCategory $record): bool => $this->getOwnerRecord()->paymentsAreEnabled() && ((config('registration.category_pricing_enabled') && $this->getOwnerRecord()->paymentSetting?->registration_pricing_mode === 'category') || $record?->registration_fee_override !== null)),
 
                 ColorPicker::make('color')
                     ->label('Category Color'),
 
                 Toggle::make('is_public')
-                    ->label('Available on public registration')
+                    ->label('Public Registration')
+                    ->onColor('info')
                     ->default(true)
                     ->helperText(
-                        'Turn off for categories that only organizers may assign.'
+                        'Allow participants to select this type.'
                     ),
 
                 Toggle::make('is_active')
                     ->label('Active')
+                    ->onColor('info')
                     ->default(true)
                     ->helperText(
-                        'Inactive participant types remain in historical records but cannot be selected.'
+                        'Inactive types cannot be selected.'
                     ),
 
                 TextInput::make('sort_order')
@@ -128,7 +133,7 @@ class AttendeeCategoriesRelationManager extends RelationManager
 
                 Textarea::make('description')
                     ->label('Description')
-                    ->rows(3)
+                    ->rows(2)
                     ->maxLength(1000)
                     ->columnSpanFull(),
             ]);
@@ -188,7 +193,7 @@ class AttendeeCategoriesRelationManager extends RelationManager
             ->toolbarActions([
                 CreateAction::make()
                     ->extraAttributes(['class' => 'elive-configuration-add'])
-                    ->modalWidth('lg')
+                    ->modalWidth('3xl')
                     ->createAnother(false)
                     ->modalSubmitActionLabel('Create Participant Type')
                     ->label('Add Participant Type')->color('info'),
@@ -196,10 +201,9 @@ class AttendeeCategoriesRelationManager extends RelationManager
             ->recordActions([
                 ActionGroup::make([
                 EditAction::make()->color('info')
-                    ->modalWidth('lg'),
+                    ->modalWidth('3xl'),
                 DeleteAction::make(),
                 ])->color('gray')->icon('heroicon-m-ellipsis-vertical')->tooltip('More actions'),
-            ])
-;
+            ]);
     }
 }
