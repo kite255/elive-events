@@ -1136,3 +1136,22 @@
 }
 .fi-ta-ctn:has(.elive-add-badge-type) .elive-badge-type-actions:hover { color: var(--elive-blue, #007AB2); }
 .dark .fi-ta-ctn:has(.elive-add-badge-type) .elive-badge-type-actions:hover { color: #38bdf8; }
+
+/* Compact event configuration tables, without affecting operational lists. */
+.fi-ta-ctn:has(.elive-configuration-add) .fi-ta-header-toolbar {
+    gap: .625rem;
+    padding-block: .625rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.fi-ta-row:has(.elive-configuration-cell) .fi-ta-cell { padding-block: 0; }
+.fi-ta-row:has(.elive-configuration-cell) .fi-ta-text { padding-block: .5rem; }
+.fi-btn.elive-configuration-add:not(:disabled) { background: #007AB2; color: #fff; }
+.fi-btn.elive-configuration-add:not(:disabled):hover { background: #00638f; }
+.fi-btn.elive-configuration-add .fi-icon { color: #fff; }
+.fi-ta-ctn:has(.elive-configuration-add) .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
+    --tw-ring-color: var(--elive-blue, #007AB2);
+}
+.dark .fi-ta-ctn:has(.elive-configuration-add) .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
+    --tw-ring-color: #38bdf8;
+}
