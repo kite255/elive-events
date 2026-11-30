@@ -980,3 +980,41 @@
         gap: .75rem;
     }
 }
+
+
+/* Native sections containing custom report tables: preserve local horizontal
+   scrolling on narrow screens and keep numeric values readable. */
+.fi-page .fi-section .overflow-x-auto:has(> table) {
+    max-width: 100%;
+    min-width: 0;
+    border: 1px solid var(--elive-border);
+    border-radius: var(--elive-radius-control);
+}
+.fi-page .fi-section .overflow-x-auto > table > thead {
+    background: var(--elive-bg);
+}
+.fi-page .fi-section .overflow-x-auto > table > thead th {
+    font-size: .8125rem;
+    font-weight: 600;
+    text-align: start;
+    padding: .625rem .75rem;
+    border-bottom: 1px solid var(--elive-border);
+}
+.fi-page .fi-section .overflow-x-auto > table > tbody td {
+    padding: .625rem .75rem;
+    font-variant-numeric: tabular-nums;
+}
+.fi-page .fi-section .overflow-x-auto > table > tbody tr + tr {
+    border-top: 1px solid var(--elive-border);
+}
+.fi-page .fi-section .overflow-x-auto > table > tbody td[colspan]:only-child {
+    color: var(--elive-muted);
+}
+.fi-page .fi-section :is(p, span, div).text-gray-500:not([class*="dark:text-"]) {
+    color: var(--elive-muted);
+}
+@media (max-width: 640px) {
+    .fi-page .fi-section .overflow-x-auto > table > :is(thead, tbody) > tr > :is(th, td) {
+        padding-inline: .5rem;
+    }
+}
