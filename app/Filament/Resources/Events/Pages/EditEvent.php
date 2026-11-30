@@ -40,8 +40,17 @@ class EditEvent extends EditRecord
         return $manager ? $manager::getTitle($this->getRecord(), static::class) : 'Event settings';
     }
 
+    public function getBreadcrumb(): string
+    {
+        return (string) $this->getTitle();
+    }
+
     public function getSubheading(): ?string
     {
+        if ($this->selectedRelationManager() === \App\Filament\Resources\Events\RelationManagers\RegistrationFieldsRelationManager::class) {
+            return 'Manage the information collected during registration.';
+        }
+
         return $this->getRecord()->name;
     }
 
