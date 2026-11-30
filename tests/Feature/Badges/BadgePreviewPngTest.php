@@ -89,4 +89,49 @@ class BadgePreviewPngTest extends TestCase
         $this->assertSame(32, $normalized['category']['font_size']);
         $this->assertSame('#D6AF0E', $normalized['category']['background']);
     }
+
+    public function test_two_custom_text_elements_render_in_independent_png_regions(): void
+    {
+        $base = [
+            'x' => 210, 'width' => 300, 'font_size' => 32, 'min_font_size' => 8,
+            'font_family' => 'DejaVu Sans', 'font_weight' => '700',
+            'align' => 'center', 'uppercase' => false,
+        ];
+        $template = new BadgeTemplate([
+            'width' => 420, 'height' => 620, 'background_color' => '#FFFFFF',
+            'design_config' => [
+                'render_mode' => 'custom_v1',
+                'canvas' => ['width' => 420, 'height' => 620],
+                'enabled_elements' => [],
+                'custom_texts' => [
+                    array_merge($base, ['id' => (string) \Illuminate\Support\Str::uuid(), 'text' => 'Welcome', 'y' => 100, 'color' => '#FF0000']),
+                    array_merge($base, ['id' => (string) \Illuminate\Support\Str::uuid(), 'text' => 'Conference', 'y' => 300, 'color' => '#0000FF']),
+                ],
+            ],
+        ]);
+        $sample = new Attendee(['full_name' => 'Sample Attendee']);
+        $sample->setRelation('category', null);
+        $sample->setRelation('badgeType', null);
+        $image = new \Imagick();
+        $image->readImageBlob(app(BadgeGenerationService::class)->previewPng($template, $sample));
+        try {
+            $counts = [0, 0];
+            foreach ([100, 300] as $index => $center) {
+                for ($y = $center - 30; $y <= $center + 30; $y += 2) {
+                    for ($x = 60; $x <= 360; $x += 2) {
+                        $pixel = $image->getImagePixelColor($x, $y)->getColor();
+                        if ($index === 0 ? ($pixel['r'] > 180 && $pixel['g'] < 80 && $pixel['b'] < 80)
+                            : ($pixel['b'] > 180 && $pixel['r'] < 80 && $pixel['g'] < 80)) {
+                            $counts[$index]++;
+                        }
+                    }
+                }
+            }
+            $this->assertGreaterThan(20, $counts[0]);
+            $this->assertGreaterThan(20, $counts[1]);
+            $this->assertSame(255, $image->getImagePixelColor(210, 200)->getColor()['r']);
+        } finally {
+            $image->clear();
+        }
+    }
 }
