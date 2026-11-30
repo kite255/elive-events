@@ -215,13 +215,16 @@ class BadgeTemplatesRelationManager extends RelationManager
                     ->label('Template')
                     ->searchable()
                     ->sortable()
-                    ->weight('bold'),
+                    ->weight('bold')
+                    ->extraAttributes(['class' => 'elive-configuration-cell'])
+                    ->description(fn ($record): string => $record->category?->name ?? 'All participant types'),
 
                 TextColumn::make('category.name')
-                    ->label('Category')
+                    ->label('Participant Type')
                     ->badge()
                     ->placeholder('All')
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('badgeType.name')
                     ->label('Badge Type')
@@ -239,13 +242,9 @@ class BadgeTemplatesRelationManager extends RelationManager
                     ->getStateUsing(fn ($record): bool => filled($record->background_image_path))
                     ->toggleable(isToggledHiddenByDefault: true),
 
-                IconColumn::make('is_default')
-                    ->label('Default')
-                    ->boolean(),
+                TextColumn::make('is_default')->label('Default')->state(fn ($record): string => $record->is_default ? 'Yes' : '—'),
 
-                IconColumn::make('is_active')
-                    ->label('Active')
-                    ->boolean(),
+                TextColumn::make('is_active')->label('Status')->state(fn ($record): string => $record->is_active ? 'Active' : 'Inactive')->badge()->color(fn (string $state): string => $state === 'Active' ? 'success' : 'gray'),
 
                 TextColumn::make('updated_at')
                     ->label('Updated')
@@ -253,9 +252,11 @@ class BadgeTemplatesRelationManager extends RelationManager
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
-            ->headerActions([
+            ->toolbarActions([
                 CreateAction::make()
                     ->label('Add Badge Template')->color('info')
+                    ->icon('heroicon-o-plus')
+                    ->extraAttributes(['class' => 'elive-configuration-add'])
                     ->modalWidth('xl')
                     ->modalDescription('Create the template, then customize artwork in the Badge Designer. Additional legacy artwork settings remain available under Edit.')
                     ->modalSubmitActionLabel('Create & Design')
@@ -282,6 +283,7 @@ class BadgeTemplatesRelationManager extends RelationManager
                             ->success()
                             ->send();
                     }),
+                BulkActionGroup::make([DeleteBulkAction::make()]),
             ])
             ->recordActions([
                 ActionGroup::make([
@@ -321,17 +323,15 @@ class BadgeTemplatesRelationManager extends RelationManager
 
                     DeleteAction::make(),
                 ])
-                    ->label('Actions')
+                    ->tooltip('More actions')
                     ->icon('heroicon-m-ellipsis-vertical')
-                    ->button()
                     ->color('gray'),
             ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
-            ])
-            ->defaultSort('created_at', 'desc');
+            ->paginated(fn (): bool => $this->getOwnerRecord()->badgeTemplates()->count() > 10)
+            ->paginationPageOptions([10, 25, 50, 100])
+            ->defaultPaginationPageOption(10)
+            ->searchPlaceholder('Search badge templates')
+            ->defaultSort(fn (\Illuminate\Database\Eloquent\Builder $query) => $query->orderByDesc('is_default')->orderBy('name'));
     }
 
     protected function createDefaultElements($template, bool $replace = false): void
