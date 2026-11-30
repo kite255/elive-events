@@ -238,6 +238,59 @@ try {
             console.log('PASS: responsive photo canvas at ' + viewport.width + 'px, ' + theme + ' theme');
         }
     }
+    const attendeeUrl = (await readFile(process.env.RUNNER_TEMP + '/attendee-photo-url.txt', 'utf8')).trim();
+    assert.equal(new URL(attendeeUrl).origin, 'http://127.0.0.1:8000');
+    await page.goto(attendeeUrl);
+    const photoMenu = page.getByRole('button', {name: 'Participant photo', exact: true});
+    const choosePhotoAction = async name => {
+        await photoMenu.click();
+        await page.getByText(name, {exact: true}).filter({visible: true}).click();
+    };
+    const uploadPhoto = async name => {
+        await choosePhotoAction('Upload / replace photo');
+        const dialog = page.getByRole('dialog').filter({visible: true});
+        await dialog.waitFor({state: 'visible'});
+        const completed = page.waitForResponse(r => r.request().method() === 'POST' && r.url().includes('upload-file'));
+        await dialog.locator('input[type=file]').setInputFiles(process.env.RUNNER_TEMP + '/attendee-photo-' + name + '.png');
+        assert.ok((await completed).ok(), 'Photograph upload HTTP request failed');
+        const submit = dialog.getByRole('button', {name: 'Submit', exact: true});
+        await until(async () => await submit.isEnabled() && await dialog.locator('.filepond--item[data-filepond-item-state="processing-complete"]').count() > 0, 'Photo upload did not complete');
+        await submit.click();
+        await page.getByText('Participant photo saved', {exact: true}).waitFor({state: 'visible'});
+        await dialog.waitFor({state: 'hidden'});
+    };
+    const previewPhoto = async () => {
+        await choosePhotoAction('View photo');
+        const img = page.getByAltText('Participant photograph');
+        await img.waitFor({state: 'visible'});
+        await until(async () => await img.evaluate(el => el.complete && el.naturalWidth > 0), 'Photo preview failed to load');
+        const pixel = await img.evaluate(el => {
+            const c = document.createElement('canvas');
+            c.width = c.height = 1;
+            const ctx = c.getContext('2d');
+            ctx.drawImage(el, 0, 0, 1, 1);
+            return Array.from(ctx.getImageData(0, 0, 1, 1).data);
+        });
+        await page.getByRole('button', {name: 'Close', exact: true}).filter({visible: true}).last().click();
+        await img.waitFor({state: 'hidden'});
+        return pixel;
+    };
+    await uploadPhoto('first');
+    await page.reload();
+    const firstPixel = await previewPhoto();
+    assert.ok(firstPixel[0] > 150 && firstPixel[2] < 80, 'Uploaded photo did not persist');
+    await uploadPhoto('second');
+    await page.reload();
+    const secondPixel = await previewPhoto();
+    assert.ok(secondPixel[2] > 150 && secondPixel[0] < 80, 'Replacement photo did not persist');
+    await choosePhotoAction('Remove photo');
+    await page.getByRole('dialog').filter({visible: true}).getByRole('button', {name: 'Confirm', exact: true}).click();
+    await page.getByText('Participant photo removed', {exact: true}).waitFor({state: 'visible'});
+    await page.reload();
+    await photoMenu.click();
+    assert.equal(await page.getByText('View photo', {exact: true}).filter({visible: true}).count(), 0);
+    assert.equal(await page.getByText('Remove photo', {exact: true}).filter({visible: true}).count(), 0);
+    console.log('PASS: attendee photo upload, private preview, replacement and removal across reloads');
     assert.deepEqual(errors, []);
 } catch (error) {
     console.log('Browser diagnostics:', JSON.stringify(await page.evaluate(() => ({
