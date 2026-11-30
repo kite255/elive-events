@@ -1155,3 +1155,11 @@
 .dark .fi-ta-ctn:has(.elive-configuration-add) .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
     --tw-ring-color: #38bdf8;
 }
+
+/* Participant type form: branded focus without overriding validation errors. */
+.elive-participant-type-field .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
+    --tw-ring-color: var(--elive-blue, #007AB2);
+}
+.dark .elive-participant-type-field .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
+    --tw-ring-color: #38bdf8;
+}
