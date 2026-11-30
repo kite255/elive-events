@@ -43,6 +43,7 @@ class AttendeeCategoriesRelationManager extends RelationManager
     public function form(Schema $schema): Schema
     {
         return $schema
+            ->columns(1)
             ->components([
                 TextInput::make('name')
                     ->label('Participant Type')
@@ -180,10 +181,14 @@ class AttendeeCategoriesRelationManager extends RelationManager
             ])
             ->headerActions([
                 CreateAction::make()
+                    ->modalWidth('lg')
+                    ->createAnother(false)
+                    ->modalSubmitActionLabel('Create Participant Type')
                     ->label('Add Participant Type')->color('info'),
             ])
             ->recordActions([
-                EditAction::make(),
+                EditAction::make()
+                    ->modalWidth('lg'),
                 DeleteAction::make(),
             ]);
     }
