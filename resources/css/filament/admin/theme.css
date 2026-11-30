@@ -1121,3 +1121,18 @@
 .fi-btn.elive-add-badge-type:not(:disabled) { background: #007AB2; color: #fff; }
 .fi-btn.elive-add-badge-type:not(:disabled):hover { background: #00638f; }
 .fi-btn.elive-add-badge-type .fi-icon { color: #fff; }
+
+/* Badge type list controls: retain visible keyboard focus in both themes. */
+.fi-ta-ctn:has(.elive-add-badge-type) .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
+    --tw-ring-color: var(--elive-blue, #007AB2);
+}
+.dark .fi-ta-ctn:has(.elive-add-badge-type) .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
+    --tw-ring-color: #38bdf8;
+}
+.fi-ta-ctn:has(.elive-add-badge-type) .fi-checkbox-input:focus-visible,
+.fi-ta-ctn:has(.elive-add-badge-type) .elive-badge-type-actions:focus-visible {
+    outline: 2px solid var(--elive-blue, #007AB2);
+    outline-offset: 2px;
+}
+.fi-ta-ctn:has(.elive-add-badge-type) .elive-badge-type-actions:hover { color: var(--elive-blue, #007AB2); }
+.dark .fi-ta-ctn:has(.elive-add-badge-type) .elive-badge-type-actions:hover { color: #38bdf8; }
