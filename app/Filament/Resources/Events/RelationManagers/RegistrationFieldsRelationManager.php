@@ -6,6 +6,7 @@ use App\Models\Event;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -127,6 +128,10 @@ class RegistrationFieldsRelationManager extends RelationManager
     {
         return $table
             ->heading('')
+            ->paginated(fn (): bool => $this->getOwnerRecord()->registrationFields()->count() > 10)
+            ->paginationPageOptions([10, 25, 50, 100])
+            ->defaultPaginationPageOption(10)
+            ->searchPlaceholder('Search registration fields')
             ->emptyStateHeading('No registration fields')
             ->emptyStateDescription('Add custom fields to collect information from participants.')
             ->emptyStateIcon('heroicon-o-clipboard-document-list')
@@ -141,7 +146,8 @@ class RegistrationFieldsRelationManager extends RelationManager
                     ->label('Label')
                     ->searchable()
                     ->sortable()
-                    ->weight('bold'),
+                    ->weight('bold')
+                    ->extraAttributes(['class' => 'elive-configuration-cell']),
 
                 TextColumn::make('name')
                     ->label('Key')
@@ -225,8 +231,9 @@ class RegistrationFieldsRelationManager extends RelationManager
                         0 => 'Inactive',
                     ]),
             ])
-            ->headerActions([
+            ->toolbarActions([
                 CreateAction::make()
+                    ->extraAttributes(['class' => 'elive-configuration-add'])
                     ->modalWidth('xl')
                     ->createAnother(false)
                     ->modalSubmitActionLabel('Create Field')
@@ -314,46 +321,7 @@ class RegistrationFieldsRelationManager extends RelationManager
                             ->success()
                             ->send();
                     }),
-            ])
-            ->recordActions([
-                Action::make('activate')
-                    ->label('Activate')
-                    ->icon('heroicon-o-check-circle')
-                    ->color('success')
-                    ->visible(fn ($record): bool => ! (bool) $record->is_active)
-                    ->action(function ($record): void {
-                        $record->update([
-                            'is_active' => true,
-                        ]);
 
-                        Notification::make()
-                            ->title('Field activated')
-                            ->success()
-                            ->send();
-                    }),
-
-                Action::make('deactivate')
-                    ->label('Deactivate')
-                    ->icon('heroicon-o-x-circle')
-                    ->color('warning')
-                    ->visible(fn ($record): bool => (bool) $record->is_active)
-                    ->requiresConfirmation()
-                    ->action(function ($record): void {
-                        $record->update([
-                            'is_active' => false,
-                        ]);
-
-                        Notification::make()
-                            ->title('Field deactivated')
-                            ->success()
-                            ->send();
-                    }),
-
-                EditAction::make()
-                    ->modalWidth('xl'),
-                DeleteAction::make(),
-            ])
-            ->toolbarActions([
                 BulkActionGroup::make([
                     Action::make('activate_selected')
                         ->label('Activate Selected')
@@ -388,6 +356,46 @@ class RegistrationFieldsRelationManager extends RelationManager
 
                     DeleteBulkAction::make(),
                 ]),
+            ])
+            ->recordActions([
+                ActionGroup::make([
+                Action::make('activate')
+                    ->label('Activate')
+                    ->icon('heroicon-o-check-circle')
+                    ->color('success')
+                    ->visible(fn ($record): bool => ! (bool) $record->is_active)
+                    ->action(function ($record): void {
+                        $record->update([
+                            'is_active' => true,
+                        ]);
+
+                        Notification::make()
+                            ->title('Field activated')
+                            ->success()
+                            ->send();
+                    }),
+
+                Action::make('deactivate')
+                    ->label('Deactivate')
+                    ->icon('heroicon-o-x-circle')
+                    ->color('warning')
+                    ->visible(fn ($record): bool => (bool) $record->is_active)
+                    ->requiresConfirmation()
+                    ->action(function ($record): void {
+                        $record->update([
+                            'is_active' => false,
+                        ]);
+
+                        Notification::make()
+                            ->title('Field deactivated')
+                            ->success()
+                            ->send();
+                    }),
+
+                EditAction::make()->color('info')
+                    ->modalWidth('xl'),
+                DeleteAction::make(),
+                ])->color('gray')->icon('heroicon-m-ellipsis-vertical')->tooltip('More actions'),
             ])
             ->defaultSort('sort_order');
     }
