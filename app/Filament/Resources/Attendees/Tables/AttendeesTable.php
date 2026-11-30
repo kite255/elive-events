@@ -691,9 +691,9 @@ class AttendeesTable
                     ->label('Export All')
                     ->icon('heroicon-o-arrow-down-tray')
                     ->color('primary')
-                    ->action(function () {
+                    ->action(function ($livewire) {
                         return Excel::download(
-                            new AttendeesExport(),
+                            new AttendeesExport(null, $livewire->workspaceEventId ?? null),
                             'all-attendees-' . now()->format('Y-m-d-His') . '.xlsx'
                         );
                     }),
@@ -702,9 +702,9 @@ class AttendeesTable
                     ->label('Export Checked-In')
                     ->icon('heroicon-o-check-circle')
                     ->color('success')
-                    ->action(function () {
+                    ->action(function ($livewire) {
                         return Excel::download(
-                            new AttendeesExport('checked_in'),
+                            new AttendeesExport('checked_in', $livewire->workspaceEventId ?? null),
                             'checked-in-attendees-' . now()->format('Y-m-d-His') . '.xlsx'
                         );
                     }),
@@ -713,9 +713,9 @@ class AttendeesTable
                     ->label('Export Not Checked-In')
                     ->icon('heroicon-o-x-circle')
                     ->color('warning')
-                    ->action(function () {
+                    ->action(function ($livewire) {
                         return Excel::download(
-                            new AttendeesExport('not_checked_in'),
+                            new AttendeesExport('not_checked_in', $livewire->workspaceEventId ?? null),
                             'not-checked-in-attendees-' . now()->format('Y-m-d-His') . '.xlsx'
                         );
                     }),
@@ -728,7 +728,8 @@ class AttendeesTable
                         ->requiresConfirmation()
                         ->modalHeading('Approve selected registrations?')
                         ->modalDescription('Selected pending attendees will be approved. Badges will be generated where possible.')
-                        ->action(function (Collection $records): void {
+                        ->action(function (Collection $records, $livewire): void {
+                            abort_unless(($livewire->workspaceEventId ?? null) === null || $records->every(fn ($record) => (int) $record->event_id === $livewire->workspaceEventId), 403);
                             $transitionSkipped = 0;
                             $approved = 0;
                             $badgesGenerated = 0;
@@ -777,7 +778,8 @@ class AttendeesTable
                         ->requiresConfirmation()
                         ->modalHeading('Move selected waitlisted attendees?')
                         ->modalDescription('Selected attendees will be promoted according to capacity and approval rules.')
-                        ->action(function (Collection $records): void {
+                        ->action(function (Collection $records, $livewire): void {
+                            abort_unless(($livewire->workspaceEventId ?? null) === null || $records->every(fn ($record) => (int) $record->event_id === $livewire->workspaceEventId), 403);
                             $transitionSkipped = 0;
                             $moved = 0;
                             $badgesGenerated = 0;
@@ -826,7 +828,8 @@ class AttendeesTable
                         ->requiresConfirmation()
                         ->modalHeading('Reject selected registrations?')
                         ->modalDescription('Selected attendees will be marked as rejected.')
-                        ->action(function (Collection $records): void {
+                        ->action(function (Collection $records, $livewire): void {
+                            abort_unless(($livewire->workspaceEventId ?? null) === null || $records->every(fn ($record) => (int) $record->event_id === $livewire->workspaceEventId), 403);
                             $transitionSkipped = 0;
                             $rejected = 0;
 
@@ -866,7 +869,8 @@ class AttendeesTable
                         ->requiresConfirmation()
                         ->modalHeading('Generate badges?')
                         ->modalDescription('This will generate or regenerate badges for all selected registered/confirmed attendees.')
-                        ->action(function (Collection $records): void {
+                        ->action(function (Collection $records, $livewire): void {
+                            abort_unless(($livewire->workspaceEventId ?? null) === null || $records->every(fn ($record) => (int) $record->event_id === $livewire->workspaceEventId), 403);
                             $generated = 0;
                             $failed = 0;
                             $skipped = 0;
@@ -921,7 +925,8 @@ class AttendeesTable
                         )
                         ->modalSubmitActionLabel('Download ZIP')
                         ->modalCancelActionLabel('Cancel')
-                        ->action(function (Collection $records, array $data) {
+                        ->action(function (Collection $records, array $data, $livewire) {
+                            abort_unless(($livewire->workspaceEventId ?? null) === null || $records->every(fn ($record) => (int) $record->event_id === $livewire->workspaceEventId), 403);
                             if ($records->isEmpty()) {
                                 Notification::make()
                                     ->title('No attendees selected')
@@ -1104,7 +1109,8 @@ class AttendeesTable
                         ->color('gray')
                         ->requiresConfirmation()
                         ->modalHeading('Mark selected badges as printed?')
-                        ->action(function (Collection $records): void {
+                        ->action(function (Collection $records, $livewire): void {
+                            abort_unless(($livewire->workspaceEventId ?? null) === null || $records->every(fn ($record) => (int) $record->event_id === $livewire->workspaceEventId), 403);
                             $updated = 0;
 
                             foreach ($records as $record) {
