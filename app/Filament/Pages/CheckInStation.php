@@ -55,6 +55,9 @@ class CheckInStation extends Page
 
     public ?int $eventId = null;
 
+    #[\Livewire\Attributes\Locked]
+    public ?int $workspaceEventId = null;
+
     public ?int $eventDayId = null;
 
     public ?int $eventSessionId = null;
@@ -114,6 +117,7 @@ class CheckInStation extends Page
             $requested = $events->firstWhere('id', request()->integer('event_id'));
             abort_unless($requested, 404);
             $this->eventId = (int) $requested->getKey();
+            $this->workspaceEventId = $this->eventId;
             $this->selectDefaultEventDay();
             $this->selectDefaultCheckInPoint();
 
@@ -168,6 +172,7 @@ class CheckInStation extends Page
 
     public function updatedEventId(): void
     {
+        abort_unless($this->workspaceEventId === null || $this->eventId === $this->workspaceEventId, 403);
         $this->eventDayId = null;
         $this->eventSessionId = null;
         $this->checkInPointId = null;
@@ -633,6 +638,7 @@ class CheckInStation extends Page
 
     public function getAvailableCategories(): Collection
     {
+        abort_unless($this->workspaceEventId === null || $this->eventId === $this->workspaceEventId, 403);
         if (! $this->eventId) {
             return collect();
         }
@@ -646,6 +652,7 @@ class CheckInStation extends Page
 
     public function getAvailableBadgeTypes(): Collection
     {
+        abort_unless($this->workspaceEventId === null || $this->eventId === $this->workspaceEventId, 403);
         if (! $this->eventId) {
             return collect();
         }
@@ -1062,6 +1069,7 @@ class CheckInStation extends Page
 
     public function getAvailableEvents(): Collection
     {
+        abort_unless($this->workspaceEventId === null || $this->eventId === $this->workspaceEventId, 403);
         $user = auth()->user();
 
         if (! $user instanceof User) {
@@ -1070,6 +1078,7 @@ class CheckInStation extends Page
 
         return Event::query()
             ->accessibleBy($user)
+            ->when($this->workspaceEventId !== null, fn (Builder $query) => $query->whereKey($this->workspaceEventId))
             ->whereIn('status', [
                 Event::STATUS_ACTIVE,
                 Event::STATUS_DRAFT,
@@ -1085,6 +1094,7 @@ class CheckInStation extends Page
 
     public function getAvailableEventDays(): Collection
     {
+        abort_unless($this->workspaceEventId === null || $this->eventId === $this->workspaceEventId, 403);
         if (! $this->eventId) {
             return collect();
         }
@@ -1138,6 +1148,7 @@ class CheckInStation extends Page
 
     public function getAvailableCheckInPoints(): Collection
     {
+        abort_unless($this->workspaceEventId === null || $this->eventId === $this->workspaceEventId, 403);
         if (! $this->eventId) {
             return collect();
         }
@@ -1413,6 +1424,7 @@ class CheckInStation extends Page
 
     public function getSelectedEventDay(): ?EventDay
     {
+        abort_unless($this->workspaceEventId === null || $this->eventId === $this->workspaceEventId, 403);
         if (
             ! $this->eventId
             || ! $this->eventDayId
@@ -1457,6 +1469,7 @@ class CheckInStation extends Page
 
     private function getSelectedCheckInPoint(): ?CheckInPoint
     {
+        abort_unless($this->workspaceEventId === null || $this->eventId === $this->workspaceEventId, 403);
         if (
             ! $this->eventId
             || ! $this->checkInPointId
