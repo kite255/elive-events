@@ -11,7 +11,7 @@ use UnitEnum;
 class BadgeOverview extends Page
 {
     protected static string|BackedEnum|null $navigationIcon = 'heroicon-o-identification';
-    protected static ?string $navigationLabel = 'Badge Overview';
+    protected static ?string $navigationLabel = 'Badge Management';
     protected static ?string $title = 'Badge Management';
     protected static string|UnitEnum|null $navigationGroup = 'Badges';
     protected static ?int $navigationSort = 0;
