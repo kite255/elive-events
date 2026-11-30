@@ -95,6 +95,7 @@
                 badge_type: { x: {{ (int) ($badgeType['x'] ?? 210) }}, y: {{ (int) ($badgeType['y'] ?? 210) }}, xField: 'badge_type_x', yField: 'badge_type_y', mode: 'center', visible: {{ $showBadgeType ? 'true' : 'false' }} },
                 badge_number: { x: {{ $badgeNumberX }}, y: {{ $badgeNumberY }}, xField: 'badge_number_x', yField: 'badge_number_y', mode: 'center', visible: {{ $showBadgeNumber ? 'true' : 'false' }} },
                 logo: { x: {{ (int) data_get($preview, 'logo.x', 20) }}, y: {{ (int) data_get($preview, 'logo.y', 20) }}, width: {{ (int) data_get($preview, 'logo.width', 80) }}, height: {{ (int) data_get($preview, 'logo.height', 80) }}, xField: 'logo_x', yField: 'logo_y', mode: 'top-left', visible: {{ data_get($preview, 'logo.enabled') && filled($preview['logo_path'] ?? null) ? 'true' : 'false' }} },
+                photo: { x: {{ (int) data_get($preview, 'participant_photo.x', 20) }}, y: {{ (int) data_get($preview, 'participant_photo.y', 20) }}, width: {{ (int) data_get($preview, 'participant_photo.width', 80) }}, height: {{ (int) data_get($preview, 'participant_photo.height', 80) }}, xField: 'photo_x', yField: 'photo_y', mode: 'top-left', visible: {{ data_get($preview, 'participant_photo.enabled') ? 'true' : 'false' }} },
                 qr_code: { x: {{ $qrX }}, y: {{ $qrY }}, width: {{ $qrSize }}, height: {{ $qrSize }}, xField: 'qr_code_x', yField: 'qr_code_y', mode: 'top-left', visible: {{ $showQrCode ? 'true' : 'false' }} },
             }
         })"
@@ -247,6 +248,24 @@
                                      style="width:100%; height:100%; object-fit:contain; pointer-events:none;">
                             </div>
                         @endif
+
+                        <div wire:ignore style="display: contents">
+                            <div x-show="elements.photo.visible" x-cloak
+                                 class="elive-draggable-badge-element"
+                                 data-element-label="Participant Photo"
+                                 @click.stop="selectElement('photo')"
+                                 @pointerdown.prevent="dragStart($event, 'photo')"
+                                 :style="elementStyle('photo')"
+                                 :class="elementClass('photo')">
+                                <div :style="photoInnerStyle()" style="width:100%;height:100%;box-sizing:border-box;overflow:hidden;pointer-events:none;">
+                                    <svg viewBox="0 0 100 100" :preserveAspectRatio="readDesignField('photo_fit', 'cover') === 'contain' ? 'xMidYMid meet' : 'xMidYMid slice'" style="display:block;width:100%;height:100%;" role="img" aria-label="Sample participant photograph placeholder">
+                                        <rect width="100" height="100" fill="#DCE4EE"/>
+                                        <circle cx="50" cy="35" r="18" fill="#8293AA"/>
+                                        <ellipse cx="50" cy="91" rx="35" ry="30" fill="#8293AA"/>
+                                    </svg>
+                                </div>
+                            </div>
+                        </div>
 
                         @if ($showName)
                             <div
@@ -475,7 +494,7 @@
                         @endif
 
                         @unless ($showName || $showCategory || $showOrganization || $showPosition || $showBadgeNumber || $showBadgeType || $showQrCode || (data_get($preview, 'logo.enabled') && filled($preview['logo_path'] ?? null)))
-                            <div class="elive-empty-canvas-message" x-show="customTextKeys().length === 0">
+                            <div class="elive-empty-canvas-message" x-show="customTextKeys().length === 0 && !elements.photo.visible">
                                 <div class="elive-empty-title">No elements added</div>
                                 <div class="elive-empty-text">
                                     Use the Element Library on the left or click Add Default Elements.
@@ -1287,7 +1306,7 @@
                     // the initial Blade x-data values after a Livewire render.
                     const fields = ['width', 'height', 'enabled_elements',
                         'render_mode', 'logo_enabled', 'logo_width', 'logo_height',
-                        'qr_code_size'];
+                        'qr_code_size', 'photo_enabled', 'photo_width', 'photo_height'];
                     for (const element of Object.values(this.elements)) {
                         if (!element.stateKey) fields.push(element.xField, element.yField);
                     }
@@ -1321,6 +1340,9 @@
                             element.visible = this.readDesignField('render_mode', 'legacy') === 'custom_v1'
                                 && Boolean(this.readDesignField('logo_enabled', false))
                                 && this.logoPathPresent();
+                        } else if (key === 'photo') {
+                            element.visible = this.readDesignField('render_mode', 'legacy') === 'custom_v1'
+                                && Boolean(this.readDesignField('photo_enabled', false));
                         } else if (enabledKeys !== null) {
                             element.visible = enabledKeys.includes(key);
                         }
@@ -1345,6 +1367,9 @@
                         } else if (key === 'logo') {
                             element.width = this.readDesignNumber('logo_width', element.width, 1);
                             element.height = this.readDesignNumber('logo_height', element.height, 1);
+                        } else if (key === 'photo') {
+                            element.width = this.readDesignNumber('photo_width', element.width, 1);
+                            element.height = this.readDesignNumber('photo_height', element.height, 1);
                         }
                     }
                     this.reconcileCustomTexts();
@@ -1516,6 +1541,7 @@
                         badge_number: 'Badge Number',
                         badge_type: 'Badge Type',
                         logo: 'Logo',
+                        photo: 'Participant Photo',
                         qr_code: 'QR Code',
                     };
 
@@ -1526,6 +1552,19 @@
                     return {
                         'is-selected': this.selectedKey === key,
                         'is-dragging': this.activeKey === key,
+                    };
+                },
+
+                photoInnerStyle() {
+                    const element = this.elements.photo;
+                    const shape = this.readDesignField('photo_shape', 'rectangle');
+                    const color = this.readDesignField('photo_border_color', '#FFFFFF');
+                    const thickness = Math.min(this.readDesignNumber('photo_border_width', 0, 0, 50),
+                        Math.max(0, Math.floor((Math.min(element.width, element.height) - 1) / 2)));
+                    return {
+                        borderRadius: shape === 'circle' ? '50%' : shape === 'rounded' ? Math.round(Math.min(element.width, element.height) * 0.12) + 'px' : '0',
+                        border: thickness + 'px solid ' + (/^#[0-9a-f]{6}$/i.test(color) ? color : '#FFFFFF'),
+                        backgroundColor: '#DCE4EE',
                     };
                 },
 
