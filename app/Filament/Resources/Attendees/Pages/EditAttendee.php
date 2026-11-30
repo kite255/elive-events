@@ -3,7 +3,14 @@
 namespace App\Filament\Resources\Attendees\Pages;
 
 use App\Filament\Resources\Attendees\AttendeeResource;
+use App\Services\AttendeePhotoStorage;
+use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
+use Filament\Forms\Components\FileUpload;
+use Filament\Notifications\Notification;
+use Illuminate\Validation\ValidationException;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Filament\Resources\Pages\EditRecord;
 
 class EditAttendee extends EditRecord
@@ -61,9 +68,52 @@ class EditAttendee extends EditRecord
         return $data;
     }
 
+    protected function authorizeParticipantPhoto(): void
+    {
+        $record = $this->getRecord();
+        abort_unless(AttendeeResource::canEdit($record) && ($this->workspaceEventId === null || (int) $record->event_id === $this->workspaceEventId), 403);
+    }
+
     protected function getHeaderActions(): array
     {
         return [
+            ActionGroup::make([
+                Action::make('uploadParticipantPhoto')
+                    ->label('Upload / replace photo')
+                    ->icon('heroicon-o-photo')
+                    ->visible(fn (): bool => AttendeeResource::canEdit($this->getRecord()))
+                    ->modalHeading('Participant photo')
+                    ->schema([
+                        FileUpload::make('photo')
+                            ->label('Photograph')
+                            ->image()
+                            ->acceptedFileTypes(['image/jpeg', 'image/png', 'image/webp'])
+                            ->maxSize(5120)
+                            ->storeFiles(false)
+                            ->required(),
+                    ])
+                    ->action(function (array $data): void {
+                        $this->authorizeParticipantPhoto();
+                        $upload = $data['photo'] ?? null;
+                        if (! $upload instanceof TemporaryUploadedFile) {
+                            throw ValidationException::withMessages(['mountedActions.0.data.photo' => 'Select a valid photograph.']);
+                        }
+                        AttendeePhotoStorage::replace($this->getRecord(), $upload);
+                        Notification::make()->title('Participant photo saved')->success()->send();
+                    }),
+                Action::make('removeParticipantPhoto')
+                    ->label('Remove photo')
+                    ->icon('heroicon-o-trash')
+                    ->color('danger')
+                    ->visible(fn (): bool => AttendeeResource::canEdit($this->getRecord()) && filled($this->getRecord()->photo_path))
+                    ->requiresConfirmation()
+                    ->modalDescription('Remove the current photograph? Previously generated badges will not be changed.')
+                    ->action(function (): void {
+                        $this->authorizeParticipantPhoto();
+                        AttendeePhotoStorage::remove($this->getRecord());
+                        Notification::make()->title('Participant photo removed')->success()->send();
+                    }),
+            ])->label('Participant photo')->icon('heroicon-o-photo')->button(),
             DeleteAction::make()->successRedirectUrl(fn (): string => AttendeeResource::getUrl('index', $this->workspaceEventId === null ? [] : ['event_id' => $this->workspaceEventId])),
         ];
     }
