@@ -339,11 +339,21 @@ class EventWorkspace extends Page
         $stats = [];
 
         if ($event->canViewReportsBy($user) || $event->canManageRegistrationBy($user)) {
-            $stats[] = ['label' => 'Attendees', 'value' => Attendee::query()->where('event_id', $event->id)->count(), 'icon' => 'heroicon-o-users'];
+            $attendees = $event->attendees();
+            $stats[] = ['label' => 'Attendees', 'value' => (clone $attendees)->count(), 'icon' => 'heroicon-o-users'];
+
+            if ($event->registration_is_open || (clone $attendees)->exists()) {
+                $stats[] = ['label' => 'Pending approval', 'value' => (clone $attendees)->where('status', 'pending_approval')->count(), 'icon' => 'heroicon-o-document-check'];
+                $stats[] = ['label' => 'Waitlist', 'value' => (clone $attendees)->where('status', 'waitlisted')->count(), 'icon' => 'heroicon-o-user-group'];
+                if ($event->capacity > 0) {
+                    $eligible = (clone $attendees)->whereNotIn('status', ['pending_approval', 'waitlisted', 'cancelled', 'rejected'])->count();
+                    $stats[] = ['label' => 'Remaining capacity', 'value' => max(0, $event->capacity - $eligible), 'icon' => 'heroicon-o-users'];
+                }
+            }
         }
 
         if ($event->canViewReportsBy($user) || $event->canBeCheckedInBy($user)) {
-            $stats[] = ['label' => 'Checked in', 'value' => CheckIn::query()->where('event_id', $event->id)->distinct('attendee_id')->count('attendee_id'), 'icon' => 'heroicon-o-qr-code'];
+            $stats[] = ['label' => 'Checked in', 'value' => CheckIn::query()->where('event_id', $event->id)->whereNull('event_session_id')->distinct('attendee_id')->count('attendee_id'), 'icon' => 'heroicon-o-qr-code'];
         }
 
         $ticketingConfigured = (bool) $event->ticketSetting?->ticket_sales_enabled
