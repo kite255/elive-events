@@ -34,7 +34,7 @@ class BadgeGeneratedPhotoOutputTest extends TestCase
             'organization_id' => $organization->id, 'name' => 'Synthetic output event',
             'status' => \App\Models\Event::STATUS_ACTIVE,
         ]);
-        $attendee = Attendee::create(['event_id' => $event->id, 'full_name' => 'Synthetic badge participant']);
+        $attendee = Attendee::create(['event_id' => $event->id, 'full_name' => 'Synthetic badge participant', 'status' => 'registered']);
         $path = AttendeePhotoStorage::directory($attendee).'/'.Str::uuid().'.jpg';
         $source = imagecreatetruecolor(100, 100);
         imagefill($source, 0, 0, imagecolorallocate($source, 208, 32, 32));
@@ -85,5 +85,31 @@ class BadgeGeneratedPhotoOutputTest extends TestCase
         $this->assertSame(url('/check-in/'.$token), trim($process->getOutput()));
         $this->assertSame($attendee->id, app(\App\Services\QrTokenService::class)->findAttendeeByToken($token)->id);
         $this->assertSame('generated', $attendee->fresh()->badge_status);
+
+        $attendee->refresh();
+        $this->assertNotEmpty($attendee->public_token);
+        foreach (['png' => $pngPath, 'pdf' => $pdfPath, 'original' => $svgPath] as $format => $file) {
+            $response = $this->get(route('public.attendees.badge', ['token' => $attendee->public_token, 'format' => $format]));
+            $response->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+            $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
+            $this->assertSame(Storage::disk('badges')->get($file), $response->streamedContent());
+        }
+        $this->get(route('public.attendees.badge', ['token' => (string) Str::uuid()]))->assertNotFound();
+        $this->get(route('public.attendees.badge', ['token' => $attendee->public_token, 'format' => 'photo']))->assertNotFound();
+
+        $other = Attendee::create(['event_id' => $event->id, 'full_name' => 'Other attendee', 'status' => 'registered']);
+        $other->forceFill(['badge_path' => $svgPath])->save();
+        $this->assertNull($other->badgeSvgPath());
+        $this->get(route('public.attendees.badge', ['token' => $other->public_token]))->assertNotFound();
+
+        $otherEvent = \App\Models\Event::create([
+            'organization_id' => $organization->id, 'name' => 'Other output event',
+            'status' => \App\Models\Event::STATUS_ACTIVE,
+        ]);
+        $foreign = Attendee::create(['event_id' => $otherEvent->id, 'full_name' => 'Other event attendee', 'status' => 'registered']);
+        $foreign->forceFill(['badge_path' => $svgPath])->save();
+        $this->get(route('public.attendees.badge', ['token' => $foreign->public_token]))->assertNotFound();
+        $attendee->forceFill(['status' => 'cancelled'])->save();
+        $this->get(route('public.attendees.badge', ['token' => $attendee->public_token]))->assertForbidden();
     }
 }
