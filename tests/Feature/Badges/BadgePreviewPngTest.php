@@ -37,4 +37,56 @@ class BadgePreviewPngTest extends TestCase
         $this->assertSame(1307, $size[1]);
         $this->assertFalse($sample->exists);
     }
+    public function test_custom_category_background_is_rendered_at_saved_position(): void
+    {
+        $template = new BadgeTemplate([
+            'width' => 736, 'height' => 1307, 'background_color' => '#FFFFFF',
+            'design_config' => [
+                'render_mode' => 'custom_v1',
+                'canvas' => ['width' => 736, 'height' => 1307],
+                'enabled_elements' => ['category'],
+                'category' => [
+                    'x' => 362, 'y' => 100, 'width' => 633,
+                    'font_size' => 32, 'min_font_size' => 14,
+                    'font_family' => 'DejaVu Sans', 'font_weight' => '700',
+                    'color' => '#FFFFFF', 'background' => '#D6AF0E',
+                    'align' => 'center', 'uppercase' => true, 'visible' => true,
+                ],
+            ],
+        ]);
+        $sample = new Attendee(['full_name' => 'Sample Attendee']);
+        $sample->setRelation('category', new \App\Models\AttendeeCategory(['name' => 'Delegate']));
+        $sample->setRelation('badgeType', null);
+        $image = new \Imagick();
+        $image->readImageBlob(app(BadgeGenerationService::class)->previewPng($template, $sample));
+        try {
+            $pixel = $image->getImagePixelColor(362, 82)->getColor();
+            $this->assertEqualsWithDelta(214, $pixel['r'], 2);
+            $this->assertEqualsWithDelta(175, $pixel['g'], 2);
+            $this->assertEqualsWithDelta(14, $pixel['b'], 2);
+            $this->assertSame(255, $image->getImagePixelColor(362, 400)->getColor()['b']);
+        } finally {
+            $image->clear();
+        }
+    }
+
+    public function test_custom_designer_uses_fixed_coordinates_over_stale_flexible_elements(): void
+    {
+        $page = new class extends \App\Filament\Resources\BadgeTemplates\Pages\DesignBadgeTemplate {
+            public function normalizeForTest(array $config): array
+            {
+                return $this->normalizeDesignConfig($config);
+            }
+        };
+        $config = [
+            'render_mode' => 'custom_v1',
+            'category' => ['x' => 362, 'y' => 100, 'font_size' => 32, 'background' => '#D6AF0E'],
+            'elements' => [['type' => 'category', 'x' => 390, 'y' => 414, 'font_size' => 20]],
+        ];
+        $normalized = $page->normalizeForTest($config);
+        $this->assertSame(362, $normalized['category']['x']);
+        $this->assertSame(100, $normalized['category']['y']);
+        $this->assertSame(32, $normalized['category']['font_size']);
+        $this->assertSame('#D6AF0E', $normalized['category']['background']);
+    }
 }
