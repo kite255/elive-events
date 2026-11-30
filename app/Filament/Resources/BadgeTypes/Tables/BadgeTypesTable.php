@@ -16,11 +16,15 @@ class BadgeTypesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->emptyStateHeading('No badge types')
+            ->emptyStateDescription('Add a badge type for an event.')
+            ->emptyStateIcon('heroicon-o-identification')
             ->columns([
                 ImageColumn::make('background_path')
                     ->label('Background')
                     ->disk('public')
-                    ->square(),
+                    ->square()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('event.name')
                     ->label('Event')
@@ -33,15 +37,9 @@ class BadgeTypesTable
                     ->sortable()
                     ->weight('bold'),
 
-                TextColumn::make('width')
-                    ->label('Width')
-                    ->numeric()
-                    ->sortable(),
-
-                TextColumn::make('height')
-                    ->label('Height')
-                    ->numeric()
-                    ->sortable(),
+                TextColumn::make('size')
+                    ->label('Size')
+                    ->getStateUsing(fn ($record): string => $record->width.' × '.$record->height.' px'),
 
                 TextColumn::make('attendees_count')
                     ->label('Attendees')
