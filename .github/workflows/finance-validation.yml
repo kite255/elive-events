@@ -25,11 +25,13 @@ jobs:
           extensions: mbstring, pdo_sqlite, sqlite3, intl, gd, zip, bcmath
           coverage: none
           tools: composer:v2
-      - name: Install ticket rendering system dependencies
+      - name: Install ticket and badge rendering system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y librsvg2-bin
+          sudo apt-get install -y librsvg2-bin poppler-utils zbar-tools
           test -x /usr/bin/rsvg-convert
+          command -v pdfinfo
+          command -v zbarimg
       - name: Install Composer dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
       - name: Prepare Laravel test environment
