@@ -85,6 +85,30 @@ class CampaignAuthorizationTest extends TestCase
         $this->assertNoCampaigns();
     }
 
+    public function test_event_announcements_require_current_event_management_permission(): void
+    {
+        $event = $this->event();
+        $foreign = $this->event();
+        $user = User::factory()->create(['is_super_admin' => false, 'is_gate_staff' => false]);
+        $user->organizations()->attach($event->organization_id, [
+            'role' => User::ORGANIZATION_ROLE_MEMBER,
+            'status' => User::ORGANIZATION_STATUS_ACTIVE,
+            'is_owner' => false,
+        ]);
+        $user->assignToEvent($event, User::ORGANIZATION_ROLE_EVENT_MANAGER);
+        $this->actingAs($user);
+
+        $manager = \App\Filament\Resources\Events\RelationManagers\CommunicationsRelationManager::class;
+        $page = \App\Filament\Resources\Events\Pages\EditEvent::class;
+        $this->assertTrue($manager::canViewForRecord($event, $page));
+        $this->assertFalse($manager::canViewForRecord($foreign, $page));
+        $user->removeEventAssignment($event);
+        $this->assertFalse($manager::canViewForRecord($event, $page));
+
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => true]));
+        $this->assertFalse($manager::canViewForRecord($event, $page));
+    }
+
     public function test_authenticated_creator_cannot_impersonate_another_admin(): void
     {
         Bus::fake();
