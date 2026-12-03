@@ -341,6 +341,46 @@ class RegistrationCategoryPricingTest extends TestCase
         $this->assertSame(0, $rows[0]['outstanding_cents']);
     }
 
+    public function test_registration_financial_report_requires_finance_permission_not_general_report_access(): void
+    {
+        $event = $this->event();
+        $service = app(\App\Services\RegistrationCategoryFinancialReport::class);
+        $manager = \App\Models\User::factory()->create(['is_super_admin' => false, 'is_gate_staff' => false]);
+        $manager->organizations()->attach($event->organization_id, [
+            'role' => \App\Models\User::ORGANIZATION_ROLE_MEMBER,
+            'status' => \App\Models\User::ORGANIZATION_STATUS_ACTIVE,
+            'is_owner' => false,
+        ]);
+        $manager->assignToEvent($event, \App\Models\User::ORGANIZATION_ROLE_EVENT_MANAGER);
+        $this->actingAs($manager);
+        $this->assertTrue($event->canViewReportsBy($manager));
+        $this->assertFalse($service::canView($event, $manager));
+        $page = new \App\Filament\Resources\Events\Pages\EventWorkspace();
+        $page->mount($event->id);
+        $this->assertNull($page->registrationMetrics());
+        $this->assertContains('Attendees', array_column($page->metrics(), 'label'));
+
+        try {
+            $service->rows($event, $manager);
+            $this->fail('General report permission exposed registration finances.');
+        } catch (\Symfony\Component\HttpKernel\Exception\HttpException $exception) {
+            $this->assertSame(403, $exception->getStatusCode());
+        }
+
+        $manager->organizations()->updateExistingPivot($event->organization_id, [
+            'role' => \App\Models\User::ORGANIZATION_ROLE_ADMIN,
+        ]);
+        $manager->refresh();
+        $this->assertTrue($service::canView($event, $manager));
+        $this->assertIsArray($service->rows($event, $manager));
+
+        $manager->organizations()->updateExistingPivot($event->organization_id, [
+            'status' => \App\Models\User::ORGANIZATION_STATUS_SUSPENDED,
+        ]);
+        $manager->refresh();
+        $this->assertFalse($service::canView($event, $manager));
+    }
+
     public function test_financial_report_denies_unassigned_user(): void
     {
         $event = $this->event();
