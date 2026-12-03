@@ -10,9 +10,18 @@ use Illuminate\Support\Facades\DB;
 
 class RegistrationCategoryFinancialReport
 {
+    public static function canView(Event $event, ?User $user): bool
+    {
+        return $user instanceof User
+            && ! $user->is_gate_staff
+            && ! $user->isTicketOrganizer()
+            && $event->canViewReportsBy($user)
+            && ($user->isSuperAdmin() || $user->canManageOrganization((int) $event->organization_id));
+    }
+
     public function rows(Event $event, User $user): array
     {
-        abort_unless($event->canViewReportsBy($user), 403);
+        abort_unless(static::canView($event, $user), 403);
 
         // Only frozen registration fees are commitments. Legacy rows without
         // a snapshot are explicitly unknown rather than repriced retroactively.
