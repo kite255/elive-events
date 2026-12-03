@@ -313,7 +313,7 @@ class EventWorkspace extends Page
         $event = $this->event();
         $user = auth()->user();
 
-        if (! $event->canViewReportsBy($user) || ! $event->paymentsAreEnabled()) {
+        if (! \App\Services\RegistrationCategoryFinancialReport::canView($event, $user) || ! $event->paymentsAreEnabled()) {
             return null;
         }
 
