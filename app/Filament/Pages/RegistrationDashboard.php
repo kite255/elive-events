@@ -102,7 +102,7 @@ class RegistrationDashboard extends Page
             'occupied' => $occupied,
             'capacity' => $capacity,
             'sources' => $sources,
-            'categoryFinancialRows' => $event->canViewReportsBy(auth()->user())
+            'categoryFinancialRows' => \App\Services\RegistrationCategoryFinancialReport::canView($event, auth()->user())
                 ? app(\App\Services\RegistrationCategoryFinancialReport::class)->rows($event, auth()->user())
                 : null,
             'recent' => $recent,
