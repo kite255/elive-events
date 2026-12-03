@@ -33,7 +33,7 @@ class RegistrationFieldsRelationManager extends RelationManager
     {
         return $ownerRecord instanceof Event
             && $ownerRecord->canBeManagedBy(auth()->user())
-            && ((bool) $ownerRecord->registration_is_open || $ownerRecord->paymentsAreEnabled() || $ownerRecord->registrationFields()->exists() || $ownerRecord->attendees()->where('registration_source', 'public')->exists());
+            && ((bool) $ownerRecord->registration_is_open || $ownerRecord->paymentsAreEnabled() || $ownerRecord->registrationFields()->exists() || $ownerRecord->attendees()->whereIn('registration_source', ['public', 'public_form', 'public_registration'])->exists());
     }
 
     protected static string $relationship = 'registrationFields';
