@@ -1,0 +1,85 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Event;
+use App\Models\Organization;
+use App\Models\User;
+use App\Services\EventWorkspaceNavigation;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Route;
+use ReflectionMethod;
+use Tests\TestCase;
+
+class EventWorkspaceSidebarRouteTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_nested_routes_highlight_only_their_parent_menu(): void
+    {
+        $method = new ReflectionMethod(EventWorkspaceNavigation::class, 'isActiveLink');
+        $cases = [
+            'Attendees' => ['attendees.view', 'attendees.edit', 'attendees.create', 'attendees.import', 'attendees.qr-code'],
+            'Ticket types' => ['ticket-types.create', 'ticket-types.edit'],
+            'Shop products' => ['merchandise-products.create', 'merchandise-products.edit'],
+            'Event communication records' => ['events.communication-create', 'events.communication-edit'],
+            'Badge templates' => ['badge-templates.design', 'badge-templates.preview'],
+            'Ticket templates' => ['events.ticket-template-designer'],
+            'Certificates' => ['events.certificate-designer', 'events.certificate-report'],
+        ];
+
+        foreach ($cases as $label => $routes) {
+            foreach ($routes as $route) {
+                $name = 'filament.admin.resources.'.$route;
+                foreach (array_keys($cases) as $candidate) {
+                    $this->assertSame($candidate === $label, $method->invoke(null, $candidate, ['url' => 'https://example.invalid/unrelated'], $name));
+                }
+            }
+        }
+    }
+
+    public function test_event_relation_tabs_remain_distinct(): void
+    {
+        $request = Request::create('/admin/events/1/edit?relation=2');
+        $this->app->instance('request', $request);
+        $method = new ReflectionMethod(EventWorkspaceNavigation::class, 'isActiveLink');
+        $route = 'filament.admin.resources.events.edit';
+        $this->assertTrue($method->invoke(null, 'Participant Types', ['url' => $request->url().'?relation=2', 'relation' => '2'], $route));
+        $this->assertFalse($method->invoke(null, 'Event settings', ['url' => $request->url()], $route));
+    }
+
+    public function test_gate_staff_cannot_receive_contextual_sidebar(): void
+    {
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => true]));
+        $this->assertTrue(EventWorkspaceNavigation::build());
+    }
+
+    public function test_unassigned_event_does_not_receive_contextual_sidebar(): void
+    {
+        $organization = Organization::create(['name' => 'Sidebar isolation']);
+        $event = Event::create(['organization_id' => $organization->id, 'name' => 'Restricted event', 'status' => Event::STATUS_ACTIVE]);
+        $this->actingAs(User::factory()->create(['is_super_admin' => false, 'is_gate_staff' => false]));
+        $this->bindRoute('attendees.create', '/admin/attendees/create?event_id='.$event->id, 'admin/attendees/create');
+        $this->assertTrue(EventWorkspaceNavigation::build());
+    }
+
+    public function test_missing_record_does_not_fall_back_to_requested_event_context(): void
+    {
+        $organization = Organization::create(['name' => 'Sidebar missing record']);
+        $event = Event::create(['organization_id' => $organization->id, 'name' => 'Allowed event', 'status' => Event::STATUS_ACTIVE]);
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => false]));
+        $this->bindRoute('attendees.qr-code', '/admin/attendees/999999/qr-code?event_id='.$event->id, 'admin/attendees/{record}/qr-code');
+        $this->assertTrue(EventWorkspaceNavigation::build());
+    }
+
+    private function bindRoute(string $name, string $uri, string $pattern): void
+    {
+        $request = Request::create($uri);
+        $route = new Route(['GET'], $pattern, fn () => null);
+        $route->name('filament.admin.resources.'.$name);
+        $route->bind($request);
+        $request->setRouteResolver(fn () => $route);
+        $this->app->instance('request', $request);
+    }
+}
