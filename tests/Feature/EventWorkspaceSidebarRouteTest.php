@@ -73,6 +73,17 @@ class EventWorkspaceSidebarRouteTest extends TestCase
         $this->assertTrue(EventWorkspaceNavigation::build());
     }
 
+    public function test_existing_record_rejects_mismatched_event_context(): void
+    {
+        $organization = Organization::create(['name' => 'Sidebar context mismatch']);
+        $event = Event::create(['organization_id' => $organization->id, 'name' => 'Actual event', 'status' => Event::STATUS_ACTIVE]);
+        $other = Event::create(['organization_id' => $organization->id, 'name' => 'Other event', 'status' => Event::STATUS_ACTIVE]);
+        $attendee = \App\Models\Attendee::create(['event_id' => $event->id, 'full_name' => 'Synthetic attendee', 'phone' => '255700000001']);
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => false]));
+        $this->bindRoute('attendees.qr-code', '/admin/attendees/'.$attendee->id.'/qr-code?event_id='.$other->id, 'admin/attendees/{record}/qr-code');
+        $this->assertTrue(EventWorkspaceNavigation::build());
+    }
+
     private function bindRoute(string $name, string $uri, string $pattern): void
     {
         $request = Request::create($uri);
