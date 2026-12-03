@@ -62,6 +62,46 @@ class GlobalDashboardWidgetsTest extends TestCase
         $this->assertFalse(DashboardRevenueSummary::canView());
     }
 
+    public function test_event_switcher_reauthorizes_selected_event_after_assignment_revocation(): void
+    {
+        $org = Organization::create(['name' => 'Switcher organization']);
+        $foreign = Organization::create(['name' => 'Foreign switcher organization']);
+        $user = User::factory()->create(['is_super_admin' => false, 'is_gate_staff' => false]);
+        $user->organizations()->attach($org->id, [
+            'role' => User::ORGANIZATION_ROLE_MEMBER,
+            'status' => User::ORGANIZATION_STATUS_ACTIVE,
+            'is_owner' => false,
+            'joined_at' => now(),
+        ]);
+        $a = Event::create(['organization_id' => $org->id, 'name' => 'Switcher A']);
+        $b = Event::create(['organization_id' => $org->id, 'name' => 'Switcher B']);
+        $c = Event::create(['organization_id' => $foreign->id, 'name' => 'Switcher C']);
+        $user->assignToEvent($a, User::ORGANIZATION_ROLE_EVENT_MANAGER);
+        $user->assignToEvent($b, User::ORGANIZATION_ROLE_EVENT_MANAGER);
+        $this->actingAs($user);
+
+        $this->assertEqualsCanonicalizing([$a->id, $b->id], (new DashboardEventSwitcher())->eventOptions()->modelKeys());
+
+        foreach ([$a, $b] as $event) {
+            \Livewire\Livewire::test(DashboardEventSwitcher::class)
+                ->call('openEvent', (string) $event->id)
+                ->assertRedirect(\App\Filament\Resources\Events\EventResource::getUrl('workspace', ['record' => $event->id]));
+        }
+
+        \Livewire\Livewire::test(DashboardEventSwitcher::class)
+            ->call('openEvent', (string) $c->id)->assertStatus(404);
+
+        $switcher = \Livewire\Livewire::test(DashboardEventSwitcher::class);
+        $user->removeEventAssignment($b);
+        $switcher->call('openEvent', (string) $b->id)->assertStatus(404);
+        $this->assertSame([$a->id], (new DashboardEventSwitcher())->eventOptions()->modelKeys());
+
+        $user->organizations()->updateExistingPivot($org->id, ['status' => User::ORGANIZATION_STATUS_SUSPENDED]);
+        $this->assertTrue((new DashboardEventSwitcher())->eventOptions()->isEmpty());
+        \Livewire\Livewire::test(DashboardEventSwitcher::class)
+            ->call('openEvent', (string) $a->id)->assertStatus(404);
+    }
+
     public function test_gate_staff_are_excluded_even_with_super_admin_flag(): void
     {
         $this->actingAs(User::factory()->create([
