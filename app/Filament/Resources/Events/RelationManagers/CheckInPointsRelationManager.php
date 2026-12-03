@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\Events\RelationManagers;
 
 use App\Models\Event;
-use App\Services\EventPresetService;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
 use Filament\Actions\ActionGroup;
@@ -26,7 +25,16 @@ class CheckInPointsRelationManager extends RelationManager
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
         return $ownerRecord instanceof Event
-            && (EventPresetService::usesRegistration($ownerRecord->event_type) || EventPresetService::usesBadges($ownerRecord->event_type) || EventPresetService::usesTicketing($ownerRecord->event_type));
+            && $ownerRecord->canBeManagedBy(auth()->user())
+            && ($ownerRecord->registration_is_open
+                || $ownerRecord->registration_auto_generate_badge
+                || $ownerRecord->allowsSessionCheckIn()
+                || $ownerRecord->ticketSetting?->ticket_sales_enabled
+                || $ownerRecord->ticketTypes()->exists()
+                || $ownerRecord->ticketOrders()->exists()
+                || $ownerRecord->attendees()->exists()
+                || $ownerRecord->checkInPoints()->exists()
+                || $ownerRecord->checkIns()->exists());
     }
 
     protected static string $relationship = 'checkInPoints';
