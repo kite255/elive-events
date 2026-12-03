@@ -52,6 +52,55 @@ class EventModuleNavigationTest extends TestCase
         $this->assertTrue($links->has('Event settings'));
     }
 
+    public function test_check_in_modules_follow_configuration_and_preserve_manual_attendance(): void
+    {
+        $event = $this->event();
+        $event->update(['event_type' => 'charity_event', 'registration_is_open' => false,
+            'registration_auto_generate_badge' => false, 'session_check_in_enabled' => false]);
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => false]));
+
+        $labels = fn () => collect(EventWorkspace::linksFor($event->fresh()))->pluck('label');
+        $this->assertFalse($labels()->contains('Check-in points'));
+        $this->assertFalse($labels()->contains('Check-in records'));
+
+        $event->update(['registration_is_open' => true]);
+        $this->assertTrue($labels()->contains('Check-in points'));
+        $this->assertTrue($labels()->contains('Check-in records'));
+
+        $event->update(['registration_is_open' => false]);
+        $event->attendees()->create(['full_name' => 'Manual participant', 'status' => 'registered']);
+        $this->assertTrue($labels()->contains('Check-in points'));
+        $this->assertTrue($labels()->contains('Check-in records'));
+    }
+
+    public function test_check_in_relation_managers_deny_unassigned_and_gate_only_users(): void
+    {
+        $event = $this->event();
+        foreach ([
+            User::factory()->create(['is_super_admin' => false, 'is_gate_staff' => false]),
+            User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => true]),
+        ] as $user) {
+            $this->actingAs($user);
+            $this->assertFalse(\App\Filament\Resources\Events\RelationManagers\CheckInPointsRelationManager::canViewForRecord($event, EditEvent::class));
+            $this->assertFalse(\App\Filament\Resources\Events\RelationManagers\CheckInsRelationManager::canViewForRecord($event, EditEvent::class));
+        }
+    }
+
+    public function test_historical_badge_and_registration_modules_remain_visible(): void
+    {
+        $event = $this->event();
+        $event->update(['registration_is_open' => false, 'registration_auto_generate_badge' => false]);
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => false]));
+        $labels = fn () => collect(EventWorkspace::linksFor($event->fresh()))->pluck('label');
+        $this->assertFalse($labels()->contains('Badge templates'));
+        $this->assertFalse($labels()->contains('Badge types'));
+        $event->attendees()->create(['full_name' => 'Historical participant', 'status' => 'registered',
+            'registration_source' => 'public', 'badge_path' => 'historical/badge.png']);
+        $this->assertTrue($labels()->contains('Registration'));
+        $this->assertTrue($labels()->contains('Badge templates'));
+        $this->assertTrue($labels()->contains('Badge types'));
+    }
+
     private function event(): Event
     {
         return Event::create([
