@@ -84,6 +84,20 @@ class EventWorkspaceSidebarRouteTest extends TestCase
         $this->assertTrue(EventWorkspaceNavigation::build());
     }
 
+    public function test_qr_page_rejects_mismatched_event_id_and_preserves_editor_return_url(): void
+    {
+        $organization = Organization::create(['name' => 'QR page context']);
+        $event = Event::create(['organization_id' => $organization->id, 'name' => 'Actual event', 'status' => Event::STATUS_ACTIVE]);
+        $other = Event::create(['organization_id' => $organization->id, 'name' => 'Other event', 'status' => Event::STATUS_ACTIVE]);
+        $attendee = \App\Models\Attendee::create(['event_id' => $event->id, 'full_name' => 'Synthetic attendee', 'phone' => '255700000002']);
+        $this->actingAs(User::factory()->create(['is_super_admin' => true, 'is_gate_staff' => false]));
+        $resource = \App\Filament\Resources\Attendees\AttendeeResource::class;
+        $this->get($resource::getUrl('qr-code', ['record' => $attendee, 'event_id' => $other->id]))->assertNotFound();
+        $this->get($resource::getUrl('qr-code', ['record' => $attendee, 'event_id' => $event->id]))
+            ->assertOk()
+            ->assertSee($resource::getUrl('edit', ['record' => $attendee, 'event_id' => $event->id]));
+    }
+
     private function bindRoute(string $name, string $uri, string $pattern): void
     {
         $request = Request::create($uri);
