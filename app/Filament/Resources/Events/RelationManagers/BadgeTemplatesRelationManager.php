@@ -33,7 +33,7 @@ class BadgeTemplatesRelationManager extends RelationManager
     {
         return $ownerRecord instanceof Event
             && $ownerRecord->canBeManagedBy(auth()->user())
-            && ((bool) $ownerRecord->registration_auto_generate_badge || $ownerRecord->badgeTemplates()->exists() || $ownerRecord->badgeTypes()->exists());
+            && ((bool) $ownerRecord->registration_auto_generate_badge || $ownerRecord->badgeTemplates()->exists() || $ownerRecord->badgeTypes()->exists() || $ownerRecord->attendees()->whereNotNull('badge_path')->exists());
     }
 
     protected static string $relationship = 'badgeTemplates';
