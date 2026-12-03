@@ -98,6 +98,29 @@ class EventWorkspaceSidebarRouteTest extends TestCase
             ->assertSee($resource::getUrl('edit', ['record' => $attendee, 'event_id' => $event->id]));
     }
 
+    public function test_qr_page_returns_check_in_officer_to_read_only_attendee_profile(): void
+    {
+        $organization = Organization::create(['name' => 'QR officer context']);
+        $event = Event::create(['organization_id' => $organization->id, 'name' => 'Assigned event', 'status' => Event::STATUS_ACTIVE]);
+        $user = User::factory()->create(['is_super_admin' => false, 'is_gate_staff' => false]);
+        $organization->users()->attach($user->id, [
+            'role' => User::ORGANIZATION_ROLE_CHECK_IN_OFFICER,
+            'status' => User::ORGANIZATION_STATUS_ACTIVE,
+            'is_owner' => false,
+            'joined_at' => now(),
+        ]);
+        $event->assignUser($user, User::ORGANIZATION_ROLE_CHECK_IN_OFFICER);
+        $attendee = \App\Models\Attendee::create(['event_id' => $event->id, 'full_name' => 'Synthetic attendee', 'phone' => '255700000003']);
+        $this->actingAs($user);
+        $resource = \App\Filament\Resources\Attendees\AttendeeResource::class;
+        $this->assertTrue($resource::canViewQrCode($attendee));
+        $this->assertTrue($resource::canView($attendee));
+        $this->assertFalse($resource::canEdit($attendee));
+        $this->get($resource::getUrl('qr-code', ['record' => $attendee, 'event_id' => $event->id]))
+            ->assertOk()
+            ->assertSee($resource::getUrl('view', ['record' => $attendee, 'event_id' => $event->id]));
+    }
+
     private function bindRoute(string $name, string $uri, string $pattern): void
     {
         $request = Request::create($uri);
