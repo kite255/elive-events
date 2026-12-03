@@ -44,7 +44,7 @@
                         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
                             <tr>
                                 <td width="35%" valign="middle" align="left" class="header-logo-cell" style="width:35%;">
-                                    <img src="{{ url('/eLive-Logo.png') }}" alt="eLive Events" width="145" style="display:block;width:145px;max-width:145px;height:auto;border:0;outline:none;">
+                                    <img src="{{ url(config('brand.logo')) }}" alt="eLive Events" width="145" style="display:block;width:145px;max-width:145px;height:auto;border:0;outline:none;">
                                 </td>
                                 <td width="65%" valign="middle" align="right" class="header-event-cell" style="width:65%;text-align:right;">
                                     <div style="font-size:14px;line-height:1.4;font-weight:700;color:#161943;">{{ $eventName }}</div>

@@ -6,6 +6,9 @@ use App\Filament\Resources\Events\EventResource;
 use App\Models\AttendeeCategory;
 use App\Models\CommunicationTemplate;
 use App\Models\EventCommunication;
+use App\Models\Event;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
 use App\Services\EventCommunicationCampaignService;
 use Filament\Actions\Action;
 use Filament\Actions\DeleteAction;
@@ -29,6 +32,24 @@ use Throwable;
 
 class CommunicationsRelationManager extends RelationManager
 {
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        $user = auth()->user();
+
+        return $ownerRecord instanceof Event
+            && $user instanceof User
+            && $ownerRecord->canBeManagedBy($user)
+            && $user->canManageEventCommunication($ownerRecord);
+    }
+
+    private function authorizeCommunication(EventCommunication $record): EventCommunication
+    {
+        $event = Event::query()->findOrFail($this->getOwnerRecord()->getKey());
+        abort_unless(static::canViewForRecord($event, \App\Filament\Resources\Events\Pages\EditEvent::class), 403);
+
+        return $event->communications()->whereKey($record->getKey())->firstOrFail();
+    }
+
     protected static string $relationship =
         'communications';
 
@@ -307,6 +328,7 @@ class CommunicationsRelationManager extends RelationManager
                             EventCommunication $record,
                             array $data
                         ): void {
+                            $record = $this->authorizeCommunication($record);
                             try {
                                 $record->loadMissing([
                                     'event.organization',
@@ -370,7 +392,7 @@ class CommunicationsRelationManager extends RelationManager
                                         'Test email could not be sent'
                                     )
                                     ->body(
-                                        $exception->getMessage()
+                                        'Check the mail configuration and try again.'
                                     )
                                     ->danger()
                                     ->send();
@@ -523,6 +545,7 @@ class CommunicationsRelationManager extends RelationManager
                                     EventCommunication $record,
                                     Get $get
                                 ): string {
+                                    $record = $this->authorizeCommunication($record);
                                     $channel =
                                         $get('channel')
                                         ?: CommunicationTemplate::CHANNEL_EMAIL;
@@ -632,6 +655,7 @@ class CommunicationsRelationManager extends RelationManager
                             EventCommunication $record,
                             array $data
                         ): void {
+                            $record = $this->authorizeCommunication($record);
                             try {
                                 $service =
                                     app(
@@ -810,8 +834,7 @@ class CommunicationsRelationManager extends RelationManager
                                         'Communication could not be sent'
                                     )
                                     ->body(
-                                        $exception
-                                            ->getMessage()
+                                        'Review the campaign settings and try again.'
                                     )
                                     ->danger()
                                     ->send();
@@ -888,6 +911,7 @@ class CommunicationsRelationManager extends RelationManager
                         function (
                             EventCommunication $record
                         ): void {
+                            $record = $this->authorizeCommunication($record);
                             $record->update([
                                 'status' =>
                                     EventCommunication::STATUS_PUBLISHED,
@@ -935,6 +959,7 @@ class CommunicationsRelationManager extends RelationManager
                         function (
                             EventCommunication $record
                         ): void {
+                            $record = $this->authorizeCommunication($record);
                             $record->update([
                                 'status' =>
                                     EventCommunication::STATUS_ARCHIVED,
@@ -953,6 +978,7 @@ class CommunicationsRelationManager extends RelationManager
                     ),
 
                 DeleteAction::make()
+                    ->before(fn (EventCommunication $record) => $this->authorizeCommunication($record))
                     ->requiresConfirmation(),
             ])
             ->modifyQueryUsing(

@@ -1,5 +1,7 @@
 <?php
 
+use App\Http\Controllers\EventReportDownloadController;
+
 use App\Http\Controllers\BadgePrintController;
 use App\Http\Controllers\PayoutTransferProofController;
 use App\Http\Controllers\CheckInController;
@@ -24,6 +26,26 @@ use App\Http\Controllers\TicketScannerController;
 use App\Models\Event;
 use App\Http\Controllers\PublicMerchandiseController;
 use Illuminate\Support\Facades\Route;
+
+Route::get('/c/{token}', function (string $token) {
+    $id = \Illuminate\Support\Facades\DB::table('event_certificate_download_tokens')
+        ->where('token_hash', hash('sha256', $token))->where('expires_at', '>', now())
+        ->value('event_certificate_id');
+    abort_unless($id, 404);
+
+    return app(\App\Http\Controllers\PublicCertificateDownloadController::class)((int) $id);
+})->where('token', '[A-Za-z0-9_-]{24}')
+    ->middleware('throttle:30,1')->name('public.certificates.short-download');
+
+Route::get('/certificates/download/{certificate}', \App\Http\Controllers\PublicCertificateDownloadController::class)
+    ->whereNumber('certificate')
+    ->middleware(['signed', 'throttle:30,1'])
+    ->name('public.certificates.download');
+
+Route::get('/certificates/verify/{token}', \App\Http\Controllers\PublicCertificateVerificationController::class)
+    ->where('token', '[a-f0-9]{64}')
+    ->middleware('throttle:60,1')
+    ->name('public.certificates.verify');
 
 Route::get('/admin/payouts/{payout}/transfer-proof', PayoutTransferProofController::class)
     ->middleware(['auth', 'throttle:30,1'])
@@ -304,6 +326,17 @@ Route::post(
     ->name(
         'admin.ticket-scanner.scan'
     );
+
+Route::post('/gate/ticket-scanner/scan', [TicketScannerController::class, 'scan'])
+    ->middleware(['auth:gate', 'throttle:120,1'])
+    ->name('gate.ticket-scanner.scan');
+
+Route::get('/gate/shared-scanner/{event}', [TicketScannerController::class, 'showShared'])
+    ->middleware(['signed:relative', 'throttle:60,1,shared-scanner-page'])
+    ->name('gate.shared-scanner');
+
+Route::post('/gate/shared-scanner/{event}', [TicketScannerController::class, 'scanShared'])
+    ->middleware(['signed:relative', 'throttle:240,1,shared-scanner-scan']);
 
 /*
 |--------------------------------------------------------------------------
@@ -684,6 +717,10 @@ Route::get(
     'public.attendees.show'
 );
 
+Route::get('/a/{token}/badge', [PublicAttendeeController::class, 'badge'])
+    ->middleware('throttle:60,1')
+    ->name('public.attendees.badge');
+
 /*
 |--------------------------------------------------------------------------
 | Event Registration URL
@@ -791,3 +828,8 @@ Route::get(
     ->name(
         'badges.print'
     );
+
+Route::get('/admin/events/{event:id}/reports/download', EventReportDownloadController::class)
+    ->middleware('auth')
+    ->whereNumber('event')
+    ->name('admin.events.reports.download');

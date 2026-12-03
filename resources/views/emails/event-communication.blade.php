@@ -111,7 +111,7 @@
     }
 
     $logoUrl =
-        url('/eLive-Logo.png');
+        url(config('brand.logo'));
 
     $sections =
         $communication?->sections

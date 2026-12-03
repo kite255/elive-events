@@ -27,9 +27,7 @@ class MerchandisePostgresConcurrencyTest extends TestCase
         }
 
         $connection = config('database.connections.pgsql');
-        if (($connection['database'] ?? null) !== 'elive_merchandise_test'
-            || ! in_array((string) ($connection['port'] ?? ''), ['5433', '5435'], true)
-            || ($connection['host'] ?? null) !== '127.0.0.1') {
+        if (! \Tests\Support\MerchandiseTestDatabase::allows($connection) || ! app()->environment('testing') || app()->configurationIsCached() || DB::connection()->getDatabaseName() !== 'elive_merchandise_test') {
             $this->fail('Refusing concurrency test on any database other than the isolated local PostgreSQL test database.');
         }
 
@@ -65,12 +63,16 @@ class MerchandisePostgresConcurrencyTest extends TestCase
             $env = [
                 'APP_ENV' => 'testing',
                 'DB_CONNECTION' => 'pgsql',
-                'DB_HOST' => '127.0.0.1',
+                'DB_HOST' => (string) $config['host'],
                 'DB_PORT' => (string) $config['port'],
                 'DB_DATABASE' => 'elive_merchandise_test',
                 'DB_USERNAME' => (string) $config['username'],
                 'DB_PASSWORD' => (string) $config['password'],
                 'DB_URL' => '',
+                'MAIL_MAILER' => 'array',
+                'QUEUE_CONNECTION' => 'sync',
+                'CACHE_STORE' => 'array',
+                'SESSION_DRIVER' => 'array',
             ];
 
             for ($i = 0; $i < 2; $i++) {
@@ -132,9 +134,7 @@ class MerchandisePostgresConcurrencyTest extends TestCase
         }
 
         $connection = config('database.connections.pgsql');
-        if (($connection['database'] ?? null) !== 'elive_merchandise_test'
-            || ! in_array((string) ($connection['port'] ?? ''), ['5433', '5435'], true)
-            || ($connection['host'] ?? null) !== '127.0.0.1') {
+        if (! \Tests\Support\MerchandiseTestDatabase::allows($connection) || ! app()->environment('testing') || app()->configurationIsCached() || DB::connection()->getDatabaseName() !== 'elive_merchandise_test') {
             $this->fail('Refusing to run outside the isolated local PostgreSQL database.');
         }
 
@@ -184,12 +184,16 @@ class MerchandisePostgresConcurrencyTest extends TestCase
             $env = [
                 'APP_ENV' => 'testing',
                 'DB_CONNECTION' => 'pgsql',
-                'DB_HOST' => '127.0.0.1',
+                'DB_HOST' => (string) $config['host'],
                 'DB_PORT' => (string) $config['port'],
                 'DB_DATABASE' => 'elive_merchandise_test',
                 'DB_USERNAME' => (string) $config['username'],
                 'DB_PASSWORD' => (string) $config['password'],
                 'DB_URL' => '',
+                'MAIL_MAILER' => 'array',
+                'QUEUE_CONNECTION' => 'sync',
+                'CACHE_STORE' => 'array',
+                'SESSION_DRIVER' => 'array',
             ];
 
             for ($i = 0; $i < 2; $i++) {

@@ -5,6 +5,7 @@ namespace App\Filament\Resources\Events;
 use App\Filament\Resources\Events\Pages\CreateEvent;
 use App\Filament\Resources\Events\Pages\CreateEventCommunication;
 use App\Filament\Resources\Events\Pages\EditEvent;
+use App\Filament\Resources\Events\Pages\EventWorkspace;
 use App\Filament\Resources\Events\Pages\EditEventCommunication;
 use App\Filament\Resources\Events\Pages\ListEvents;
 use App\Filament\Resources\Events\RelationManagers\AttendeeCategoriesRelationManager;
@@ -55,10 +56,10 @@ class EventResource extends Resource
         'Events';
 
     protected static string|UnitEnum|null $navigationGroup =
-        'Events & Registration';
+        'General';
 
     protected static ?int $navigationSort =
-        2;
+        1;
 
     public static function form(
         Schema $schema
@@ -307,6 +308,7 @@ class EventResource extends Resource
             BadgeTypesRelationManager::class,
             CheckInPointsRelationManager::class,
             CheckInsRelationManager::class,
+            \App\Filament\Resources\Events\RelationManagers\TicketTemplatesRelationManager::class,
         ];
     }
 
@@ -320,6 +322,29 @@ class EventResource extends Resource
                 CreateEvent::route(
                     '/create'
                 ),
+
+            'workspace' => EventWorkspace::route('/{record}/workspace'),
+
+            'certificate-audit' => \App\Filament\Resources\Events\Pages\EventCertificateAuditHistory::route('/{record}/certificate-audit'),
+            'certificate-report' => \App\Filament\Resources\Events\Pages\EventCertificateReport::route('/{record}/certificate-report'),
+            'certificates' => \App\Filament\Resources\Events\Pages\EventCertificateManager::route('/{record}/certificates'),
+            'certificate-settings' => \App\Filament\Resources\Events\Pages\EventCertificateSettings::route('/{record}/certificate-settings'),
+
+            'certificate-templates' => \App\Filament\Resources\Events\Pages\EventCertificateTemplateManager::route('/{record}/certificate-templates'),
+
+            'certificate-designer' => \App\Filament\Resources\Events\Pages\EventCertificateDesigner::route('/{record}/certificate-templates/{template}/designer'),
+
+            'ticket-template-designer' => \App\Filament\Resources\Events\Pages\TicketTemplateDesigner::route('/{record}/ticket-templates/{template}/designer'),
+
+            'merchandise-sales-report' => \App\Filament\Resources\Events\Pages\EventMerchandiseSalesReport::route('/{record}/merchandise-sales-report'),
+
+            'performance-report' => \App\Filament\Resources\Events\Pages\EventPerformanceReport::route('/{record}/performance-report'),
+
+            'ticket-sales-report' => \App\Filament\Resources\Events\Pages\EventTicketSalesReport::route('/{record}/ticket-sales-report'),
+
+            'financial-audit' => \App\Filament\Resources\Events\Pages\EventFinancialAudit::route('/{record}/financial-audit'),
+
+            'finance' => \App\Filament\Resources\Events\Pages\EventFinanceWorkspace::route('/{record}/finance'),
 
             'edit' =>
                 EditEvent::route(

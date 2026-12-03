@@ -6,6 +6,7 @@ use App\Models\EventDay;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\CreateAction;
+use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -109,6 +110,15 @@ class DaysRelationManager extends RelationManager
     public function table(Table $table): Table
     {
         return $table
+            ->heading('')
+            ->paginated(fn (): bool => $this->getOwnerRecord()->days()->count() > 10)
+            ->paginationPageOptions([10, 25, 50, 100])
+            ->defaultPaginationPageOption(10)
+            ->searchPlaceholder('Search event days')
+            ->emptyStateHeading('No event days')
+            ->emptyStateDescription('Add days to organize the event schedule.')
+            ->emptyStateIcon('heroicon-o-calendar-days')
+            ->modifyQueryUsing(fn (Builder $query): Builder => $query->with('event'))
             ->recordTitleAttribute('name')
             ->defaultSort('event_date')
             ->columns([
@@ -116,7 +126,8 @@ class DaysRelationManager extends RelationManager
                     ->label('Event day')
                     ->searchable()
                     ->sortable()
-                    ->weight('medium'),
+                    ->weight('medium')
+                    ->extraAttributes(['class' => 'elive-configuration-cell']),
 
                 TextColumn::make('event_date')
                     ->label('Date')
@@ -134,9 +145,10 @@ class DaysRelationManager extends RelationManager
                     ->placeholder('—'),
 
                 TextColumn::make('venue_name')
+                    ->getStateUsing(fn (EventDay $record): ?string => $record->effectiveVenue())
                     ->label('Venue')
                     ->searchable()
-                    ->placeholder('Main event venue')
+                    ->placeholder('Not specified')
                     ->toggleable(),
 
                 TextColumn::make('expected_attendees')
@@ -240,9 +252,12 @@ class DaysRelationManager extends RelationManager
                     ->falseLabel('Closed days')
                     ->native(false),
             ])
-            ->headerActions([
+            ->toolbarActions([
                 CreateAction::make()
-                    ->label('Add Event Day')
+                    ->extraAttributes(['class' => 'elive-configuration-add'])
+                    ->modalWidth('xl')
+                    ->createAnother(false)
+                    ->label('Add Event Day')->color('info')
                     ->icon('heroicon-o-plus')
                     ->modalHeading('Create Event Day')
                     ->modalDescription('Add the date, schedule, venue, registration availability, and capacity for this event day.')
@@ -254,17 +269,7 @@ class DaysRelationManager extends RelationManager
 
                         return $data;
                     }),
-            ])
-            ->recordActions([
-                EditAction::make()
-                    ->modalHeading('Edit Event Day')
-                    ->modalDescription('Update the schedule, venue, capacity, or registration availability for this day.')
-                    ->modalSubmitActionLabel('Save Changes'),
 
-                DeleteAction::make()
-                    ->requiresConfirmation(),
-            ])
-            ->toolbarActions([
                 BulkActionGroup::make([
                     BulkAction::make('activate_selected')
                         ->label('Activate Selected')
@@ -345,6 +350,18 @@ class DaysRelationManager extends RelationManager
                     DeleteBulkAction::make()
                         ->requiresConfirmation(),
                 ]),
+            ])
+            ->recordActions([
+                ActionGroup::make([
+                EditAction::make()->color('info')
+                    ->modalWidth('xl')
+                    ->modalHeading('Edit Event Day')
+                    ->modalDescription('Update the schedule, venue, capacity, or registration availability for this day.')
+                    ->modalSubmitActionLabel('Save Changes'),
+
+                DeleteAction::make()
+                    ->requiresConfirmation(),
+                ])->color('gray')->icon('heroicon-m-ellipsis-vertical')->tooltip('More actions'),
             ])
             ->modifyQueryUsing(
                 fn (Builder $query): Builder => $query

@@ -21,6 +21,9 @@ class BadgeTemplatesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->emptyStateHeading('No badge templates')
+            ->emptyStateDescription('Create a template to design participant badges.')
+            ->emptyStateIcon('heroicon-o-identification')
             ->columns([
                 TextColumn::make('name')
                     ->label('Template Name')
@@ -35,8 +38,8 @@ class BadgeTemplatesTable
                     ->sortable(),
 
                 TextColumn::make('category.name')
-                    ->label('Category')
-                    ->placeholder('Any Category')
+                    ->label('Participant Type')
+                    ->placeholder('All participant types')
                     ->badge()
                     ->searchable()
                     ->sortable(),
@@ -48,37 +51,29 @@ class BadgeTemplatesTable
                     ->searchable()
                     ->sortable(),
 
-                TextColumn::make('width')
-                    ->label('Width')
-                    ->suffix('px')
-                    ->sortable()
-                    ->toggleable(),
-
-                TextColumn::make('height')
-                    ->label('Height')
-                    ->suffix('px')
-                    ->sortable()
-                    ->toggleable(),
+                TextColumn::make('size')
+                    ->label('Size')
+                    ->getStateUsing(fn ($record): string => $record->width.' × '.$record->height.' px'),
 
                 ColorColumn::make('background_color')
                     ->label('Background')
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 ColorColumn::make('header_color')
                     ->label('Header')
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 ColorColumn::make('accent_color')
                     ->label('Accent')
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 ColorColumn::make('text_color')
                     ->label('Text')
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 ColorColumn::make('footer_color')
                     ->label('Footer')
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 IconColumn::make('is_default')
                     ->label('Default')
@@ -191,7 +186,7 @@ class BadgeTemplatesTable
                     ->label('Elements')
                     ->icon('heroicon-o-squares-2x2')
                     ->color('info')
-                    ->url(fn (): string => BadgeTemplateElementResource::getUrl('index')),
+                    ->url(fn (BadgeTemplate $record): string => BadgeTemplateElementResource::getUrl('index', ['tableFilters' => ['badge_template_id' => ['value' => $record->getKey()]]])),
 
                 EditAction::make(),
             ])

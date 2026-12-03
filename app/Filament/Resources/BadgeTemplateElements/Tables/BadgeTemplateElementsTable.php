@@ -16,6 +16,9 @@ class BadgeTemplateElementsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->emptyStateHeading('No badge elements')
+            ->emptyStateDescription('Add elements to customize a badge template.')
+            ->emptyStateIcon('heroicon-o-squares-2x2')
             ->columns([
                 TextColumn::make('badgeTemplate.name')
                     ->label('Template')
@@ -41,34 +44,39 @@ class BadgeTemplateElementsTable
                 TextColumn::make('x')
                     ->label('X')
                     ->suffix('px')
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('y')
                     ->label('Y')
                     ->suffix('px')
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('width')
                     ->label('W')
                     ->suffix('px')
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('height')
                     ->label('H')
                     ->suffix('px')
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('font_size')
                     ->label('Font')
                     ->suffix('px')
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 ColorColumn::make('color')
-                    ->label('Color'),
+                    ->label('Color')
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('text_align')
                     ->label('Align')
-                    ->badge(),
+                    ->badge()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 IconColumn::make('is_visible')
                     ->label('Visible')

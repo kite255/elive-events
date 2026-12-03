@@ -18,6 +18,7 @@ class AttendeeCategory extends Model
         'badge_type_id',
         'description',
         'sort_order',
+        'registration_fee_override',
     ];
 
     protected function casts(): array
@@ -26,6 +27,7 @@ class AttendeeCategory extends Model
             'is_public' => 'boolean',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
+            'registration_fee_override' => 'decimal:2',
         ];
     }
 

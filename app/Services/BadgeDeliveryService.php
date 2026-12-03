@@ -27,6 +27,24 @@ class BadgeDeliveryService
         Attendee $attendee,
         string $channel
     ): CommunicationLog {
+        if (! in_array($channel, [CommunicationLog::CHANNEL_EMAIL, CommunicationLog::CHANNEL_SMS, CommunicationLog::CHANNEL_WHATSAPP], true)) {
+            throw new RuntimeException('Unsupported badge delivery channel.');
+        }
+
+        $lock = \Illuminate\Support\Facades\Cache::lock('badge-resend:'.$attendee->id.':'.$channel, 300);
+        if (! $lock->get()) {
+            throw new \DomainException('A badge resend request is already being processed.');
+        }
+
+        try {
+            return $this->resendUnderLock($attendee->fresh() ?? throw new RuntimeException('Attendee no longer exists.'), $channel);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    private function resendUnderLock(Attendee $attendee, string $channel): CommunicationLog
+    {
         $attendee->loadMissing([
             'event',
             'category',
@@ -46,7 +64,25 @@ class BadgeDeliveryService
             );
         }
 
-        if (blank($attendee->badge_path)) {
+        if (! app(RegistrationCommunicationEligibility::class)->allows($attendee)) {
+            throw new RuntimeException('Registration payment must be completed before badge delivery.');
+        }
+
+        $recent = CommunicationLog::query()
+            ->where('event_id', $attendee->event_id)
+            ->where('attendee_id', $attendee->id)
+            ->where('purpose', CommunicationLog::PURPOSE_BADGE_RESEND)
+            ->where('channel', $channel)
+            ->where(function ($query) {
+                $query->whereIn('status', [CommunicationLog::STATUS_PENDING, CommunicationLog::STATUS_QUEUED, CommunicationLog::STATUS_SENDING])
+                    ->orWhere('created_at', '>=', now()->subMinute());
+            })->exists();
+
+        if ($recent) {
+            throw new \DomainException('A badge resend is already pending or was recently requested. Review the delivery log before retrying.');
+        }
+
+        if (! $attendee->badgeSvgExists()) {
             $this->badgeGenerationService->generateForAttendee(
                 $attendee
             );
@@ -59,7 +95,7 @@ class BadgeDeliveryService
             ]);
         }
 
-        if (blank($attendee->badge_path)) {
+        if (! $attendee->badgeSvgExists()) {
             throw new RuntimeException(
                 'The attendee badge could not be generated.'
             );
@@ -145,6 +181,7 @@ class BadgeDeliveryService
         ) {
             if (
                 $this->whatsAppService->isConfigured()
+                && filled(config('services.whatsapp.templates.registration_confirmation'))
             ) {
                 $channels[
                     CommunicationLog::CHANNEL_WHATSAPP

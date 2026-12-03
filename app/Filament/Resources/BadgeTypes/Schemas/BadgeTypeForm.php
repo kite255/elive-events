@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\BadgeTypes\Schemas;
 
-use Filament\Forms\Components\FileUpload;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -16,7 +15,7 @@ class BadgeTypeForm
         return $schema
             ->components([
                 Section::make('Badge Type Details')
-                    ->description('Define badge types such as VIP Badge, Speaker Badge, Staff Badge, or Delegate Badge.')
+                    ->description('Classify participants. Configure badge artwork and dimensions in Badge Templates.')
                     ->schema([
                         Select::make('event_id')
                             ->label('Event')
@@ -28,43 +27,10 @@ class BadgeTypeForm
                             ->label('Badge Type Name')
                             ->placeholder('VIP Badge, Delegate Badge, Staff Badge')
                             ->required()
-                            ->maxLength(255),
-
-                        TextInput::make('width')
-                            ->label('Badge Width')
-                            ->numeric()
-                            ->default(600)
-                            ->minValue(100)
-                            ->required(),
-
-                        TextInput::make('height')
-                            ->label('Badge Height')
-                            ->numeric()
-                            ->default(900)
-                            ->minValue(100)
-                            ->required(),
+                            ->maxLength(255)
+                            ->rule(fn (\Filament\Schemas\Components\Utilities\Get $get, ?\App\Models\BadgeType $record) => \Illuminate\Validation\Rule::unique('badge_types', 'name')->where('event_id', $get('event_id'))->ignore($record?->getKey())),
                     ])
                     ->columns(2),
-
-                Section::make('Badge Design')
-                    ->description('Upload a badge background. Advanced drag-and-drop badge designer will come later.')
-                    ->schema([
-                        FileUpload::make('background_path')
-                            ->label('Badge Background')
-                            ->image()
-                            ->disk('public')
-                            ->directory('badges/backgrounds')
-                            ->imageEditor()
-                            ->maxSize(4096),
-
-                        TextInput::make('design_config')
-                            ->label('Design Config')
-                            ->disabled()
-                            ->dehydrated(false)
-                            ->helperText('This will be used later for the advanced badge designer.'),
-                    ])
-                    ->columns(2)
-                    ->collapsible(),
 
                 Section::make('Status')
                     ->schema([

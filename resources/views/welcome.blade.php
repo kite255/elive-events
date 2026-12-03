@@ -143,6 +143,7 @@
         file_exists(public_path('build/manifest.json'))
         || file_exists(public_path('hot'))
     )
+        @include('partials.platform-brand-palette')
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @else
         <script src="https://cdn.tailwindcss.com"></script>
@@ -474,7 +475,7 @@
             '@type' => 'Organization',
             'name' => 'eLive Company Limited',
             'url' => route('home'),
-            'logo' => asset('eLive-Logo.png'),
+            'logo' => asset(config('brand.logo')),
             'email' => 'info@elive.co.tz',
             'telephone' => '+255745939140',
             'address' => [
@@ -499,7 +500,7 @@
                 'name' => 'eLive Company Limited',
                 'logo' => [
                     '@type' => 'ImageObject',
-                    'url' => asset('eLive-Logo.png'),
+                    'url' => asset(config('brand.logo')),
                 ],
             ],
         ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT) !!}
@@ -521,7 +522,7 @@
                     aria-label="eLive Events home"
                 >
                     <img
-                        src="{{ asset('eLive-Logo.png') }}"
+                        src="{{ asset(config('brand.logo')) }}"
                         alt="eLive Events"
                         class="h-10 w-auto sm:h-11"
                     >

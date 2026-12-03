@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Events\Tables;
 
 use App\Services\EventPresetService;
 
+use Filament\Actions\ActionGroup;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
@@ -17,28 +18,38 @@ class EventsTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->searchable(['organization.name'])
             ->columns([
                 TextColumn::make('name')
-                    ->label('Event')
-                    ->searchable()
+                    ->label('Event / Organization')
+                    ->searchable(['name', 'event_code'])
                     ->sortable()
-                    ->weight('bold')
+                    ->weight('medium')
+                    ->wrap()
+                    ->extraAttributes(['class' => 'elive-event-name-cell'])
                     ->description(
                         fn ($record): ?string =>
-                            filled($record->event_code)
-                                ? 'Code: ' . $record->event_code
-                                : null
+                            $record->organization?->name
                     ),
+
+                TextColumn::make('event_code')
+                    ->label('Event code')
+                    ->searchable()
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('organization.name')
                     ->label('Organization')
+                    ->wrap()
                     ->searchable()
                     ->sortable()
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('event_type')
                     ->label('Type')
                     ->badge()
+                    ->color('info')
+                    ->wrap()
                     ->formatStateUsing(
                         fn (?string $state, $record): string =>
                             EventPresetService::eventTypeLabel(
@@ -47,7 +58,8 @@ class EventsTable
                             )
                     )
                     ->searchable()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('schedule_mode')
                     ->label('Structure')
@@ -64,28 +76,32 @@ class EventsTable
                                 ? 'info'
                                 : 'gray'
                     )
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('days_count')
                     ->label('Days')
                     ->counts('days')
                     ->numeric()
                     ->alignCenter()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('sessions_count')
                     ->label('Sessions')
                     ->counts('sessions')
                     ->numeric()
                     ->alignCenter()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('attendees_count')
                     ->label('Registered')
                     ->counts('attendees')
                     ->numeric()
                     ->alignCenter()
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('capacity')
                     ->label('Capacity')
@@ -97,10 +113,10 @@ class EventsTable
                     )
                     ->alignCenter()
                     ->sortable()
-                    ->toggleable(),
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('starts_at')
-                    ->label('Starts')
+                    ->label('Event date')
                     ->dateTime('d M Y, H:i')
                     ->sortable(),
 
@@ -219,14 +235,23 @@ class EventsTable
                     ->placeholder('All Events'),
             ])
             ->recordActions([
-                EditAction::make()
-                    ->label('Edit'),
+                \Filament\Actions\Action::make('workspace')
+                    ->label('Open')
+                    ->color('info')
+                    ->icon('heroicon-o-arrow-right')
+                    ->visible(fn ($record): bool => auth()->user() instanceof \App\Models\User
+                        && \App\Filament\Resources\Events\Pages\EventWorkspace::authorizedEvents(auth()->user())->whereKey($record->getKey())->exists())
+                    ->url(fn ($record): string => \App\Filament\Resources\Events\EventResource::getUrl('workspace', ['record' => $record->getKey()])),
+                ActionGroup::make([
+                    EditAction::make()->label('Edit'),
+                ])->icon('heroicon-m-ellipsis-vertical')->tooltip('More actions'),
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
                     DeleteBulkAction::make(),
                 ]),
             ])
+            ->searchPlaceholder('Search events')
             ->defaultSort('starts_at', 'desc');
     }
 }

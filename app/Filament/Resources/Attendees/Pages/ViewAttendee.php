@@ -11,11 +11,21 @@ class ViewAttendee extends ViewRecord
 {
     protected static string $resource = AttendeeResource::class;
 
+    #[\Livewire\Attributes\Locked]
+    public ?int $workspaceEventId = null;
+
     protected string $view =
         'filament.resources.attendees.pages.view-attendee';
 
     public function mount(int|string $record): void
     {
+        if (request()->has('event_id')) {
+            $id = request()->query('event_id');
+            abort_unless(is_scalar($id) && ctype_digit((string) $id), 404);
+            $this->workspaceEventId = (int) $id;
+            abort_unless(AttendeeResource::getEloquentQuery()->whereKey($record)->where('event_id', $this->workspaceEventId)->exists(), 404);
+        }
+
         parent::mount($record);
 
         $this->getRecord()->loadMissing([
@@ -28,6 +38,13 @@ class ViewAttendee extends ViewRecord
             'merchandiseSelections.variant',
             'checkIns.checkInPoint',
         ]);
+    }
+
+    public function getBreadcrumbs(): array
+    {
+        return $this->workspaceEventId === null
+            ? parent::getBreadcrumbs()
+            : [AttendeeResource::getUrl('index', ['event_id' => $this->workspaceEventId]) => 'Attendees', 'View'];
     }
 
     public function getTitle(): string
@@ -64,6 +81,7 @@ class ViewAttendee extends ViewRecord
                 ->openUrlInNewTab(),
 
             EditAction::make()
+                ->url(fn (): string => AttendeeResource::getUrl('edit', ['record' => $this->getRecord()] + ($this->workspaceEventId === null ? [] : ['event_id' => $this->workspaceEventId])))
                 ->label('Edit Attendee'),
         ];
     }

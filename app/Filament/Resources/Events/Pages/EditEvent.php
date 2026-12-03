@@ -2,6 +2,9 @@
 
 namespace App\Filament\Resources\Events\Pages;
 
+use Illuminate\Support\Facades\URL;
+use Filament\Forms\Components\TextInput;
+use App\Models\Event;
 use App\Exports\AttendeesExport;
 use App\Filament\Pages\AttendanceDashboard;
 use App\Filament\Pages\AttendanceReport;
@@ -10,14 +13,16 @@ use App\Filament\Pages\CheckInStation;
 use App\Filament\Pages\CommunicationCenter;
 use App\Filament\Resources\Attendees\AttendeeResource;
 use App\Filament\Resources\Events\EventResource;
-use App\Filament\Resources\Events\Widgets\EventOverviewStats;
-use App\Filament\Resources\Events\Widgets\EventSummaryWidget;
 use App\Jobs\GenerateEventBadgesJob;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
 use Filament\Actions\DeleteAction;
 use Filament\Notifications\Notification;
 use Filament\Resources\Pages\EditRecord;
+use Filament\Schemas\Components\Livewire;
+use Filament\Schemas\Schema as FormSchema;
+use Illuminate\Contracts\Support\Htmlable;
+use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Js;
 use Maatwebsite\Excel\Facades\Excel;
@@ -25,6 +30,71 @@ use Maatwebsite\Excel\Facades\Excel;
 class EditEvent extends EditRecord
 {
     protected static string $resource = EventResource::class;
+
+    protected Width | string | null $maxContentWidth = Width::Full;
+
+    public function getTitle(): string|Htmlable
+    {
+        $manager = $this->selectedRelationManager();
+
+        return $manager ? $manager::getTitle($this->getRecord(), static::class) : 'Event settings';
+    }
+
+    public function getBreadcrumb(): string
+    {
+        return (string) $this->getTitle();
+    }
+
+    public function getSubheading(): ?string
+    {
+        if ($this->selectedRelationManager() === \App\Filament\Resources\Events\RelationManagers\AttendeeCategoriesRelationManager::class) {
+            return 'Manage participant classifications and registration settings.';
+        }
+
+        if ($this->selectedRelationManager() === \App\Filament\Resources\Events\RelationManagers\BadgeTypesRelationManager::class) {
+            return 'Manage participant badge classifications.';
+        }
+
+        if ($this->selectedRelationManager() === \App\Filament\Resources\Events\RelationManagers\RegistrationFieldsRelationManager::class) {
+            return 'Manage the information collected during registration.';
+        }
+
+        return $this->getRecord()->name;
+    }
+
+    protected function selectedRelationManager(): ?string
+    {
+        if ($this->activeRelationManager === null || $this->activeRelationManager === '') {
+            return null;
+        }
+
+        // Preserve existing relation URLs and Filament's record-level visibility checks.
+        $manager = $this->getRelationManagers()[$this->activeRelationManager] ?? null;
+        abort_unless(is_string($manager), 404);
+
+        return $manager;
+    }
+
+    public function content(FormSchema $schema): FormSchema
+    {
+        $manager = $this->selectedRelationManager();
+
+        if ($manager === null) {
+            return $schema->components([$this->getFormContentComponent()]);
+        }
+
+        return $schema->components([
+            Livewire::make($manager, [
+                ...$this->getRelationManagerLivewireData(),
+                ...$manager::getDefaultProperties(),
+            ])->key($manager),
+        ]);
+    }
+
+    protected function getSaveFormAction(): Action
+    {
+        return parent::getSaveFormAction()->color('info');
+    }
 
     protected function mutateFormDataBeforeSave(array $data): array
     {
@@ -41,7 +111,32 @@ class EditEvent extends EditRecord
 
     protected function getHeaderActions(): array
     {
+        if ($this->selectedRelationManager() !== null) {
+            return [];
+        }
+
         return [
+            Action::make('share_scanner_link')
+                ->label('Share Scanner Link')
+                ->icon('heroicon-o-link')
+                ->authorize(fn (): bool => $this->getRecord()->canBeManagedBy(auth()->user()))
+                ->visible(fn (): bool => $this->getRecord()->status !== Event::STATUS_CANCELLED)
+                ->modalHeading('Share Ticket Scanner')
+                ->modalDescription('Anyone with this link can check in tickets for this event for 12 hours.')
+                ->schema([
+                    TextInput::make('url')->label('Scanner link')->readOnly()->copyable(),
+                ])
+                ->fillForm(fn (): array => [
+                    'url' => rtrim(config('app.url'), '/').URL::temporarySignedRoute(
+                        'gate.shared-scanner',
+                        now()->addHours(12),
+                        ['event' => $this->getRecord()->getKey()],
+                        absolute: false,
+                    ),
+                ])
+                ->modalSubmitAction(false)
+                ->modalCancelActionLabel('Close'),
+
             Action::make('remove_registration_access_code')
                 ->label('Remove registration access code')
                 ->icon('heroicon-o-lock-open')
@@ -63,9 +158,9 @@ class EditEvent extends EditRecord
                 }),
 
             Action::make('publish_event')
-                ->label('Publish Event')
+                ->label('Publish event')
                 ->icon('heroicon-o-globe-alt')
-                ->color('primary')
+                ->color('info')
                 ->visible(fn (): bool => $this->getRecord()->isDraft())
                 ->requiresConfirmation()
                 ->modalHeading('Publish this event?')
@@ -106,24 +201,19 @@ class EditEvent extends EditRecord
 
             ActionGroup::make([
                 Action::make('registration_status')
-                    ->label(
-                        fn (): string =>
-                            $this->getRecord()->registration_is_open
-                                ? 'Registration Open'
-                                : 'Registration Closed'
-                    )
-                    ->icon(
-                        fn (): string =>
-                            $this->getRecord()->registration_is_open
-                                ? 'heroicon-o-check-circle'
-                                : 'heroicon-o-x-circle'
-                    )
-                    ->color(
-                        fn (): string =>
-                            $this->getRecord()->registration_is_open
-                                ? 'success'
-                                : 'danger'
-                    )
+                    ->label(fn (): string => $this->getRecord()->isDraft()
+                        ? 'Registration not published'
+                        : (EventResource::canOpenPublicRegistration($this->getRecord())
+                            ? 'Registration Open'
+                            : 'Registration Closed'))
+                    ->icon(fn (): string => $this->getRecord()->isDraft()
+                        ? 'heroicon-o-clock'
+                        : (EventResource::canOpenPublicRegistration($this->getRecord())
+                            ? 'heroicon-o-check-circle'
+                            : 'heroicon-o-x-circle'))
+                    ->color(fn (): string => $this->getRecord()->isDraft()
+                        ? 'gray'
+                        : (EventResource::canOpenPublicRegistration($this->getRecord()) ? 'success' : 'danger'))
                     ->disabled(),
 
                 Action::make('open_registration_page')
@@ -454,10 +544,10 @@ class EditEvent extends EditRecord
                             ])
                     ),
             ])
-                ->label('Quick Actions')
+                ->label('Quick actions')
                 ->icon('heroicon-o-bolt')
                 ->button()
-                ->color('success'),
+                ->color('gray'),
 
             ActionGroup::make([
                 Action::make('export_all_attendees')
@@ -555,33 +645,13 @@ class EditEvent extends EditRecord
                         );
                     }),
             ])
-                ->label('Export Reports')
+                ->label('Export reports')
                 ->icon('heroicon-o-document-arrow-down')
                 ->button()
-                ->color('primary'),
+                ->color('gray'),
 
             DeleteAction::make(),
         ];
-    }
-
-    protected function getHeaderWidgets(): array
-    {
-        return [
-            EventSummaryWidget::class,
-            EventOverviewStats::class,
-        ];
-    }
-
-    public function getWidgetData(): array
-    {
-        return [
-            'record' => $this->getRecord(),
-        ];
-    }
-
-    public function getHeaderWidgetsColumns(): int|array
-    {
-        return 4;
     }
 
     public function hasCombinedRelationManagerTabsWithContent(): bool

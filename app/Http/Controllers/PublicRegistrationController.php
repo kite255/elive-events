@@ -159,7 +159,7 @@ class PublicRegistrationController extends Controller
         |--------------------------------------------------------------------------
         */
 
-        $categoryId = $event->registration_show_category
+        $categoryId = ($event->registration_show_category || $this->usesCategoryPricing($event))
             ? ($validated['category_id'] ?? null)
             : null;
 
@@ -249,7 +249,41 @@ class PublicRegistrationController extends Controller
                         ]);
                     }
 
-                    $attendee = Attendee::create([
+                    // Revalidate the selected public category under the registration transaction.
+                    $pricingCategory = $categoryId ? AttendeeCategory::query()
+                        ->whereKey($categoryId)
+                        ->where('event_id', $lockedEvent->id)
+                        ->where('is_active', true)
+                        ->where('is_public', true)
+                        ->lockForUpdate()
+                        ->first() : null;
+
+                    if ($categoryId && ! $pricingCategory) {
+                        throw ValidationException::withMessages([
+                            'category_id' => 'The selected participant type is no longer available.',
+                        ]);
+                    }
+
+                    // Rollout is explicitly gated until end-to-end validation.
+                    $lockedEvent->setRelation('paymentSetting', $lockedEvent->paymentSetting()->lockForUpdate()->first());
+                    if (($lockedEvent->paymentSetting?->registration_pricing_mode ?? 'fixed') !== 'fixed'
+                        && ! config('registration.category_pricing_enabled')) {
+                        throw ValidationException::withMessages([
+                            'category_id' => 'Registration pricing is currently unavailable. Please contact the organizer.',
+                        ]);
+                    }
+
+                    if ($lockedEvent->paymentSetting?->payments_enabled
+                        && $lockedEvent->paymentSetting?->registration_pricing_mode === 'category'
+                        && ! $pricingCategory) {
+                        throw ValidationException::withMessages([
+                            'category_id' => 'Select an available participant type to continue.',
+                        ]);
+                    }
+
+                    $quote = app(\App\Services\RegistrationPricingService::class)->quote($lockedEvent, $pricingCategory, true);
+
+                    $attendee = new Attendee([
                         'event_id' => $event->id,
                         'category_id' => $categoryId,
                         'badge_type_id' => $badgeTypeId,
@@ -278,6 +312,11 @@ class PublicRegistrationController extends Controller
                         'registration_source' => 'public',
                         'registered_at' => now(),
                     ]);
+                    $attendee->forceFill([
+                        'registration_fee_snapshot' => $quote['amount'],
+                        'registration_currency_snapshot' => $quote['currency'],
+                        'registration_price_locked_at' => now(),
+                    ])->save();
 
                     $this->saveRegistrationAnswers(
                         $event,
@@ -345,13 +384,8 @@ class PublicRegistrationController extends Controller
         |
         */
 
-        $paymentSetting = $event->paymentSetting;
-
-        $requiresPayment = (
-            $status === 'registered'
-            && $paymentSetting?->payments_enabled
-            && (float) $paymentSetting->registration_fee > 0
-        );
+        $requiresPayment = $status === 'registered'
+            && app(\App\Services\RegistrationPricingService::class)->forAttendee($attendee)['amount'] !== '0.00';
 
         if ($requiresPayment) {
             try {
@@ -469,8 +503,9 @@ class PublicRegistrationController extends Controller
         ]);
 
         $attendee->load([
-            'eventDays',
+            'eventDays.event',
             'eventSessions.eventDay',
+            'eventSessions.event',
             'merchandiseSelections.merchandise',
             'merchandiseSelections.variant',
         ]);
@@ -506,12 +541,8 @@ class PublicRegistrationController extends Controller
                 'attendee' => $attendee,
                 'payment' => $payment,
 
-                'paymentRequired' =>
-                    (bool) (
-                        $event->paymentSetting?->payments_enabled
-                        && (float) $event->paymentSetting
-                            ->registration_fee > 0
-                    ),
+                'registrationQuote' => app(\App\Services\RegistrationPricingService::class)->forAttendee($attendee),
+                'paymentRequired' => app(\App\Services\RegistrationPricingService::class)->forAttendee($attendee)['amount'] !== '0.00',
 
                 'branding' =>
                     $this->branding(
@@ -600,8 +631,8 @@ class PublicRegistrationController extends Controller
 
             'category_id' => [
                 $this->standardFieldRule(
-                    (bool) $event->registration_show_category,
-                    (bool) $event->registration_require_category
+                    (bool) $event->registration_show_category || $this->usesCategoryPricing($event),
+                    (bool) $event->registration_require_category || $this->usesCategoryPricing($event)
                 ),
                 'integer',
 
@@ -1337,6 +1368,13 @@ class PublicRegistrationController extends Controller
         }
     }
 
+    private function usesCategoryPricing(Event $event): bool
+    {
+        return config('registration.category_pricing_enabled')
+            && $event->paymentsAreEnabled()
+            && $event->paymentSetting?->registration_pricing_mode === 'category';
+    }
+
     protected function registrationCategories(
         Event $event
     ): Collection {
@@ -1354,6 +1392,7 @@ class PublicRegistrationController extends Controller
         Event $event
     ): Collection {
         return $event->days()
+            ->with('event')
             ->where('status', 'active')
             ->where('is_registration_open', true)
             ->orderBy('display_order')
@@ -1384,7 +1423,7 @@ class PublicRegistrationController extends Controller
             ->where('status', EventSession::STATUS_ACTIVE)
             ->where('requires_registration', true)
             ->where('registration_is_open', true)
-            ->with('eventDay')
+            ->with(['eventDay', 'event'])
             ->withCount([
                 'registeredAttendees as registered_attendees_count',
             ])

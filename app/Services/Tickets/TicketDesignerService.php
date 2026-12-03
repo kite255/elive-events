@@ -5,6 +5,11 @@ namespace App\Services\Tickets;
 use App\Models\EventTicketTemplate;
 use App\Models\OrganizationTicketTemplate;
 use App\Models\TicketTemplatePage;
+use App\Models\TicketTemplateAsset;
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -24,7 +29,7 @@ class TicketDesignerService
         string $type,
         int $templateId
     ): OrganizationTicketTemplate|EventTicketTemplate {
-        return match ($type) {
+        $template = match ($type) {
             self::TYPE_ORGANIZATION =>
                 OrganizationTicketTemplate::query()->findOrFail(
                     $templateId
@@ -39,6 +44,36 @@ class TicketDesignerService
                 "Unsupported ticket template type [{$type}]."
             ),
         };
+
+        $this->authorizeTemplate($template);
+
+        return $template;
+    }
+
+    private function authorizeTemplate(OrganizationTicketTemplate|EventTicketTemplate $template): void
+    {
+        // Preserve trusted console and background service callers without an HTTP actor.
+        // Every authenticated caller must pass the current policy using a fresh user.
+        if (auth()->check()) {
+            $actor = User::query()->find(auth()->id());
+            abort_unless($actor, 403);
+            Gate::forUser($actor)->authorize('update', $template);
+        } elseif (! app()->runningInConsole() || app()->bound('request') && request()->route() !== null) {
+            abort(403);
+        }
+    }
+
+    private function authorizedPage(TicketTemplatePage $page): TicketTemplatePage
+    {
+        $page = TicketTemplatePage::query()->findOrFail($page->id);
+        $eventId = $page->event_ticket_template_id;
+        $organizationId = $page->organization_ticket_template_id;
+        if (($eventId === null) === ($organizationId === null)) {
+            throw new InvalidArgumentException('Ticket template page must have exactly one parent template.');
+        }
+        $this->loadTemplate($eventId !== null ? self::TYPE_EVENT : self::TYPE_ORGANIZATION, (int) ($eventId ?? $organizationId));
+
+        return $page;
     }
 
     public function pages(
@@ -103,6 +138,7 @@ class TicketDesignerService
         TicketTemplatePage $page,
         string $name
     ): TicketTemplatePage {
+        $page = $this->authorizedPage($page);
         $name = trim($name);
 
         if ($name === '') {
@@ -126,37 +162,27 @@ class TicketDesignerService
         int $newWidth,
         int $newHeight
     ): void {
-        if (
-            $oldWidth <= 0
-            || $oldHeight <= 0
-            || $newWidth <= 0
-            || $newHeight <= 0
-        ) {
-            return;
-        }
-
-        if (
-            $oldWidth === $newWidth
-            && $oldHeight === $newHeight
-        ) {
-            return;
-        }
-
         $template = $this->loadTemplate($type, $templateId);
+        $this->validator->validate(['version' => 1, 'elements' => []], $newWidth, $newHeight);
 
-        $scaleX = $newWidth / $oldWidth;
-        $scaleY = $newHeight / $oldHeight;
-        $fontScale = min($scaleX, $scaleY);
+        DB::transaction(function () use ($template, $oldWidth, $oldHeight, $newWidth, $newHeight): void {
+            $template = $template->newQuery()->lockForUpdate()->findOrFail($template->id);
+            $this->authorizeTemplate($template);
+            if ((int) $template->width !== $oldWidth || (int) $template->height !== $oldHeight) {
+                throw ValidationException::withMessages(['width' => ['Canvas dimensions have changed. Reload the template before resizing.']]);
+            }
+            if ($oldWidth <= 0 || $oldHeight <= 0) {
+                throw ValidationException::withMessages(['width' => ['Existing canvas dimensions are invalid.']]);
+            }
+            if ($oldWidth === $newWidth && $oldHeight === $newHeight) {
+                return;
+            }
 
-        DB::transaction(function () use (
-            $template,
-            $scaleX,
-            $scaleY,
-            $fontScale,
-            $newWidth,
-            $newHeight
-        ): void {
-            foreach ($template->pages()->get() as $page) {
+            $scaleX = $newWidth / $oldWidth;
+            $scaleY = $newHeight / $oldHeight;
+            $fontScale = min($scaleX, $scaleY);
+
+            foreach ($template->pages()->lockForUpdate()->get() as $page) {
                 $definition = $page->definition ?? [];
                 $elements = $definition['elements'] ?? [];
 
@@ -201,7 +227,9 @@ class TicketDesignerService
                     if ($isQr) {
                         $size = min(
                             (float) $element['width'],
-                            (float) $element['height']
+                            (float) $element['height'],
+                            $newWidth,
+                            $newHeight
                         );
 
                         $element['width'] = $size;
@@ -247,6 +275,8 @@ class TicketDesignerService
 
                 $definition['elements'] = $elements;
 
+                $this->validator->validate($definition, $newWidth, $newHeight);
+                $this->validateAssetReferences($page, $definition);
                 $page->update([
                     'definition' => $definition,
                 ]);
@@ -263,6 +293,7 @@ class TicketDesignerService
         TicketTemplatePage $page,
         array $definition
     ): TicketTemplatePage {
+        $page = $this->authorizedPage($page);
         $eventTemplateId = $page->event_ticket_template_id;
 
         $organizationTemplateId =
@@ -295,10 +326,65 @@ class TicketDesignerService
             (int) $template->height
         );
 
+        $this->validateAssetReferences($page, $validatedDefinition);
+
         $page->update([
             'definition' => $validatedDefinition,
         ]);
 
         return $page->refresh();
     }
+
+    private function validateAssetReferences(TicketTemplatePage $page, array $definition): void
+    {
+        $eventId = $page->event_ticket_template_id;
+        $organizationId = $page->organization_ticket_template_id;
+        $prefix = 'ticket-template-elements/'.($eventId !== null ? 'event/'.$eventId : 'organization/'.$organizationId).'/';
+        $existing = collect($page->definition['elements'] ?? [])->keyBy('id');
+
+        foreach ($definition['elements'] as $index => $element) {
+            $path = $element['asset_path'] ?? null;
+            $assetId = $element['asset_id'] ?? null;
+            if ($path === null && $assetId === null) {
+                continue;
+            }
+
+            $reject = static function () use ($index): never {
+                throw ValidationException::withMessages([
+                    "elements.{$index}.asset_path" => ['The image asset does not belong to this ticket template.'],
+                ]);
+            };
+
+            if (! in_array($element['type'], ['image', 'logo', 'sponsor_logo'], true)) {
+                $reject();
+            }
+
+            if ($assetId !== null) {
+                if (! is_int($assetId) && (! is_string($assetId) || ! ctype_digit($assetId))) {
+                    $reject();
+                }
+                $asset = TicketTemplateAsset::query()
+                    ->where('event_ticket_template_id', $eventId)
+                    ->where('organization_ticket_template_id', $organizationId)
+                    ->whereIn('asset_type', ['image', 'logo', 'sponsor_logo'])
+                    ->find($assetId);
+                if (! $asset || ($path !== null && $path !== $asset->file_path)) {
+                    $reject();
+                }
+                $path = $asset->file_path;
+            }
+
+            if (! is_string($path) || ! preg_match('~\A ticket-template-elements/(?:[a-z]+/[0-9]+/)?[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)\z~ix', $path)) {
+                $reject();
+            }
+
+            $previous = $existing->get($element['id'], []);
+            $legacy = preg_match('~\Aticket-template-elements/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)\z~i', $path)
+                && ($previous['asset_path'] ?? null) === $path;
+            if (! $legacy && (! str_starts_with($path, $prefix) || ! Storage::disk('public')->exists($path))) {
+                $reject();
+            }
+        }
+    }
+
 }

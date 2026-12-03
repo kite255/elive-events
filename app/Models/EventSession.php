@@ -57,6 +57,20 @@ class EventSession extends Model
         return $this->belongsTo(EventDay::class);
     }
 
+    public function effectiveVenue(): ?string
+    {
+        if (filled($this->venue_name)) {
+            return $this->venue_name;
+        }
+
+        $day = $this->eventDay;
+        if ($day && (int) $day->event_id === (int) $this->event_id && filled($day->venue_name)) {
+            return $day->venue_name;
+        }
+
+        return $this->event?->venue;
+    }
+
     public function checkIns(): HasMany
     {
         return $this->hasMany(CheckIn::class);

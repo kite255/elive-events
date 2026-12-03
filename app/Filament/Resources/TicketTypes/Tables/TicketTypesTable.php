@@ -2,7 +2,7 @@
 
 namespace App\Filament\Resources\TicketTypes\Tables;
 
-use App\Models\Event;
+use App\Filament\Resources\TicketTypes\TicketTypeResource;
 use App\Models\Ticket;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
@@ -112,9 +112,10 @@ class TicketTypesTable
             ])
             ->filters([
                 SelectFilter::make('event_id')
+                    ->visible(fn ($livewire): bool => ($livewire->workspaceEventId ?? null) === null)
                     ->label('Event')
                     ->options(
-                        Event::query()
+                        TicketTypeResource::authorizedEvents(auth()->user())
                             ->orderBy('name')
                             ->pluck('name', 'id')
                     )
@@ -192,6 +193,7 @@ class TicketTypesTable
             )
             ->recordActions([
                 EditAction::make()
+                    ->url(fn ($record, $livewire): string => TicketTypeResource::getUrl('edit', ['record' => $record] + (($livewire->workspaceEventId ?? null) === null ? [] : ['event_id' => $livewire->workspaceEventId])))
                     ->visible(
                         fn (): bool =>
                             ! auth()->user()?->isTicketOrganizer()
@@ -199,7 +201,7 @@ class TicketTypesTable
             ])
             ->toolbarActions([
                 BulkActionGroup::make([
-                    DeleteBulkAction::make()
+                    DeleteBulkAction::make()->authorizeIndividualRecords('delete')
                         ->visible(
                             fn (): bool =>
                                 ! auth()->user()?->isTicketOrganizer()

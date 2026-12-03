@@ -6,8 +6,7 @@ use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 
 if (getenv('APP_ENV') !== 'testing' || getenv('DB_CONNECTION') !== 'pgsql'
-    || getenv('DB_HOST') !== '127.0.0.1' || ! in_array(getenv('DB_PORT'), ['5433', '5435'], true)
-    || getenv('DB_DATABASE') !== 'elive_merchandise_test') {
+    || ! \Tests\Support\MerchandiseTestDatabase::allows(\Tests\Support\MerchandiseTestDatabase::fromEnvironment())) {
     fwrite(STDERR, "Unsafe database configuration.\n");
     exit(2);
 }
@@ -33,9 +32,10 @@ $app->instance('request', $request);
 $kernel = $app->make(Kernel::class);
 $kernel->bootstrap();
 
-if (config('database.default') !== 'pgsql'
-    || config('database.connections.pgsql.database') !== 'elive_merchandise_test'
-    || ! in_array((string) config('database.connections.pgsql.port'), ['5433', '5435'], true)) {
+if (config('database.default') !== 'pgsql' || ! $app->environment('testing')
+    || $app->configurationIsCached()
+    || ! \Tests\Support\MerchandiseTestDatabase::allows(config('database.connections.pgsql'))
+    || \Illuminate\Support\Facades\DB::connection()->getDatabaseName() !== 'elive_merchandise_test') {
     fwrite(STDERR, "Actual DB configuration mismatch.\n");
     exit(2);
 }

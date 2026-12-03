@@ -8,12 +8,11 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
-use Filament\Pages\Dashboard;
+use App\Filament\Pages\Dashboard;
 use Filament\Panel;
+use Filament\Navigation\NavigationGroup;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
-use Filament\Widgets\AccountWidget;
-use Filament\Widgets\FilamentInfoWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -29,6 +28,9 @@ class AdminPanelProvider extends PanelProvider
             ->default()
             ->id('admin')
             ->path('admin')
+            ->sidebarWidth('15rem')
+            ->collapsedSidebarWidth('4.5rem')
+            ->sidebarCollapsibleOnDesktop()
 
             /*
             |--------------------------------------------------------------------------
@@ -44,10 +46,10 @@ class AdminPanelProvider extends PanelProvider
             |--------------------------------------------------------------------------
             */
 
-            ->brandName('eLive Events')
-            ->brandLogo(asset('eLive-Logo.png'))
-            ->brandLogoHeight('2.5rem')
-            ->favicon(asset('favicon.ico'))
+            ->brandName(config('brand.product'))
+            ->brandLogo(asset(config('brand.logo')))
+            ->brandLogoHeight(config('brand.logo_height'))
+            ->favicon(asset(config('brand.favicon')))
 
             /*
             |--------------------------------------------------------------------------
@@ -60,8 +62,8 @@ class AdminPanelProvider extends PanelProvider
             */
 
             ->font(
-                'Creato Display',
-                url: asset('css/creato-font.css'),
+                config('brand.font'),
+                url: asset(config('brand.font_stylesheet')),
                 provider: LocalFontProvider::class,
             )
 
@@ -96,9 +98,9 @@ class AdminPanelProvider extends PanelProvider
             ->databaseNotifications()
             ->databaseNotificationsPolling('30s')
             ->colors([
-                'primary' => Color::hex('#161943'),
-                'info' => Color::hex('#007AB2'),
-                'warning' => Color::hex('#FF9800'),
+                'primary' => Color::hex(config('brand.colors.primary')),
+                'info' => Color::hex(config('brand.colors.secondary')),
+                'warning' => Color::hex(config('brand.colors.accent')),
 
                 'gray' => Color::Slate,
                 'success' => Color::Green,
@@ -127,17 +129,49 @@ class AdminPanelProvider extends PanelProvider
                 for: 'App\\Filament\\Pages'
             )
 
+            ->navigation(function (): \Filament\Navigation\NavigationBuilder|bool {
+                return \App\Services\EventWorkspaceNavigation::build();
+            })
+
+            ->renderHook(
+                \Filament\View\PanelsRenderHook::HEAD_END,
+                fn () => view('partials.platform-brand-palette'),
+            )
+
+            ->renderHook(
+                \Filament\Tables\View\TablesRenderHook::TOOLBAR_START,
+                fn () => new \Illuminate\Support\HtmlString('<span class="elive-events-toolbar-count">All events (' . \App\Filament\Resources\Events\EventResource::getEloquentQuery()->count() . ')</span>'),
+                scopes: \App\Filament\Resources\Events\Pages\ListEvents::class,
+            )
+
+            ->renderHook(
+                \Filament\Tables\View\TablesRenderHook::TOOLBAR_START,
+                fn () => new \Illuminate\Support\HtmlString('<span class="elive-organizations-toolbar-count">All organizations (' . \App\Filament\Resources\Organizations\OrganizationResource::getEloquentQuery()->count() . ')</span>'),
+                scopes: \App\Filament\Resources\Organizations\Pages\ListOrganizations::class,
+            )
+
             ->navigationGroups([
-                'Events & Registration',
-                'Ticketing',
-                'Check-in & Attendance',
-                'Merchandise',
-                'Badges',
-                'Finance',
-                'Donations',
-                'Communications',
-                'Reports',
-                'Administration',
+                NavigationGroup::make('General')->collapsible(false),
+                NavigationGroup::make('Events & Registration')->collapsed()->icon('heroicon-o-users')
+                    ->extraSidebarAttributes(['data-elive-section' => 'Event Operations']),
+                NavigationGroup::make('Ticketing')->collapsed()->icon('heroicon-o-ticket')
+                    ->extraSidebarAttributes(['data-elive-section' => 'Event Operations']),
+                NavigationGroup::make('Check-in & Attendance')->collapsed()->icon('heroicon-o-qr-code')
+                    ->extraSidebarAttributes(['data-elive-section' => 'Event Operations']),
+                NavigationGroup::make('Badges')->collapsed()->icon('heroicon-o-identification')
+                    ->extraSidebarAttributes(['data-elive-section' => 'Event Operations']),
+                NavigationGroup::make('Communications')->collapsed()->icon('heroicon-o-envelope')
+                    ->extraSidebarAttributes(['data-elive-section' => 'Event Operations']),
+                NavigationGroup::make('Merchandise')->collapsed()->icon('heroicon-o-shopping-bag')
+                    ->extraSidebarAttributes(['data-elive-section' => 'Business']),
+                NavigationGroup::make('Finance')->collapsed()->icon('heroicon-o-banknotes')
+                    ->extraSidebarAttributes(['data-elive-section' => 'Business']),
+                NavigationGroup::make('Donations')->collapsed()->icon('heroicon-o-heart')
+                    ->extraSidebarAttributes(['data-elive-section' => 'Business']),
+                NavigationGroup::make('Reports')->collapsed()->icon('heroicon-o-chart-bar')
+                    ->extraSidebarAttributes(['data-elive-section' => 'Business']),
+                NavigationGroup::make('Administration')->collapsed()->icon('heroicon-o-cog-6-tooth')
+                    ->extraSidebarAttributes(['data-elive-section' => 'System']),
             ])
 
             ->pages([
@@ -154,11 +188,6 @@ class AdminPanelProvider extends PanelProvider
                 in: app_path('Filament/Widgets'),
                 for: 'App\\Filament\\Widgets'
             )
-
-            ->widgets([
-                AccountWidget::class,
-                FilamentInfoWidget::class,
-            ])
 
             /*
             |--------------------------------------------------------------------------

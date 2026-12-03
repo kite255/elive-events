@@ -39,6 +39,7 @@
     <link rel="icon" href="{{ asset('favicon.ico') }}">
     <link rel="stylesheet" href="{{ asset('css/creato-font.css') }}">
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
+        @include('partials.platform-brand-palette')
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @endif
 
@@ -532,7 +533,7 @@
     <div class="container">
         <div class="header-inner">
             <a href="{{ route('home') }}" class="brand" aria-label="eLive Events home">
-                <img src="{{ asset('eLive-Logo.png') }}" alt="eLive Events">
+                <img src="{{ asset(config('brand.logo')) }}" alt="eLive Events">
             </a>
 
             <nav class="nav" aria-label="Primary navigation">

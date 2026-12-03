@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\Events\RelationManagers;
 
 use App\Models\Event;
-use App\Services\EventPresetService;
 use App\Filament\Resources\BadgeTemplates\BadgeTemplateResource;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -33,7 +32,8 @@ class BadgeTemplatesRelationManager extends RelationManager
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
         return $ownerRecord instanceof Event
-            && (EventPresetService::usesBadges($ownerRecord->event_type));
+            && $ownerRecord->canBeManagedBy(auth()->user())
+            && ((bool) $ownerRecord->registration_auto_generate_badge || $ownerRecord->badgeTemplates()->exists() || $ownerRecord->badgeTypes()->exists() || $ownerRecord->attendees()->whereNotNull('badge_path')->exists());
     }
 
     protected static string $relationship = 'badgeTemplates';
@@ -57,15 +57,17 @@ class BadgeTemplatesRelationManager extends RelationManager
                         Grid::make(2)
                             ->schema([
                                 Select::make('category_id')
-                                    ->label('Category')
-                                    ->relationship('category', 'name')
+                                    ->label('Participant Type')
+                                    ->relationship('category', 'name', modifyQueryUsing: fn ($query) => $query->where('event_id', $this->getOwnerRecord()->id))
+                                    ->rule(fn () => \Illuminate\Validation\Rule::exists('attendee_categories', 'id')->where('event_id', $this->getOwnerRecord()->id))
                                     ->searchable()
                                     ->preload()
-                                    ->helperText('Optional. Leave empty for all categories.'),
+                                    ->helperText('Optional. Leave empty for all participant types.'),
 
                                 Select::make('badge_type_id')
                                     ->label('Badge Type')
-                                    ->relationship('badgeType', 'name')
+                                    ->relationship('badgeType', 'name', modifyQueryUsing: fn ($query) => $query->where('event_id', $this->getOwnerRecord()->id))
+                                    ->rule(fn () => \Illuminate\Validation\Rule::exists('badge_types', 'id')->where('event_id', $this->getOwnerRecord()->id))
                                     ->searchable()
                                     ->preload()
                                     ->helperText('Optional. Leave empty for all badge types.'),
@@ -166,22 +168,72 @@ class BadgeTemplatesRelationManager extends RelationManager
             ]);
     }
 
+    protected function creationFields(): array
+    {
+        return [
+            \Filament\Forms\Components\Radio::make('design_source')
+                ->label('How would you like to design the badge?')
+                ->options(['upload' => 'Upload Existing Design', 'blank' => 'Design from Scratch'])
+                ->descriptions(['upload' => 'Upload artwork in the designer, then add attendee fields.', 'blank' => 'Start with a blank canvas and customize the colors and elements.'])
+                ->default('upload')
+                ->required()
+                ->in(['upload', 'blank'])
+                ->live()
+                ->columnSpanFull(),
+            TextInput::make('name')
+                ->label('Template Name')
+                ->placeholder('e.g. Conference Delegate Badge')
+                ->required()
+                ->maxLength(255)
+                ->columnSpanFull(),
+            Grid::make(['default' => 1, 'sm' => 2])->schema([
+                Select::make('category_id')
+                    ->label('Participant Type')
+                    ->placeholder('All participant types')
+                    ->relationship('category', 'name', modifyQueryUsing: fn ($query) => $query->where('event_id', $this->getOwnerRecord()->id))
+                    ->rule(fn () => \Illuminate\Validation\Rule::exists('attendee_categories', 'id')->where('event_id', $this->getOwnerRecord()->id))
+                    ->searchable()->preload(),
+                Select::make('badge_type_id')
+                    ->label('Badge Type')
+                    ->placeholder('All badge types')
+                    ->relationship('badgeType', 'name', modifyQueryUsing: fn ($query) => $query->where('event_id', $this->getOwnerRecord()->id))
+                    ->rule(fn () => \Illuminate\Validation\Rule::exists('badge_types', 'id')->where('event_id', $this->getOwnerRecord()->id))
+                    ->searchable()->preload(),
+            ])->columnSpanFull(),
+            Grid::make(2)->schema([
+                TextInput::make('width')->label('Width')->numeric()->integer()->minValue(100)->maxValue(5000)->default(420)->required()->suffix('px'),
+                TextInput::make('height')->label('Height')->numeric()->integer()->minValue(100)->maxValue(5000)->default(620)->required()->suffix('px'),
+            ])->columnSpanFull(),
+            Grid::make(['default' => 1, 'sm' => 2])->schema([
+                Toggle::make('is_default')->label('Default Template')->onColor('info')->default(false),
+                Toggle::make('is_active')->label('Active')->onColor('info')->default(true),
+            ])->columnSpanFull(),
+        ];
+    }
+
     public function table(Table $table): Table
     {
         return $table
+            ->heading('')
+            ->emptyStateHeading('No badge templates')
+            ->emptyStateDescription('Create a template to design participant badges.')
+            ->emptyStateIcon('heroicon-o-identification')
             ->recordTitleAttribute('name')
             ->columns([
                 TextColumn::make('name')
                     ->label('Template')
                     ->searchable()
                     ->sortable()
-                    ->weight('bold'),
+                    ->weight('bold')
+                    ->extraAttributes(['class' => 'elive-configuration-cell'])
+                    ->description(fn ($record): string => $record->category?->name ?? 'All participant types'),
 
                 TextColumn::make('category.name')
-                    ->label('Category')
+                    ->label('Participant Type')
                     ->badge()
                     ->placeholder('All')
-                    ->sortable(),
+                    ->sortable()
+                    ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('badgeType.name')
                     ->label('Badge Type')
@@ -189,24 +241,19 @@ class BadgeTemplatesRelationManager extends RelationManager
                     ->placeholder('All')
                     ->sortable(),
 
-                TextColumn::make('width')
-                    ->label('Width'),
-
-                TextColumn::make('height')
-                    ->label('Height'),
+                TextColumn::make('size')
+                    ->label('Size')
+                    ->getStateUsing(fn ($record): string => $record->width.' × '.$record->height.' px'),
 
                 IconColumn::make('background_image_path')
                     ->label('Background')
                     ->boolean()
-                    ->getStateUsing(fn ($record): bool => filled($record->background_image_path)),
+                    ->getStateUsing(fn ($record): bool => filled($record->background_image_path))
+                    ->toggleable(isToggledHiddenByDefault: true),
 
-                IconColumn::make('is_default')
-                    ->label('Default')
-                    ->boolean(),
+                TextColumn::make('is_default')->label('Default')->state(fn ($record): string => $record->is_default ? 'Yes' : '—'),
 
-                IconColumn::make('is_active')
-                    ->label('Active')
-                    ->boolean(),
+                TextColumn::make('is_active')->label('Status')->state(fn ($record): string => $record->is_active ? 'Active' : 'Inactive')->badge()->color(fn (string $state): string => $state === 'Active' ? 'success' : 'gray'),
 
                 TextColumn::make('updated_at')
                     ->label('Updated')
@@ -214,11 +261,31 @@ class BadgeTemplatesRelationManager extends RelationManager
                     ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
             ])
-            ->headerActions([
+            ->toolbarActions([
                 CreateAction::make()
-                    ->label('Add Badge Template')
+                    ->label('Add Badge Template')->color('info')
+                    ->icon('heroicon-o-plus')
+                    ->extraAttributes(['class' => 'elive-configuration-add'])
+                    ->modalWidth('xl')
+                    ->modalDescription('Choose a starting point, then personalize the badge in the designer.')
+                    ->modalSubmitActionLabel('Create & Design')
+                    ->createAnother(false)
+                    ->schema(fn (): array => $this->creationFields())
+                    ->successRedirectUrl(fn ($record): string => BadgeTemplateResource::getUrl('design', ['record' => $record]))
                     ->mutateDataUsing(function (array $data): array {
+                        $source = $data['design_source'] ?? 'upload';
+                        unset($data['design_source']);
                         $data['event_id'] = $this->getOwnerRecord()->id;
+                        $data['design_config'] = ['setup_source' => $source];
+                        if ($source === 'blank') {
+                            $data['background_color'] = '#161943';
+                        }
+                        $data += [
+                            'background_color' => '#F8FAFC', 'header_color' => '#161943',
+                            'accent_color' => '#F99A12', 'text_color' => '#0B1F3A', 'footer_color' => '#0B1F3A',
+                            'show_category' => true, 'show_badge_type' => true, 'show_badge_number' => true,
+                            'show_organization' => true, 'show_position' => true,
+                        ];
 
                         return $data;
                     })
@@ -231,6 +298,7 @@ class BadgeTemplatesRelationManager extends RelationManager
                             ->success()
                             ->send();
                     }),
+                BulkActionGroup::make([DeleteBulkAction::make()]),
             ])
             ->recordActions([
                 ActionGroup::make([
@@ -251,10 +319,12 @@ class BadgeTemplatesRelationManager extends RelationManager
                         ])),
 
                     Action::make('create_default_elements')
-                        ->label('Create Default Elements')
+                        ->label('Reset Default Elements')
                         ->icon('heroicon-o-squares-plus')
-                        ->color('gray')
+                        ->color('warning')
                         ->requiresConfirmation()
+                        ->modalHeading('Reset badge design elements?')
+                        ->modalDescription('This replaces all existing design elements with the default layout. Custom positions and styling will be lost.')
                         ->action(function ($record): void {
                             $this->createDefaultElements($record, true);
 
@@ -268,17 +338,15 @@ class BadgeTemplatesRelationManager extends RelationManager
 
                     DeleteAction::make(),
                 ])
-                    ->label('Actions')
+                    ->tooltip('More actions')
                     ->icon('heroicon-m-ellipsis-vertical')
-                    ->button()
                     ->color('gray'),
             ])
-            ->toolbarActions([
-                BulkActionGroup::make([
-                    DeleteBulkAction::make(),
-                ]),
-            ])
-            ->defaultSort('created_at', 'desc');
+            ->paginated(fn (): bool => $this->getOwnerRecord()->badgeTemplates()->count() > 10)
+            ->paginationPageOptions([10, 25, 50, 100])
+            ->defaultPaginationPageOption(10)
+            ->searchPlaceholder('Search badge templates')
+            ->defaultSort(fn (\Illuminate\Database\Eloquent\Builder $query) => $query->orderByDesc('is_default')->orderBy('name'));
     }
 
     protected function createDefaultElements($template, bool $replace = false): void

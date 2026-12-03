@@ -811,6 +811,10 @@ class Event extends Model
                 'attendee_id',
                 $attendee->getKey()
             )
+            ->whereNull('ticket_order_id')
+            ->whereNull('ticket_upgrade_id')
+            ->whereNull('donation_id')
+            ->whereNull('merchandise_order_id')
             ->where(
                 'status',
                 Payment::STATUS_COMPLETED
@@ -976,18 +980,18 @@ class Event extends Model
         $managedOrganizationIds =
             $user
                 ->activeOrganizations()
-                ->wherePivotIn(
-                    'role',
-                    [
-                        User::ORGANIZATION_ROLE_OWNER,
-                        User::ORGANIZATION_ROLE_ADMIN,
-                    ]
-                )
+                ->where(function (Builder $membership): void {
+                    $membership->where('organization_user.is_owner', true)
+                        ->orWhereIn('organization_user.role', [
+                            User::ORGANIZATION_ROLE_OWNER,
+                            User::ORGANIZATION_ROLE_ADMIN,
+                        ]);
+                })
                 ->pluck(
                     'organizations.id'
                 );
 
-        return $query->where(
+        return $query->whereIn('events.organization_id', $user->activeOrganizations()->select('organizations.id')->getQuery())->where(
             function (
                 Builder $query
             ) use (
@@ -1408,7 +1412,7 @@ class Event extends Model
     public function canBeManagedBy(
         ?User $user
     ): bool {
-        if (! $user) {
+        if (! $user || $user->is_gate_staff) {
             return false;
         }
 
@@ -1416,7 +1420,7 @@ class Event extends Model
             return true;
         }
 
-        if (! $this->organization_id) {
+        if (! $this->organization_id || ! $user->hasActiveOrganizationAccess($this->organization_id)) {
             return false;
         }
 
@@ -1434,11 +1438,25 @@ class Event extends Model
         );
     }
 
+    public function canResetTicketCheckInsBy(?User $user): bool
+    {
+        if (! $user || $user->is_gate_staff) {
+            return false;
+        }
+
+        return $user->isSuperAdmin()
+            || ($this->organization_id !== null && $user->canManageOrganization($this->organization_id));
+    }
+
     public function canBeCheckedInBy(
         ?User $user
     ): bool {
         if (! $user) {
             return false;
+        }
+
+        if ($user->is_gate_staff) {
+            return $user->gateScannerEvents()->whereKey($this->getKey())->exists();
         }
 
         if ($user->isSuperAdmin()) {
@@ -1477,7 +1495,7 @@ class Event extends Model
     public function canManageRegistrationBy(
         ?User $user
     ): bool {
-        if (! $user) {
+        if (! $user || $user->is_gate_staff) {
             return false;
         }
 
@@ -1517,7 +1535,7 @@ class Event extends Model
     public function canManageBadgesBy(
         ?User $user
     ): bool {
-        if (! $user) {
+        if (! $user || $user->is_gate_staff) {
             return false;
         }
 
@@ -1557,7 +1575,7 @@ class Event extends Model
     public function canManageCommunicationBy(
         ?User $user
     ): bool {
-        if (! $user) {
+        if (! $user || $user->is_gate_staff) {
             return false;
         }
 
@@ -1597,7 +1615,7 @@ class Event extends Model
     public function canViewReportsBy(
         ?User $user
     ): bool {
-        if (! $user) {
+        if (! $user || $user->is_gate_staff) {
             return false;
         }
 
@@ -1917,5 +1935,25 @@ class Event extends Model
     {
         return (bool)
             $this->show_merchandise_images;
+    }
+
+    public function certificateSettings(): HasOne
+    {
+        return $this->hasOne(EventCertificateSetting::class);
+    }
+
+    public function certificateTemplates(): HasMany
+    {
+        return $this->hasMany(EventCertificateTemplate::class);
+    }
+
+    public function certificates(): HasMany
+    {
+        return $this->hasMany(EventCertificate::class);
+    }
+
+    public function certificatesAreEnabled(): bool
+    {
+        return (bool) $this->certificateSettings?->enabled;
     }
 }

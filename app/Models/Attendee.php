@@ -50,6 +50,9 @@ class Attendee extends Model
 
             'checked_in_at' =>
                 'datetime',
+
+            'registration_fee_snapshot' => 'decimal:2',
+            'registration_price_locked_at' => 'datetime',
         ];
     }
 
@@ -890,18 +893,11 @@ class Attendee extends Model
 
     public function badgeSvgPath(): ?string
     {
-        if (
-            blank(
-                $this->badge_path
-            )
-        ) {
-            return null;
-        }
+        $path = ltrim((string) $this->badge_path, '/');
 
-        return ltrim(
-            (string) $this->badge_path,
-            '/'
-        );
+        return \App\Services\BadgeStorage::belongsToAttendee($path, (int) $this->event_id, (int) $this->id)
+            ? $path
+            : null;
     }
 
     public function badgeSvgExists(): bool
@@ -910,11 +906,7 @@ class Attendee extends Model
             $this->badgeSvgPath();
 
         return filled($path)
-            && Storage::disk(
-                'public'
-            )->exists(
-                $path
-            );
+            && \App\Services\BadgeStorage::exists($path);
     }
 
     public function badgeSvgUrl(): ?string
@@ -924,19 +916,14 @@ class Attendee extends Model
 
         if (
             blank($path)
-            || ! Storage::disk(
-                'public'
-            )->exists(
-                $path
-            )
+            || ! \App\Services\BadgeStorage::exists($path)
         ) {
             return null;
         }
 
-        return asset(
-            'storage/'
-            . $path
-        );
+        return filled($this->public_token) ? route('public.attendees.badge', [
+            'token' => $this->public_token, 'format' => 'original',
+        ]) : null;
     }
 
     /*
@@ -996,11 +983,7 @@ class Attendee extends Model
             $this->badgePngPath();
 
         return filled($path)
-            && Storage::disk(
-                'public'
-            )->exists(
-                $path
-            );
+            && \App\Services\BadgeStorage::exists($path);
     }
 
     public function badgePngUrl(): ?string
@@ -1010,19 +993,14 @@ class Attendee extends Model
 
         if (
             blank($path)
-            || ! Storage::disk(
-                'public'
-            )->exists(
-                $path
-            )
+            || ! \App\Services\BadgeStorage::exists($path)
         ) {
             return null;
         }
 
-        return asset(
-            'storage/'
-            . $path
-        );
+        return filled($this->public_token) ? route('public.attendees.badge', [
+            'token' => $this->public_token, 'format' => 'png',
+        ]) : null;
     }
 
     /*
@@ -1082,11 +1060,7 @@ class Attendee extends Model
             $this->badgePdfPath();
 
         return filled($path)
-            && Storage::disk(
-                'public'
-            )->exists(
-                $path
-            );
+            && \App\Services\BadgeStorage::exists($path);
     }
 
     public function badgePdfUrl(): ?string
@@ -1096,19 +1070,14 @@ class Attendee extends Model
 
         if (
             blank($path)
-            || ! Storage::disk(
-                'public'
-            )->exists(
-                $path
-            )
+            || ! \App\Services\BadgeStorage::exists($path)
         ) {
             return null;
         }
 
-        return asset(
-            'storage/'
-            . $path
-        );
+        return filled($this->public_token) ? route('public.attendees.badge', [
+            'token' => $this->public_token, 'format' => 'pdf',
+        ]) : null;
     }
 
     /*
@@ -1131,83 +1100,7 @@ class Attendee extends Model
 
     public function badgeUrl(): ?string
     {
-        /*
-        |--------------------------------------------------------------------------
-        | Preferred: PNG
-        |--------------------------------------------------------------------------
-        */
-
-        $pngUrl =
-            $this->badgePngUrl();
-
-        if (
-            filled(
-                $pngUrl
-            )
-        ) {
-            return $pngUrl;
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Legacy / Master Fallback
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            blank(
-                $this->badge_path
-            )
-        ) {
-            return null;
-        }
-
-        $path =
-            ltrim(
-                (string) $this->badge_path,
-                '/'
-            );
-
-        /*
-        |--------------------------------------------------------------------------
-        | Absolute Legacy URL
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            str_starts_with(
-                $path,
-                'http://'
-            )
-            || str_starts_with(
-                $path,
-                'https://'
-            )
-        ) {
-            return $path;
-        }
-
-        /*
-        |--------------------------------------------------------------------------
-        | Already storage-prefixed
-        |--------------------------------------------------------------------------
-        */
-
-        if (
-            str_starts_with(
-                $path,
-                'storage/'
-            )
-        ) {
-            return asset(
-                $path
-            );
-        }
-
-        return asset(
-            'storage/'
-            . $path
-        );
+        return $this->badgePngUrl() ?? $this->badgeSvgUrl();
     }
 
     /*
@@ -1261,5 +1154,10 @@ class Attendee extends Model
                     $this->public_token,
             ]
         );
+    }
+
+    public function certificates(): HasMany
+    {
+        return $this->hasMany(EventCertificate::class);
     }
 }

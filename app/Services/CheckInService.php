@@ -477,7 +477,8 @@ class CheckInService
             );
         }
 
-        if (! $event->blocksUnpaidCheckIn()) {
+        if (! $event->paymentSetting?->block_check_in_if_unpaid
+            || app(RegistrationPricingService::class)->forAttendee($attendee)['amount'] === '0.00') {
             return [
                 'success' => true,
                 'status' => 'payment_not_required_for_check_in',

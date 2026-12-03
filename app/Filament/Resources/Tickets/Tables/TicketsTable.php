@@ -8,8 +8,10 @@ use App\Models\Event;
 use App\Models\Ticket;
 use App\Models\TicketType;
 use App\Services\Tickets\ManualTicketResendService;
+use App\Services\Tickets\TicketCheckInService;
 use Filament\Actions\Action;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Hidden;
 use Filament\Forms\Components\Select;
 use Filament\Notifications\Notification;
 use Filament\Tables\Columns\TextColumn;
@@ -17,6 +19,7 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Expression;
 use Illuminate\Support\Js;
 use RuntimeException;
 
@@ -50,6 +53,7 @@ class TicketsTable
                 TextColumn::make('holder_name')
                     ->label('Holder Name')
                     ->searchable()
+                    ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('order.buyer_phone')
@@ -80,6 +84,7 @@ class TicketsTable
                 TextColumn::make('order.order_number')
                     ->label('Order')
                     ->searchable()
+                    ->sortable()
                     ->copyable()
                     ->placeholder('—'),
 
@@ -111,12 +116,17 @@ class TicketsTable
                     ->label('Check-in')
                     ->state(fn (Ticket $record): string => $record->used_at ? 'Checked In' : 'Not Checked In')
                     ->badge()
+                    ->sortable(query: fn (Builder $query, string $direction): Builder => $query->orderBy(
+                        new Expression('CASE WHEN tickets.used_at IS NULL THEN 0 ELSE 1 END'),
+                        $direction,
+                    ))
                     ->color(fn (string $state): string => $state === 'Checked In' ? 'success' : 'gray'),
 
                 TextColumn::make('used_at')
                     ->label('Checked In At')
                     ->dateTime('d M Y, H:i')
                     ->placeholder('—')
+                    ->sortable()
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('issued_at')
@@ -128,6 +138,7 @@ class TicketsTable
             ->filters([
                 SelectFilter::make('event_id')
                     ->label('Event')
+                    ->multiple()
                     ->options(
                         Event::query()
                             ->accessibleBy(auth()->user())
@@ -139,16 +150,22 @@ class TicketsTable
 
                 SelectFilter::make('ticket_type_id')
                     ->label('Ticket Type')
-                    ->options(
-                        TicketType::query()
-                            ->whereHas('event', fn ($query) => $query->accessibleBy(auth()->user()))
-                            ->orderBy('name')
-                            ->pluck('name', 'id')
+                    ->multiple()
+                    ->options(fn (): array => TicketType::query()
+                        ->whereHas('event', fn ($query) => $query->accessibleBy(auth()->user()))
+                        ->with('event:id,name')
+                        ->orderBy('name')
+                        ->get(['id', 'event_id', 'name'])
+                        ->mapWithKeys(fn (TicketType $type): array => [
+                            $type->id => $type->name.' ('.$type->event->name.')',
+                        ])
+                        ->all(),
                     )
                     ->searchable()
                     ->preload(),
 
                 SelectFilter::make('status')
+                    ->multiple()
                     ->options([
                         Ticket::STATUS_ISSUED => 'Issued',
                         Ticket::STATUS_USED => 'Used',
@@ -258,6 +275,34 @@ class TicketsTable
                                 ->danger()
                                 ->send();
                         }
+                    }),
+
+                Action::make('undo_check_in')
+                    ->label('Mark Unused')
+                    ->icon('heroicon-o-arrow-uturn-left')
+                    ->authorize(fn (Ticket $record): bool => $record->event?->canResetTicketCheckInsBy(auth()->user()) ?? false)
+                    ->visible(fn (Ticket $record): bool => $record->status === Ticket::STATUS_USED)
+                    ->requiresConfirmation()
+                    ->modalHeading('Mark ticket as unused?')
+                    ->modalDescription('This ticket will be available to scan again.')
+                    ->schema([Hidden::make('check_in_id')->rules(['integer'])])
+                    ->fillForm(fn (Ticket $record): array => ['check_in_id' => $record->checkIns()->value('id')])
+                    ->action(function (Ticket $record, array $data, TicketCheckInService $service): void {
+                        $actor = auth()->user();
+                        abort_unless($record->event?->canResetTicketCheckInsBy($actor), 403);
+
+                        if (filled($data['check_in_id'] ?? null) && $service->undoCheckIn(
+                            $record->event_id,
+                            $record->id,
+                            $actor,
+                            expectedCheckInId: (int) $data['check_in_id'],
+                        )) {
+                            Notification::make()->title('Ticket marked unused')->success()->send();
+
+                            return;
+                        }
+
+                        Notification::make()->title('No matching check-in to undo')->warning()->send();
                     }),
 
                 Action::make('check_in_history')

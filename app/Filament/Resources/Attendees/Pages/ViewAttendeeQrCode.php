@@ -28,6 +28,7 @@ class ViewAttendeeQrCode extends Page
     public function mount(int|string $record): void
     {
         $this->record = $this->resolveRecord($record);
+        abort_unless(AttendeeResource::canViewQrCode($this->record) && app(\App\Services\RegistrationCommunicationEligibility::class)->allows($this->record), 403);
 
         /** @var Attendee $attendee */
         $attendee = $this->record->load([
@@ -43,8 +44,8 @@ class ViewAttendeeQrCode extends Page
         );
 
         $this->qrCodeUrl =
-            Storage::disk('public')->exists($qrPath)
-                ? Storage::disk('public')->url($qrPath)
+            \App\Services\BadgeStorage::exists($qrPath)
+                ? 'data:image/svg+xml;base64,'.base64_encode(\App\Services\BadgeStorage::diskFor($qrPath)->get($qrPath))
                 : '';
 
         $this->checkInUrl =
@@ -75,6 +76,7 @@ class ViewAttendeeQrCode extends Page
                 ->action(function (array $data) {
                     /** @var Attendee $attendee */
                     $attendee = $this->record;
+                    abort_unless(AttendeeResource::canViewQrCode($attendee) && app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee), 403);
 
                     $format = strtolower(
                         $data['format'] ?? 'png'

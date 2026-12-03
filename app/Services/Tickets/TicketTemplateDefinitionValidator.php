@@ -6,6 +6,10 @@ use Illuminate\Validation\ValidationException;
 
 final class TicketTemplateDefinitionValidator
 {
+    public const MAX_ELEMENTS = 100;
+
+    public const MAX_IMAGE_ELEMENTS = 12;
+
     private const SUPPORTED_ELEMENT_TYPES = [
         'text',
         'qr',
@@ -67,9 +71,12 @@ final class TicketTemplateDefinitionValidator
             );
         }
 
-        $this->rejectForbiddenKeys(
-            $definition
-        );
+        $encoded = json_encode($definition, 0, 32);
+        if ($encoded === false || strlen($encoded) > 262144) {
+            $this->fail('definition', 'Ticket definition is too large or deeply nested.');
+        }
+
+        $this->rejectForbiddenKeys($definition);
 
         if (
             ! array_key_exists('version', $definition)
@@ -91,6 +98,11 @@ final class TicketTemplateDefinitionValidator
             );
         }
 
+        if (count($definition['elements']) > self::MAX_ELEMENTS) {
+            $this->fail('elements', 'A ticket page may contain at most 100 elements.');
+        }
+
+        $imageCount = 0;
         $usedIds = [];
 
         foreach (
@@ -102,6 +114,11 @@ final class TicketTemplateDefinitionValidator
                     "elements.{$index}",
                     'Each ticket template element must be an object.'
                 );
+            }
+
+            if (in_array($element['type'] ?? null, ['image', 'logo', 'sponsor_logo'], true)
+                && ++$imageCount > self::MAX_IMAGE_ELEMENTS) {
+                $this->fail('elements', 'A ticket page may contain at most 12 image elements.');
             }
 
             $this->validateElement(
@@ -203,6 +220,31 @@ final class TicketTemplateDefinitionValidator
                     'Element rotation must be between -360 and 360 degrees.'
                 );
             }
+        }
+
+        // Allow intentional partial bleed for decorative elements, but never
+        // allow a completely invisible element or a clipped admission QR.
+        $x = (float) $element['x'];
+        $y = (float) $element['y'];
+        $width = (float) $element['width'];
+        $height = (float) $element['height'];
+        $angle = deg2rad((float) ($element['rotation'] ?? 0));
+        $halfWidth = (abs(cos($angle)) * $width + abs(sin($angle)) * $height) / 2;
+        $halfHeight = (abs(sin($angle)) * $width + abs(cos($angle)) * $height) / 2;
+        $centerX = $x + $width / 2;
+        $centerY = $y + $height / 2;
+        $left = $centerX - $halfWidth;
+        $right = $centerX + $halfWidth;
+        $top = $centerY - $halfHeight;
+        $bottom = $centerY + $halfHeight;
+
+        if ($right <= 0 || $bottom <= 0 || $left >= $canvasWidth || $top >= $canvasHeight) {
+            $this->fail("{$path}.position", 'Element must be visible on the ticket canvas.');
+        }
+
+        if ($type === 'qr' && ($left < -0.001 || $top < -0.001
+            || $right > $canvasWidth + 0.001 || $bottom > $canvasHeight + 0.001)) {
+            $this->fail("{$path}.position", 'The QR code must fit completely inside the ticket canvas.');
         }
 
         if (array_key_exists('zIndex', $element)) {

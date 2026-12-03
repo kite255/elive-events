@@ -19,7 +19,7 @@ class EventPayoutReviewService
      */
     public function review(EventPayoutRequest $request, User $reviewer, bool $approve, ?string $note = null): EventPayoutRequest
     {
-        if (! $reviewer->isSuperAdmin()) {
+        if ($reviewer->is_gate_staff || ! $reviewer->isSuperAdmin()) {
             throw ValidationException::withMessages(['review' => 'Only a platform administrator can review payouts.']);
         }
 
@@ -36,6 +36,10 @@ class EventPayoutReviewService
             }
 
             if ($approve) {
+                if ($locked->currency !== 'TZS') {
+                    throw ValidationException::withMessages(['currency' => 'Only TZS payouts are supported by this workflow.']);
+                }
+
                 if ((int) $locked->requested_by === (int) $reviewer->getKey()) {
                     throw ValidationException::withMessages(['review' => 'A requester cannot approve their own payout.']);
                 }
@@ -46,7 +50,8 @@ class EventPayoutReviewService
 
                 // An approval is a commitment only, never authorization to transfer.
                 // Hold the request's existing reservation against recorded net earnings.
-                $balance = app(EventPayoutService::class)->ticketBalance((int) $locked->event_id);
+                app(EventPayoutService::class)->assertTzsOnly((int) $locked->event_id);
+            $balance = app(EventPayoutService::class)->ticketBalance((int) $locked->event_id);
                 if ($balance['refund_exception_count'] > 0) {
                     throw ValidationException::withMessages(['review' => 'Refund exceptions must be reconciled before approval.']);
                 }
@@ -85,7 +90,7 @@ class EventPayoutReviewService
      */
     public function recordCompletedTransfer(EventPayoutRequest $request, User $reviewer, string $transferReference, string $method, string $date, string $amount, string $proofPath, ?string $note = null): EventPayoutRequest
     {
-        if (! $reviewer->isSuperAdmin() || trim($transferReference) === '') {
+        if ($reviewer->is_gate_staff || ! $reviewer->isSuperAdmin() || trim($transferReference) === '') {
             throw ValidationException::withMessages(['transfer' => 'Administrator and transfer reference required.']);
         }
 
@@ -107,6 +112,10 @@ class EventPayoutReviewService
                 throw ValidationException::withMessages(['transfer' => 'Payout must be approved before recording a transfer.']);
             }
 
+            if ($locked->currency !== 'TZS') {
+                throw ValidationException::withMessages(['currency' => 'Only TZS payouts are supported by this workflow.']);
+            }
+
             // Conditional approvals may be recorded before clearance; a paid status
             // requires verified settlements and absence of outstanding review items.
             $unverified = DB::table('event_finance_clearance_entries')
@@ -118,7 +127,8 @@ class EventPayoutReviewService
             if ($unverified) {
                 throw ValidationException::withMessages(['transfer' => 'Settlement or reversal evidence is still awaiting independent review.']);
             }
-            $balance = app(EventPayoutService::class)->ticketBalance((int) $locked->event_id);
+            app(EventPayoutService::class)->assertTzsOnly((int) $locked->event_id);
+                $balance = app(EventPayoutService::class)->ticketBalance((int) $locked->event_id);
             if ($balance['refund_exception_count'] > 0) {
                 throw ValidationException::withMessages(['transfer' => 'Refund exceptions must be reconciled before recording a transfer.']);
             }
@@ -168,6 +178,17 @@ class EventPayoutReviewService
         return DB::transaction(function () use ($request, $organizer): EventPayoutRequest {
             Event::query()->whereKey($request->event_id)->lockForUpdate()->firstOrFail();
             $locked = EventPayoutRequest::query()->whereKey($request->getKey())->lockForUpdate()->firstOrFail();
+
+            $event = $locked->event;
+            if ($organizer->is_gate_staff || ! $event || ! (
+                $organizer->isSuperAdmin()
+                || ($organizer->isTicketOrganizer()
+                    ? $organizer->assignedTicketingEvents()->where('events.id', $event->id)->exists()
+                    : ($organizer->canManageOrganization((int) $event->organization_id)
+                        || $organizer->assignedTicketingEvents()->where('events.id', $event->id)->exists()))
+            )) {
+                throw ValidationException::withMessages(['receipt' => 'You no longer have permission to confirm this payout.']);
+            }
 
             if ((int) $locked->requested_by !== (int) $organizer->getKey()) {
                 throw ValidationException::withMessages(['receipt' => 'Only the payout requester may confirm receipt.']);

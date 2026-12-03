@@ -43,36 +43,14 @@ class PaymentService
             );
         }
 
-        $settings = $event->paymentSetting;
-
-        if (
-            ! $settings
-            || ! $settings->payments_enabled
-        ) {
-            throw new RuntimeException(
-                'Online payments are not enabled for this event.'
-            );
-        }
-
-        $amount =
-            (float) $settings->registration_fee;
-
-        if ($amount <= 0) {
-            throw new RuntimeException(
-                'The event registration fee must be greater than zero.'
-            );
-        }
-
         return DB::transaction(
             function () use (
                 $attendee,
-                $event,
-                $settings,
-                $amount
+                $event
             ): Payment {
                 $locked = Attendee::query()->whereKey($attendee->id)->lockForUpdate()->firstOrFail();
 
-                if (! $locked->isApproved()) {
+                if ((int) $locked->event_id !== (int) $event->id || ! $locked->isApproved()) {
                     throw new RuntimeException('Registration is not eligible for payment.');
                 }
 
@@ -96,9 +74,17 @@ class PaymentService
                     return $existing;
                 }
 
+                $quote = app(\App\Services\RegistrationPricingService::class)->forAttendee($locked);
+                if ($quote['amount'] === '0.00') {
+                    throw new RuntimeException('No registration payment is required.');
+                }
+
                 $gateway = $this->defaultGatewayForOrganization((int) $event->organization_id);
 
-                return Payment::create([
+                $setting = $event->paymentSetting()->firstOrFail();
+                $snapshot = RegistrationFinancialSnapshot::calculate($quote['amount'], $quote['currency'], $setting);
+
+                $payment = new Payment([
                     'organization_id' =>
                         $event->organization_id,
 
@@ -119,15 +105,10 @@ class PaymentService
                             ->generate($event),
 
                     'amount' =>
-                        $amount,
+                        $quote['amount'],
 
                     'currency' =>
-                        strtoupper(
-                            (string) (
-                                $settings->currency
-                                ?: 'TZS'
-                            )
-                        ),
+                        $quote['currency'],
 
                     'status' =>
                         Payment::STATUS_PENDING,
@@ -139,6 +120,10 @@ class PaymentService
                     'initiated_at' =>
                         now(),
                 ]);
+                $payment->registration_financial_snapshot = $snapshot;
+                $payment->save();
+
+                return $payment;
             }
         );
     }

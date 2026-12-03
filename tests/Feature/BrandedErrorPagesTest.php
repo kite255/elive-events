@@ -23,6 +23,15 @@ class BrandedErrorPagesTest extends TestCase
         }
     }
 
+    public function test_browser_error_uses_the_configured_platform_logo(): void
+    {
+        config(['app.debug' => false, 'brand.logo' => 'branding/platform-test.png']);
+
+        $this->get('/_test/missing-branded-page')
+            ->assertNotFound()
+            ->assertSee('src="/branding/platform-test.png"', false);
+    }
+
     public function test_json_errors_remain_json(): void
     {
         config(['app.debug' => false]);

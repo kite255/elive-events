@@ -17,7 +17,7 @@ class EventMediaFormTest extends TestCase
         );
 
         $this->assertStringContainsString(
-            "Section::make('Event Media')",
+            "Section::make('Event branding')",
             $source
         );
 
@@ -62,7 +62,7 @@ class EventMediaFormTest extends TestCase
         );
 
         $this->assertStringContainsString(
-            "Section::make('Registration Branding')",
+            "Section::make('Registration colors')",
             $source
         );
     }

@@ -1,5 +1,7 @@
 @import '../../../../vendor/filament/filament/resources/css/theme.css';
 
+@import './ticket-scanner.css';
+
 @source '../../../../app/Filament/**/*';
 @source '../../../../resources/views/filament/**/*';
 
@@ -10,24 +12,21 @@
 */
 
 :root {
-    --elive-navy: #161943;
-    --elive-blue: #007AB2;
-    --elive-orange: #FF9800;
-    --elive-bg: #f5f8fc;
+    --elive-navy: var(--elive-brand-primary, #161943);
+    --elive-blue: var(--elive-brand-secondary, #007AB2);
+    --elive-orange: var(--elive-brand-accent, #FF9800);
+    --elive-bg: #F7F8FC;
     --elive-surface: #ffffff;
-    --elive-border: #e6ebf2;
+    --elive-border: #E6E8EF;
+    --elive-radius-card: .75rem;
+    --elive-radius-control: .5rem;
+    --elive-shadow-card: 0 1px 2px rgb(22 25 67 / 4%);
     --elive-muted: #64748b;
 }
 
-.fi-body,
-.fi-main {
-    background:
-        linear-gradient(
-            180deg,
-            #eef4fb 0%,
-            #f7f9fc 42%,
-            #f8fafc 100%
-        );
+:root:not(.dark) .fi-body,
+:root:not(.dark) .fi-main {
+    background: var(--elive-bg);
 }
 
 .fi-page {
@@ -38,10 +37,9 @@
 .fi-section,
 .fi-wi-stats-overview-stat,
 .fi-ta-ctn {
-    border-radius: 18px;
+    border-radius: var(--elive-radius-card);
     border: 1px solid var(--elive-border);
-    box-shadow:
-        0 8px 24px rgba(22, 25, 67, 0.05);
+    box-shadow: var(--elive-shadow-card);
 }
 
 .fi-sidebar {
@@ -49,7 +47,7 @@
 }
 
 .fi-sidebar-nav {
-    padding-inline: 0.75rem;
+    padding-inline: .625rem;
 }
 
 .fi-topbar nav {
@@ -57,29 +55,24 @@
 }
 
 .fi-sidebar-item-button {
-    border-radius: 12px;
+    border-radius: var(--elive-radius-card);
 }
 
 .fi-ta-header-cell {
-    font-weight: 700;
+    font-weight: 600;
 }
 
 .fi-input-wrp {
-    border-radius: 12px;
+    border-radius: var(--elive-radius-control);
 }
 
 .elive-dashboard-card {
     border: 1px solid var(--elive-border);
-    border-radius: 20px;
+    border-radius: var(--elive-radius-card);
     background: var(--elive-surface);
-    box-shadow:
-        0 10px 28px rgba(15, 23, 42, 0.07);
+    box-shadow: var(--elive-shadow-card);
 }
 
-.elive-dashboard-card:hover {
-    box-shadow:
-        0 16px 35px rgba(15, 23, 42, 0.10);
-}
 
 .elive-dashboard-muted {
     color: var(--elive-muted);
@@ -99,97 +92,1082 @@
 
 
 
-/* Stable dark sidebar: baseline wins over Filament light-theme link surfaces. */
-.fi-sidebar { background: #161943; border-right-color: #343958; }
-.fi-sidebar-nav { padding-inline: .75rem; }
-
-.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button,
-.fi-sidebar .fi-sidebar-item > a,
-.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button:visited {
-    background: #161943 !important;
-    background-image: none !important;
-    box-shadow: none !important;
-    color: #e7ecff !important;
-    border-radius: 12px;
-    transition: none !important;
-    animation: none !important;
+@media (max-width: 640px) {
+    .fi-page { max-width: 100%; }
+    .fi-wi-stats-overview-stat { border-radius: var(--elive-radius-card); }
 }
 
-.fi-sidebar .fi-sidebar-item .fi-sidebar-item-label,
-.fi-sidebar .fi-sidebar-item .fi-sidebar-item-icon,
-.fi-sidebar .fi-sidebar-group-label,
-.fi-sidebar .fi-sidebar-group-icon {
-    color: #e7ecff !important;
-    transition: none !important;
+/* Keep native Filament foregrounds and custom surfaces in the same mode. */
+.dark {
+    --elive-bg: #0f172a;
+    --elive-surface: #111827;
+    --elive-border: #334155;
+    --elive-muted: #cbd5e1;
+    --elive-shadow-card: none;
 }
 
-/* Hover, focused, and actually active links. */
-.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button:hover,
-.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button:focus-visible,
-.fi-sidebar .fi-sidebar-item.fi-active .fi-sidebar-item-button,
-.fi-sidebar .fi-sidebar-item.fi-sidebar-item-active .fi-sidebar-item-button,
-.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button[aria-current="page"],
-.fi-sidebar .fi-sidebar-item > a:hover,
-.fi-sidebar .fi-sidebar-item > a:focus-visible,
-.fi-sidebar .fi-sidebar-item.fi-active > a {
-    background: #303e74 !important;
-    background-image: none !important;
-    box-shadow: none !important;
-    color: #fff !important;
+.dark .fi-body,
+.dark .fi-main {
+    background: var(--elive-bg);
 }
 
-.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button:hover :is(span, svg),
-.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button:focus-visible :is(span, svg),
-.fi-sidebar .fi-sidebar-item.fi-active .fi-sidebar-item-button :is(span, svg),
-.fi-sidebar .fi-sidebar-item.fi-sidebar-item-active .fi-sidebar-item-button :is(span, svg),
-.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button[aria-current="page"] :is(span, svg),
-.fi-sidebar .fi-sidebar-item > a:hover :is(span, svg) {
-    color: #fff !important;
+.dark .elive-dashboard-navy { color: #e7ecff; }
+.dark .elive-dashboard-blue { color: #7dd3fc; }
+.dark .elive-dashboard-orange { color: #ffb74d; }
+
+/* Sidebar header needs a light logo surface: the original wordmark is navy. */
+.fi-sidebar-header .fi-logo {
+    background: #fff;
+    border-radius: 8px;
+    padding: 0.25rem 0.5rem;
+    box-sizing: content-box;
 }
 
-.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button::before,
-.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button::after {
-    background: transparent !important;
+/* Filament dashboard widgets occupy separate full-width rows so that the
+   stats widget does not squeeze its own inner grid into half a page. */
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-widgets > .fi-wi {
+    grid-column: 1 / -1;
+    min-width: 0;
 }
 
-.fi-sidebar .fi-sidebar-item.fi-active .fi-sidebar-item-label { font-weight: 700; }
-.fi-sidebar .fi-sidebar-item-button:focus-visible { outline: 2px solid #ff9800; outline-offset: 2px; }
-/* Group headings expand locally via Alpine; prevent a light flash during toggle. */
-.fi-sidebar .fi-sidebar-group-button {
-    background: transparent !important;
-    background-image: none !important;
-    color: #e7ecff !important;
-    border-radius: 12px;
-    box-shadow: none !important;
-    transition: none !important;
-    animation: none !important;
-}
-.fi-sidebar .fi-sidebar-group-button:is(:hover, :focus-visible) {
-    background: #303e74 !important;
-    color: #fff !important;
-}
-.fi-sidebar .fi-sidebar-group-button:is(:hover, :focus-visible) :is(span, svg) {
-    color: #fff !important;
-}
-.fi-sidebar .fi-sidebar-group-items,
-.fi-sidebar .fi-sidebar-group-items-ctn {
-    transition: none !important;
-    animation: none !important;
-}
-.fi-sidebar .fi-sidebar-item .fi-badge { background: #303e74 !important; color: #fff !important; border-color: #6e7bad !important; }
-
-.fi-wi-stats-overview-stat {
-    transition: box-shadow 180ms ease, transform 180ms ease;
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-wi-stats-overview-stats-ctn {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+    gap: 1rem;
 }
 
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-    .fi-wi-stats-overview-stat:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 12px 30px rgba(22, 25, 67, 0.09);
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-wi-stats-overview-stat {
+    min-width: 0;
+    padding: 1rem;
+}
+
+/* Compact dashboard layout based on the approved eLive dashboard reference. */
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-wi-stats-overview-stats-ctn {
+    gap: 0.75rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
+
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-wi-stats-overview-stat {
+    border-radius: var(--elive-radius-card);
+    box-shadow: none;
+    padding: 0.875rem;
+    min-width: 0;
+}
+
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-wi-stats-overview-stat:hover {
+    transform: none;
+    box-shadow: none;
+}
+
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-wi-stats-overview-stat-label {
+    font-size: 0.875rem;
+}
+
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-wi-stats-overview-stat-value {
+    font-size: 1.625rem;
+    line-height: 1.25;
+}
+
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-section {
+    border-radius: var(--elive-radius-card);
+    box-shadow: none;
+}
+
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-wi {
+    min-width: 0;
+}
+
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-widgets {
+    gap: 1rem;
+}
+
+/* Approved operations overview: compact, container-responsive cards. */
+.elive-operations-overview {
+    container-type: inline-size;
+}
+
+.elive-overview-intro {
+    margin-block: 0 0.75rem;
+    color: var(--elive-muted);
+    font-size: 0.875rem;
+}
+
+.elive-overview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+    gap: 0.625rem;
+}
+
+.elive-overview-stat {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.375rem;
+    min-width: 0;
+    min-height: 6rem;
+    padding: 0.75rem;
+    border: 1px solid var(--elive-border);
+    border-radius: 0.625rem;
+    background: var(--elive-surface);
+}
+
+.elive-overview-icon,
+.elive-quick-action-icon {
+    width: 1.125rem;
+    height: 1.125rem;
+    flex-shrink: 0;
+    color: var(--elive-blue);
+}
+
+.elive-overview-label {
+    font-size: 0.8125rem;
+    color: var(--elive-muted);
+}
+
+.elive-overview-value {
+    margin-top: auto;
+    font-size: 1.375rem;
+    line-height: 1.25;
+    font-weight: 700;
+    color: var(--elive-navy);
+    overflow-wrap: anywhere;
+}
+
+.elive-quick-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+}
+
+.elive-quick-action {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+    min-height: 2.25rem;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--elive-border);
+    border-radius: 0.5rem;
+    background: var(--elive-surface);
+    color: var(--elive-navy);
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.elive-quick-action:hover {
+    border-color: var(--elive-blue);
+}
+
+.elive-quick-action:focus-visible {
+    outline: 2px solid var(--elive-blue);
+    outline-offset: 2px;
+}
+
+.dark .elive-overview-value,
+.dark .elive-quick-action {
+    color: #f1f5f9;
+}
+
+.dark .elive-overview-icon,
+.dark .elive-quick-action-icon {
+    color: #7dd3fc;
+}
+
+@media (max-width: 900px) {
+    .elive-quick-actions-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
+@media (max-width: 480px) {
+    .elive-quick-actions-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Compact global dashboard only: preserve normal page scrolling and mobile reflow. */
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-widgets {
+    gap: 0.625rem;
+}
+
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-overview-stat {
+    min-height: 5rem;
+    padding: 0.625rem;
+    gap: 0.25rem;
+}
+
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-overview-grid {
+    gap: 0.5rem;
+}
+
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-quick-action {
+    min-height: 2.25rem;
+    padding-block: 0.375rem;
+}
+
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-section {
+    border-radius: 10px;
+}
+
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-section-header,
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-section-content {
+    padding: 0.75rem;
+}
+
+@media (min-width: 1024px) {
+    :is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-widgets > .fi-wi:has(.elive-dashboard-compact-panel) {
+        grid-column: span 1 / span 1;
+    }
+}
+
+/* Compact dashboard: content-sized rows rather than nested statistic cards. */
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-sales-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: .75rem;
+}
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-sales-row > div {
+    display: flex;
+    flex-direction: column;
+    gap: .2rem;
+    min-width: 0;
+}
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-sales-row strong {
+    font-size: 1.25rem;
+    line-height: 1.3;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-sales-summary {
+    display: grid;
+    gap: .5rem;
+}
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-upcoming-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: .75rem;
+    padding-block: .5rem;
+    font-size: .875rem;
+}
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-upcoming-row + .elive-upcoming-row {
+    border-top: 1px solid var(--elive-border);
+}
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-upcoming-name {
+    font-weight: 500;
+    color: var(--elive-blue);
+    overflow-wrap: anywhere;
+}
+.dark :is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-upcoming-name {
+    color: #7dd3fc;
+}
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-upcoming-date,
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-upcoming-status {
+    color: var(--elive-muted);
+    font-size: .8125rem;
+}
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-quick-actions-compact {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+}
 @media (max-width: 640px) {
-    .fi-page { max-width: 100%; }
-    .fi-wi-stats-overview-stat { border-radius: 14px; }
+    :is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-sales-row {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    :is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-upcoming-row {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    :is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-upcoming-name {
+        grid-column: 1 / -1;
+    }
+}
+
+/* Shared admin button geometry; native Filament semantic colors and states remain intact. */
+.fi-btn {
+    border-radius: .5rem;
+    font-weight: 500;
+}
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-dashboard-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .5rem;
+}
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-dashboard-select {
+    flex: 1 1 12rem;
+    min-width: 0;
+}
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) :is(.elive-dashboard-primary, .elive-dashboard-secondary) {
+    min-height: 2.375rem;
+    padding-block: .375rem;
+    font-size: .875rem;
+    border-radius: .5rem;
+    box-shadow: none;
+}
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-dashboard-secondary {
+    justify-content: center;
+    width: 100%;
+    min-width: 0;
+    white-space: normal;
+}
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-dashboard-secondary .fi-icon {
+    color: var(--elive-blue);
+    width: 1.125rem;
+    height: 1.125rem;
+}
+.dark :is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-dashboard-secondary .fi-icon {
+    color: #7dd3fc;
+}
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-quick-actions-compact {
+    gap: .5rem;
+}
+@media (min-width: 1024px) {
+    :is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-quick-actions-compact {
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+    }
+}
+@media (max-width: 640px) {
+    :is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-quick-actions-compact {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    :is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-dashboard-toolbar > label {
+        flex-basis: 100%;
+    }
+}
+@media (max-width: 340px) {
+    :is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-quick-actions-compact {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Explicit widget hooks do not depend on the framework-generated page class. */
+.elive-dashboard-toolbar {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .5rem;
+}
+.elive-dashboard-select { flex: 1 1 12rem; min-width: 0; }
+.elive-dashboard-primary.fi-btn {
+    background-color: var(--elive-navy);
+    color: #fff;
+    border: 1px solid var(--elive-navy);
+    box-shadow: none;
+}
+.elive-dashboard-primary.fi-btn:hover { background-color: #303e74; }
+.elive-dashboard-primary.fi-btn .fi-icon { color: #fff; }
+.elive-dashboard-primary.fi-btn:focus-visible {
+    outline: 2px solid var(--elive-blue);
+    outline-offset: 2px;
+}
+.elive-operations-overview .elive-overview-stat {
+    min-height: 0;
+    padding: .625rem .75rem;
+    gap: .25rem;
+}
+.elive-overview-value { margin-top: .125rem; }
+.elive-sales-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-bottom: .5rem;
+}
+.elive-sales-heading .fi-input-wrp { border-radius: .5rem; }
+.elive-sales-panel {
+    background: var(--elive-surface);
+    border: 1px solid var(--elive-border);
+    border-radius: .625rem;
+    padding: .75rem;
+}
+.elive-sales-panel h2 { font-weight: 600; font-size: .9375rem; }
+@media (max-width: 640px) {
+    .elive-dashboard-toolbar > label { flex-basis: 100%; }
+}
+
+/* Local event workspace navigation: no changes to global panel navigation. */
+.elive-workspace-layout { display: grid; grid-template-columns: 12rem minmax(0, 1fr); gap: .75rem; align-items: start; }
+.elive-workspace-nav { display: grid; gap: .125rem; background: var(--elive-navy); color: #e7ecff; padding: .625rem; border-radius: .625rem; }
+.elive-workspace-type { font-size: .875rem; font-weight: 600; padding: .375rem .5rem; overflow-wrap: anywhere; }
+.elive-workspace-group { font-size: .6875rem; color: #b5bed7; padding: .625rem .5rem .125rem; }
+.elive-workspace-link { display: flex; align-items: center; gap: .5rem; color: #e7ecff; padding: .5rem; border-radius: .375rem; font-size: .875rem; }
+.elive-workspace-link .fi-icon { width: 1rem; height: 1rem; flex-shrink: 0; }
+.elive-workspace-link:is(:hover, :focus-visible), .elive-workspace-active { background: #303e74; color: #fff; }
+.elive-workspace-link:focus-visible { outline: 2px solid var(--elive-orange); outline-offset: 1px; }
+.elive-workspace-back { margin-top: .5rem; border-top: 1px solid #343958; }
+.elive-workspace-content { display: grid; gap: .75rem; min-width: 0; }
+@media (max-width: 900px) {
+    .elive-workspace-layout { grid-template-columns: minmax(0, 1fr); }
+    .elive-workspace-nav { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+    .elive-workspace-type, .elive-workspace-group { grid-column: 1 / -1; }
+}
+
+/* Shared shell: preserve native Filament navigation, dialogs and form states. */
+.fi-header-heading { font-weight: 700; letter-spacing: -.02em; }
+.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button,
+.fi-sidebar .fi-sidebar-group-button { border-radius: var(--elive-radius-control); }
+.fi-topbar nav { box-shadow: none; }
+.fi-btn { border-radius: var(--elive-radius-control); }
+.fi-page :is(.fi-section-header, .fi-section-content) { min-width: 0; }
+
+.fi-topbar nav { background: var(--elive-surface); border-bottom-color: var(--elive-border); }
+.fi-topbar .fi-icon-btn:focus-visible { outline: 2px solid var(--elive-blue); outline-offset: 2px; }
+
+/* Dashboard composition: scoped to the existing dashboard widget hooks. */
+.elive-dashboard-welcome {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 1rem;
+    padding: 1rem;
+    border-radius: var(--elive-radius-card);
+    background: var(--elive-surface);
+    border: 1px solid var(--elive-border);
+    color: var(--elive-navy);
+}
+.elive-dashboard-welcome-copy { min-width: 0; }
+.elive-dashboard-welcome-copy h2 { font-size: 1.5rem; line-height: 1.25; font-weight: 700; margin-block: .25rem; }
+.elive-dashboard-welcome-copy p { color: var(--elive-muted); font-size: .875rem; }
+.elive-dashboard-welcome-copy .elive-dashboard-eyebrow { color: var(--elive-blue); font-size: .75rem; font-weight: 600; }
+.elive-dashboard-welcome .elive-dashboard-toolbar { align-items: end; }
+.elive-dashboard-welcome .elive-dashboard-toolbar > label { flex-basis: 100%; color: var(--elive-muted); }
+.elive-dashboard-welcome .elive-dashboard-primary.fi-btn { background: var(--elive-blue); border-color: var(--elive-blue); }
+.elive-dashboard-welcome .elive-dashboard-primary.fi-btn:hover { background: #00628f; }
+.elive-dashboard-section-title { font-size: 1rem; font-weight: 600; margin-block: .5rem .75rem; }
+.elive-operations-overview .elive-overview-stat {
+    padding: 1rem;
+    gap: .5rem;
+    min-height: 6rem;
+    border-radius: var(--elive-radius-card);
+    box-shadow: var(--elive-shadow-card);
+}
+.elive-dashboard-stat-icon, .elive-dashboard-event-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 2.25rem;
+    height: 2.25rem;
+    border-radius: .625rem;
+    color: var(--elive-blue);
+    background: #eaf5fb;
+}
+.dark :is(.elive-dashboard-stat-icon, .elive-dashboard-event-icon) { background: #19354b; color: #7dd3fc; }
+.elive-operations-overview .elive-overview-value { font-size: 1.625rem; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.elive-dashboard-revenue-panel { padding: 1rem; height: 100%; }
+.elive-dashboard-panel-description { color: var(--elive-muted); font-size: .8125rem; margin-top: .25rem; }
+.elive-dashboard-currency-row { padding: .75rem 0; border-bottom: 1px solid var(--elive-border); }
+.elive-dashboard-event-details { min-width: 0; display: grid; gap: .25rem; }
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-dashboard-upcoming-panel .elive-upcoming-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    padding-block: .875rem;
+}
+:is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-dashboard-upcoming-panel .elive-upcoming-name { grid-column: auto; }
+@media (min-width: 1024px) {
+    :is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .fi-widgets:not(:has(.elive-dashboard-revenue-panel)) > .fi-wi:has(.elive-dashboard-upcoming-panel) { grid-column: 1 / -1; }
+}
+@media (max-width: 900px) {
+    .elive-dashboard-welcome { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+}
+@media (max-width: 480px) {
+    .elive-dashboard-welcome { padding: 1rem; }
+    .elive-dashboard-welcome .elive-dashboard-primary { width: 100%; }
+    :is(.fi-dashboard-page, .fi-page:has(.elive-operations-overview), .fi-page:has(.elive-dashboard-toolbar)) .elive-dashboard-upcoming-panel .elive-upcoming-row { grid-template-columns: auto minmax(0, 1fr); }
+    .elive-dashboard-upcoming-panel .elive-upcoming-status { grid-column: 2; }
+}
+
+.dark .elive-dashboard-welcome { color: #f1f5f9; }
+.dark .elive-dashboard-welcome-copy .elive-dashboard-eyebrow { color: #7dd3fc; }
+:root:not(.dark) .fi-main:has(.elive-dashboard-welcome) { background: #fff; }
+.fi-page:has(.elive-dashboard-welcome) { max-width: none; }
+.fi-page:has(.elive-dashboard-welcome) .fi-widgets > .fi-wi { min-width: 0; }
+.fi-page:has(.elive-dashboard-welcome) .elive-sales-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.fi-page:has(.elive-dashboard-welcome) .elive-sales-row > div:first-child { grid-column: 1 / -1; }
+.fi-page:has(.elive-dashboard-welcome) .elive-sales-row > div:first-child strong { font-size: 1.625rem; font-variant-numeric: tabular-nums; }
+.fi-page:has(.elive-dashboard-welcome) .elive-dashboard-upcoming-panel .fi-section { height: 100%; }
+.fi-page:has(.elive-dashboard-welcome) .elive-quick-actions-compact { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+
+/* Unified global sidebar: white in light mode, navy in dark mode. */
+.fi-sidebar {
+    --elive-nav-bg: #fff;
+    --elive-nav-text: #334155;
+    --elive-nav-muted: #475569;
+    --elive-nav-hover: #f1f5f9;
+    --elive-nav-border: #e6e8ef;
+    --elive-nav-active: var(--elive-blue);
+    background: var(--elive-nav-bg) !important;
+    border-right-color: var(--elive-nav-border);
+}
+.dark .fi-sidebar {
+    --elive-nav-bg: var(--elive-navy);
+    --elive-nav-text: #e7ecff;
+    --elive-nav-muted: #b5bed7;
+    --elive-nav-hover: #303e74;
+    --elive-nav-border: #343958;
+}
+.fi-sidebar-header { border-bottom: 1px solid var(--elive-nav-border); background: var(--elive-nav-bg); }
+.fi-sidebar-nav { scrollbar-width: thin; scrollbar-color: var(--elive-nav-border) var(--elive-nav-bg); }
+.fi-sidebar-nav-groups { gap: .5rem; }
+.fi-sidebar .fi-sidebar-group-items { gap: .125rem; }
+.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button,
+.fi-sidebar .fi-sidebar-item > a,
+.fi-sidebar .fi-sidebar-group-button {
+    background: transparent !important;
+    color: var(--elive-nav-text) !important;
+    box-shadow: none !important;
+    border-radius: var(--elive-radius-control);
+    min-height: 2.25rem;
+    padding-block: .375rem;
+    gap: .5rem;
+}
+.fi-sidebar .fi-sidebar-item-label {
+    font-size: .875rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+.fi-sidebar .fi-sidebar-item-label,
+.fi-sidebar .fi-sidebar-item-icon { color: inherit !important; }
+.fi-sidebar .fi-sidebar-group-label,
+.fi-sidebar .fi-sidebar-group-icon { color: var(--elive-nav-muted) !important; }
+.fi-sidebar .fi-sidebar-group-label { font-size: .75rem; font-weight: 600; }
+.fi-sidebar .fi-sidebar-group-button { min-height: 2rem; padding-block: .25rem; }
+.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button:is(:hover, :focus-visible),
+.fi-sidebar .fi-sidebar-item > a:is(:hover, :focus-visible),
+.fi-sidebar .fi-sidebar-group-button:is(:hover, :focus-visible) {
+    background: var(--elive-nav-hover) !important;
+}
+.fi-sidebar .fi-sidebar-item.fi-active .fi-sidebar-item-button,
+.fi-sidebar .fi-sidebar-item.fi-active > a,
+.fi-sidebar .fi-sidebar-item.fi-sidebar-item-active .fi-sidebar-item-button,
+.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button[aria-current="page"] {
+    background: var(--elive-nav-active) !important;
+    color: #fff !important;
+    font-weight: 600;
+}
+.fi-sidebar :is(.fi-sidebar-item-button, .fi-sidebar-group-button):focus-visible {
+    outline: 2px solid var(--elive-blue);
+    outline-offset: 2px;
+}
+.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button::before,
+.fi-sidebar .fi-sidebar-item .fi-sidebar-item-button::after { background: transparent !important; }
+@media (max-width: 640px) {
+    .fi-sidebar .fi-sidebar-item .fi-sidebar-item-button,
+    .fi-sidebar .fi-sidebar-group-button { min-height: 2.75rem; }
+}
+
+/* Events listing only; allow long names to grow naturally. */
+.fi-btn.elive-create-event-button:not(:disabled) { background: var(--elive-blue); color: #fff; }
+.fi-btn.elive-create-event-button:not(:disabled):hover { background: #00638f; }
+.fi-btn.elive-create-event-button .fi-icon { color: #fff; }
+.fi-ta-row:has(.elive-event-name-cell) .fi-ta-cell { padding-block: 0; }
+.fi-ta-row:has(.elive-event-name-cell) .fi-ta-text { padding-block: .5rem; }
+.fi-ta-row:has(.elive-event-name-cell) .fi-ta-text-item .fi-badge { font-size: .75rem; line-height: 1.25; }
+.elive-event-name-cell { min-width: min(18rem, 45vw); }
+.fi-ta-ctn:has(.elive-event-name-cell) .fi-ta-header-toolbar { gap: .5rem; padding-block: .625rem; }
+:root:not(.dark) .fi-page:has(.elive-create-event-button) .fi-ta-ctn { background: #fff; }
+
+/* Events list: use the available canvas without changing other resources. */
+.fi-page:has(.elive-create-event-button) { max-width: none; }
+:root:not(.dark) .fi-main:has(.elive-create-event-button) { background: #fff; }
+@media (min-width: 768px) {
+    .fi-page:has(.elive-create-event-button) .fi-ta-search-field { width: min(19rem, 100%); }
+}
+
+/* Native Events toolbar, scoped by its count hook (including empty tables). */
+.elive-events-toolbar-count { font-size: .875rem; font-weight: 600; white-space: nowrap; }
+.fi-ta-header-toolbar:has(.elive-events-toolbar-count) { gap: .75rem; align-items: center; flex-wrap: wrap; }
+@media (min-width: 768px) {
+    .fi-ta-header-toolbar:has(.elive-events-toolbar-count) .fi-ta-search-field { width: 19rem; max-width: 100%; }
+}
+
+/* Global navigation section dividers; native group disclosure remains intact. */
+.fi-sidebar-group[data-elive-section]::before { display: none; }
+.fi-sidebar-group[data-elive-section="Event Operations"]:not([data-elive-section="Event Operations"] ~ [data-elive-section="Event Operations"])::before,
+.fi-sidebar-group[data-elive-section="Business"]:not([data-elive-section="Business"] ~ [data-elive-section="Business"])::before,
+.fi-sidebar-group[data-elive-section="System"]:not([data-elive-section="System"] ~ [data-elive-section="System"])::before {
+    content: attr(data-elive-section);
+    display: block;
+    padding: .75rem .5rem .25rem;
+    margin-top: .375rem;
+    border-top: 1px solid var(--elive-nav-border);
+    color: var(--elive-nav-muted);
+    font-size: .6875rem;
+    font-weight: 600;
+    letter-spacing: .035em;
+    text-transform: uppercase;
+}
+/* Do not show section captions when the sidebar is collapsed. */
+.fi-sidebar:not(.fi-sidebar-open) .fi-sidebar-group[data-elive-section]:has(.fi-sidebar-group-dropdown-trigger-btn:not([style*="display: none"]))::before { display: none; }
+/* Actual Filament v5 sidebar markup uses the -btn suffix. */
+.fi-sidebar .fi-sidebar-group-btn { min-height: 2rem; padding-block: .25rem; }
+.fi-sidebar .fi-sidebar-item-btn { min-height: 2.25rem; padding-block: .375rem; }
+.fi-sidebar .fi-sidebar-group-btn .fi-icon { color: var(--elive-nav-muted); }
+.fi-sidebar .fi-sidebar-item.fi-active > .fi-sidebar-item-btn { background: var(--elive-nav-active) !important; color: #fff !important; }
+@media (max-width: 640px) {
+    .fi-sidebar .fi-sidebar-group-btn, .fi-sidebar .fi-sidebar-item-btn { min-height: 2.75rem; }
+}
+
+/* Organizations listing: consistent with the compact Events listing. */
+.fi-btn.elive-create-organization-button:not(:disabled) { background: var(--elive-blue); color: #fff; }
+.fi-btn.elive-create-organization-button:not(:disabled):hover { background: #00638f; }
+.fi-btn.elive-create-organization-button .fi-icon { color: #fff; }
+:root:not(.dark) .fi-main:has(.elive-organizations-toolbar-count) { background: #fff; }
+.fi-page:has(.elive-organizations-toolbar-count) { max-width: none; }
+:root:not(.dark) .fi-ta-ctn:has(.elive-organizations-toolbar-count) { background: #fff; }
+.elive-organizations-toolbar-count { font-size: .875rem; font-weight: 600; white-space: nowrap; }
+.fi-ta-header-toolbar:has(.elive-organizations-toolbar-count) { gap: .75rem; align-items: center; flex-wrap: wrap; padding-block: .625rem; }
+.fi-ta-row:has(.elive-organization-name-cell) .fi-ta-cell { padding-block: 0; }
+.fi-ta-row:has(.elive-organization-name-cell) .fi-ta-text { padding-block: .625rem; }
+.elive-organization-name-cell { min-width: min(18rem, 45vw); }
+@media (min-width: 768px) {
+    .fi-ta-header-toolbar:has(.elive-organizations-toolbar-count) .fi-ta-search-field { width: 19rem; max-width: 100%; }
+}
+
+/* Dashboard native schema grid owns widget spans; style content only. */
+.elive-dashboard-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: .5rem;
+    min-height: 9rem;
+    padding: 1rem;
+}
+.elive-dashboard-empty strong { font-size: .875rem; font-weight: 600; }
+.elive-dashboard-empty p { color: var(--elive-muted); font-size: .8125rem; }
+.elive-dashboard-empty .elive-dashboard-event-icon { border-radius: 50%; width: 2.75rem; height: 2.75rem; }
+.fi-btn.elive-dashboard-secondary { border: 1px solid var(--elive-border); background: var(--elive-surface); box-shadow: none; min-height: 2.75rem; }
+.fi-btn.elive-dashboard-secondary:hover { border-color: var(--elive-blue); }
+.fi-btn.elive-dashboard-secondary:focus-visible { outline: 2px solid var(--elive-blue); outline-offset: 2px; }
+.elive-dashboard-upcoming-panel { height: 100%; }
+
+/* Event workspace overview: scoped to the overview page, not module forms. */
+:root:not(.dark) .fi-main:has(.elive-workspace-overview) { background: #fff; }
+.elive-workspace-overview { gap: 1rem; }
+.elive-workspace-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; padding: 1rem; background: var(--elive-surface); border: 1px solid var(--elive-border); border-radius: var(--elive-radius-card); }
+.elive-workspace-summary-copy { display: grid; gap: .625rem; min-width: 0; }
+.elive-workspace-status, .elive-workspace-meta { display: flex; align-items: center; flex-wrap: wrap; gap: .75rem; font-size: .875rem; }
+.elive-workspace-status { font-weight: 600; }
+.elive-workspace-meta { color: var(--elive-muted); }
+.elive-workspace-meta > span { display: inline-flex; align-items: center; gap: .375rem; min-width: 0; overflow-wrap: anywhere; }
+.elive-workspace-meta .fi-icon { width: 1rem; height: 1rem; flex-shrink: 0; }
+.fi-btn.elive-workspace-settings-button { background: var(--elive-blue); color: #fff; }
+.fi-btn.elive-workspace-settings-button:hover { background: #00638f; }
+.fi-btn.elive-workspace-settings-button .fi-icon { color: #fff; }
+.elive-workspace-overview .elive-overview-stat { min-height: 6rem; gap: .375rem; padding: .875rem; }
+.elive-workspace-shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .75rem; }
+.elive-workspace-shortcut { display: flex; align-items: center; gap: .75rem; min-width: 0; border: 1px solid var(--elive-border); border-radius: var(--elive-radius-card); padding: .875rem; background: var(--elive-surface); color: inherit; text-decoration: none; }
+.elive-workspace-shortcut:hover { border-color: var(--elive-blue); }
+.elive-workspace-shortcut:focus-visible { outline: 2px solid var(--elive-blue); outline-offset: 2px; }
+.elive-workspace-shortcut-copy { display: grid; gap: .25rem; flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.elive-workspace-shortcut-copy strong { font-size: .875rem; font-weight: 600; }
+.elive-workspace-shortcut-copy > span { color: var(--elive-muted); font-size: .8125rem; }
+.elive-workspace-shortcut-arrow { width: 1rem; height: 1rem; color: var(--elive-muted); flex-shrink: 0; }
+@media (max-width: 640px) { .elive-workspace-summary { align-items: stretch; } .elive-workspace-summary-copy { width: 100%; } .elive-workspace-overview .elive-overview-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Guided event creation: retain native wizard validation and navigation. */
+:root:not(.dark) .fi-main:has(.elive-event-creation-wizard) { background: #fff; }
+.elive-event-creation-wizard .fi-sc-wizard-header-step:is(.fi-active, .fi-completed) .fi-sc-wizard-header-step-icon-ctn { background: var(--elive-blue); border-color: var(--elive-blue); color: #fff; }
+.elive-event-creation-wizard .fi-sc-wizard-header-step:is(.fi-active, .fi-completed) .fi-sc-wizard-header-step-icon-ctn .fi-icon { color: #fff; }
+.elive-event-creation-wizard .fi-sc-wizard-header-step.fi-active .fi-sc-wizard-header-step-label { color: var(--elive-blue); }
+.dark .elive-event-creation-wizard .fi-sc-wizard-header-step.fi-active .fi-sc-wizard-header-step-label { color: #7dd3fc; }
+.elive-event-creation-wizard .fi-sc-wizard-footer .fi-btn:is(.fi-color-info):not(:disabled):not([aria-disabled="true"]) { background: var(--elive-blue); color: #fff; }
+.elive-event-creation-wizard .fi-sc-wizard-footer .fi-btn.fi-color-info:not(:disabled):hover { background: #00638f; }
+.elive-event-creation-wizard .fi-sc-wizard-footer .fi-btn.fi-color-info .fi-icon { color: #fff; }
+.elive-event-creation-wizard .fi-sc-wizard-footer .fi-btn:focus-visible { outline: 2px solid var(--elive-blue); outline-offset: 2px; }
+.elive-event-creation-wizard .fi-section { box-shadow: none; }
+@media (min-width: 768px) { .elive-event-creation-wizard .fi-sc-wizard-header-step-description { font-size: .8125rem; } }
+
+/* Final guided creation refinements, scoped to the create wizard. */
+.elive-event-creation-wizard .fi-sc-wizard-header-step:is(.fi-active, .fi-completed) .fi-sc-wizard-header-step-number { color: #fff; }
+.elive-event-creation-wizard .elive-event-type-field { width: 100%; max-width: 30rem; }
+.elive-event-creation-wizard .elive-event-profile-info { padding: .875rem 1rem; border-radius: .5rem; border: 1px solid #cce5f3; background: #f0f7fc; }
+.dark .elive-event-creation-wizard .elive-event-profile-info { background: #19354b; border-color: #34536a; }
+.elive-event-creation-wizard .fi-section-header { padding-block: .875rem; }
+.elive-event-creation-wizard .fi-sc-wizard-footer { gap: .75rem; }
+
+/* Native Filament radio choices styled as accessible admission cards. */
+.elive-event-creation-wizard .elive-admission-options { display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; gap: .75rem; align-items: stretch; }
+@media (min-width: 768px) { .elive-event-creation-wizard .elive-admission-options { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label { display: flex; align-items: flex-start; gap: .75rem; padding: 1rem; border: 1px solid #dce2e9; border-radius: .625rem; cursor: pointer; min-height: 5rem; box-sizing: border-box; }
+.elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label:has(input:checked) { border-color: var(--elive-blue); background: #f0f8fc; box-shadow: inset 0 0 0 1px var(--elive-blue); }
+.elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label:focus-within { outline: 2px solid var(--elive-blue); outline-offset: 2px; }
+.elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label-description { margin-top: .25rem; }
+.elive-event-creation-wizard .fi-radio-input:checked { background-color: var(--elive-blue); border-color: var(--elive-blue); }
+.elive-event-creation-wizard .fi-input-wrp:focus-within { --tw-ring-color: var(--elive-blue); }
+.elive-event-creation-wizard .fi-fo-toggle.fi-toggle-on { background-color: var(--elive-blue); }
+.dark .elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label { border-color: #475569; }
+.dark .elive-event-creation-wizard .elive-admission-options .fi-fo-radio-label:has(input:checked) { background: #19354b; border-color: #38bdf8; }
+
+.elive-event-creation-wizard .elive-admission-summary { padding: .75rem 1rem; border: 1px solid #dce2e9; border-radius: .5rem; background: #f8fafc; }
+.dark .elive-event-creation-wizard .elive-admission-summary { background: #1e293b; border-color: #475569; }
+
+
+/* Shared eLive solid action colors. Keep outlined, neutral and semantic actions native. */
+.fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-btn-outlined):not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--elive-navy);
+    color: #fff;
+}
+.fi-btn.fi-color-info:not(.fi-outlined):not(.fi-btn-outlined):not(:disabled):not([aria-disabled="true"]) {
+    background-color: var(--elive-blue);
+    color: #fff;
+}
+.fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-btn-outlined):not(:disabled):not([aria-disabled="true"]):hover {
+    background-color: #303e74;
+}
+.fi-btn.fi-color-info:not(.fi-outlined):not(.fi-btn-outlined):not(:disabled):not([aria-disabled="true"]):hover {
+    background-color: #00638f;
+}
+.fi-btn:is(.fi-color-primary, .fi-color-info):not(.fi-outlined):not(.fi-btn-outlined):not(:disabled):not([aria-disabled="true"]) .fi-icon {
+    color: #fff;
+}
+.fi-btn:is(.fi-color-primary, .fi-color-info):focus-visible {
+    outline: 2px solid var(--elive-blue);
+    outline-offset: 2px;
+}
+.dark .fi-btn.fi-color-primary:not(.fi-outlined):not(.fi-btn-outlined):not(:disabled):not([aria-disabled="true"]) {
+    border: 1px solid #596080;
+}
+
+
+/* Shared administration module layout. Keep native controls, table overflow,
+   validation, semantic action colors and specialized designers intact. */
+.fi-page > .fi-header,
+.fi-page .fi-header {
+    gap: .75rem;
+}
+.fi-page .fi-header-heading {
+    font-size: clamp(1.375rem, 1.1rem + .6vw, 1.75rem);
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+}
+.fi-page .fi-header-subheading {
+    font-size: .875rem;
+    line-height: 1.5;
+    margin-top: .375rem;
+    color: var(--elive-muted);
+    overflow-wrap: anywhere;
+}
+.fi-page .fi-header-actions-ctn {
+    min-width: 0;
+    max-width: 100%;
+    flex-wrap: wrap;
+}
+.fi-page .fi-ta-ctn {
+    min-width: 0;
+    background: var(--elive-surface);
+    border-color: var(--elive-border);
+}
+.fi-page .fi-ta-header-toolbar {
+    gap: .625rem;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-block: .75rem;
+}
+.fi-page .fi-ta-search-field {
+    min-width: 0;
+    max-width: 100%;
+}
+.fi-page .fi-ta-header-cell {
+    font-size: .8125rem;
+}
+.fi-page .fi-section-header {
+    padding-block: .875rem;
+}
+.fi-page .fi-section-header-heading {
+    font-size: 1rem;
+    line-height: 1.4;
+    font-weight: 600;
+}
+.fi-page .fi-modal-window {
+    border-radius: var(--elive-radius-card);
+}
+.fi-page .fi-ta-empty-state {
+    padding-block: 2rem;
+}
+.fi-page .fi-ta-empty-state-heading {
+    font-size: 1rem;
+    font-weight: 600;
+}
+.fi-page .fi-ta-empty-state-description {
+    font-size: .875rem;
+    color: var(--elive-muted);
+}
+.fi-page :is(.fi-btn, .fi-icon-btn):focus-visible {
+    outline: 2px solid var(--elive-blue);
+    outline-offset: 2px;
+}
+.dark .fi-page :is(.fi-btn, .fi-icon-btn):focus-visible {
+    outline-color: #7dd3fc;
+}
+@media (max-width: 640px) {
+    .fi-page .fi-header-actions-ctn {
+        width: 100%;
+    }
+    .fi-page .fi-ta-header-toolbar {
+        gap: .5rem;
+    }
+    .fi-page .fi-ta-empty-state {
+        padding-block: 1.5rem;
+    }
+}
+
+
+/* Custom operational pages share the same eLive surfaces and density.
+   Scope to each page root because legacy templates contain inline styles. */
+.fi-page :is(.elive-attendance-dashboard .elive-panel, .elive-report .elive-report-panel, .elive-communication-center .elive-card, .er-card) {
+    background: var(--elive-surface);
+    border-color: var(--elive-border);
+    border-radius: var(--elive-radius-card);
+    box-shadow: var(--elive-shadow-card);
+    min-width: 0;
+}
+.fi-page :is(.elive-attendance-dashboard, .elive-report, .elive-communication-center, .elive-communication-center .elive-stack) {
+    gap: 1rem;
+    min-width: 0;
+}
+.fi-page :is(.elive-attendance-dashboard .elive-panel-header, .elive-report .elive-report-header, .elive-communication-center .elive-card-header) {
+    padding: .875rem 1rem;
+    border-color: var(--elive-border);
+    flex-wrap: wrap;
+}
+.fi-page :is(.elive-attendance-dashboard .elive-panel-body, .elive-report .elive-report-body, .elive-communication-center .elive-card-body, .er-card) {
+    padding: 1rem;
+}
+.fi-page :is(.elive-attendance-dashboard .elive-title, .elive-report .elive-report-title, .elive-communication-center .elive-card-title, .er-heading) {
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.4;
+}
+.fi-page :is(.elive-attendance-dashboard .elive-subtitle, .elive-report .elive-report-subtitle, .elive-communication-center .elive-card-description, .er-label) {
+    color: var(--elive-muted);
+}
+.fi-page :is(.elive-report, .elive-communication-center) :is(.elive-input, .elive-select, .elive-textarea) {
+    min-width: 0;
+    border-radius: var(--elive-radius-control);
+}
+.fi-page :is(.elive-report, .elive-communication-center) :is(.elive-input, .elive-select, .elive-textarea):focus {
+    border-color: var(--elive-blue);
+    box-shadow: 0 0 0 2px rgb(0 122 178 / 20%);
+}
+.fi-page .elive-attendance-dashboard .elive-dashboard-hero {
+    border-radius: var(--elive-radius-card);
+    border-color: var(--elive-border);
+    background: var(--elive-surface);
+    padding: 1rem;
+    flex-wrap: wrap;
+}
+.fi-page .elive-communication-center .elive-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: 1rem;
+}
+.fi-page .er-hero {
+    border-radius: var(--elive-radius-card);
+    padding: 1rem;
+}
+@media (max-width: 1024px) {
+    .fi-page .elive-communication-center .elive-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 640px) {
+    .fi-page :is(.elive-attendance-dashboard .elive-panel-body, .elive-report .elive-report-body, .elive-communication-center .elive-card-body, .er-card) {
+        padding: .75rem;
+    }
+    .fi-page .elive-communication-center .elive-form-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: .75rem;
+    }
+}
+
+
+/* Native sections containing custom report tables: preserve local horizontal
+   scrolling on narrow screens and keep numeric values readable. */
+.fi-page .fi-section .overflow-x-auto:has(> table) {
+    max-width: 100%;
+    min-width: 0;
+    border: 1px solid var(--elive-border);
+    border-radius: var(--elive-radius-control);
+}
+.fi-page .fi-section .overflow-x-auto > table > thead {
+    background: var(--elive-bg);
+}
+.fi-page .fi-section .overflow-x-auto > table > thead th {
+    font-size: .8125rem;
+    font-weight: 600;
+    text-align: start;
+    padding: .625rem .75rem;
+    border-bottom: 1px solid var(--elive-border);
+}
+.fi-page .fi-section .overflow-x-auto > table > tbody td {
+    padding: .625rem .75rem;
+    font-variant-numeric: tabular-nums;
+}
+.fi-page .fi-section .overflow-x-auto > table > tbody tr + tr {
+    border-top: 1px solid var(--elive-border);
+}
+.fi-page .fi-section .overflow-x-auto > table > tbody td[colspan]:only-child {
+    color: var(--elive-muted);
+}
+.fi-page .fi-section :is(p, span, div).text-gray-500:not([class*="dark:text-"]) {
+    color: var(--elive-muted);
+}
+@media (max-width: 640px) {
+    .fi-page .fi-section .overflow-x-auto > table > :is(thead, tbody) > tr > :is(th, td) {
+        padding-inline: .5rem;
+    }
+}
+
+
+/* Operator stations: unify decorative surfaces only. Do not override
+   camera dimensions, scan feedback, badge previews or print media rules. */
+@media screen {
+    .fi-page :is(.elive-print-station .elive-panel, .elive-print-station .elive-badge-card, .elive-print-station .elive-stat, .elive-station .elive-card, .elive-station .elive-stat) {
+        background: var(--elive-surface);
+        border-color: var(--elive-border);
+        border-radius: var(--elive-radius-card);
+        box-shadow: var(--elive-shadow-card);
+        min-width: 0;
+    }
+    .fi-page :is(.elive-print-station .elive-panel-header, .elive-print-station .elive-badge-card-header, .elive-station .elive-card-header) {
+        border-color: var(--elive-border);
+    }
+    .fi-page :is(.elive-print-station, .elive-station) :is(.elive-title, .elive-badge-heading) {
+        font-size: 1rem;
+        font-weight: 600;
+        line-height: 1.4;
+    }
+    .fi-page :is(.elive-print-station, .elive-station) :is(.elive-subtitle, .elive-stat-label) {
+        color: var(--elive-muted);
+    }
+    .fi-page :is(.elive-print-station, .elive-station) :is(.elive-input, .elive-select, .elive-textarea, .elive-button) {
+        border-radius: var(--elive-radius-control);
+    }
+    .fi-page :is(.elive-print-station, .elive-station) :is(.elive-input, .elive-select):focus {
+        border-color: var(--elive-blue);
+        box-shadow: 0 0 0 2px rgb(0 122 178 / 20%);
+    }
+    .fi-page :is(.elive-print-station, .elive-station) .elive-button:focus-visible {
+        outline: 2px solid var(--elive-blue);
+        outline-offset: 2px;
+    }
+    .dark .fi-page :is(.elive-print-station, .elive-station) .elive-button:focus-visible {
+        outline-color: #7dd3fc;
+    }
+}
+
+
+/* Designer chrome only: never style the artwork or draggable elements. */
+.fi-page .elive-designer-shell .elive-preview-card {
+    background: var(--elive-surface);
+    border-color: var(--elive-border);
+    border-radius: var(--elive-radius-card);
+    box-shadow: var(--elive-shadow-card);
+}
+.fi-page .elive-designer-shell .elive-preview-title {
+    font-size: 1rem;
+    line-height: 1.4;
+    font-weight: 600;
+    color: inherit;
+}
+.fi-page .elive-designer-shell .elive-preview-description {
+    color: var(--elive-muted);
+}
+.fi-page .elive-designer-shell :is(.elive-preview-size, .elive-selected-muted) {
+    background: var(--elive-bg);
+    color: var(--elive-muted);
+    border-color: var(--elive-border);
+}
+.fi-page .elive-designer-shell .elive-preview-header {
+    flex-wrap: wrap;
+}
+.dark .fi-page .elive-designer-shell .elive-preview-help {
+    background: #19354b;
+    border-color: #34536a;
+    color: #bae6fd;
+}
+.dark .fi-page .elive-designer-shell .elive-preview-kicker {
+    background: #19354b;
+    color: #7dd3fc;
+}
+/* The draft editors expose a named canvas ref. Match their surrounding
+   workspace only, leaving the canvas size and preview colors untouched. */
+.fi-page div.space-y-4:has(> .grid > div > div > [x-ref="canvas"]) > .flex > .flex {
+    flex-wrap: wrap;
+}
+.fi-page div.space-y-4:has(> .grid > div > div > [x-ref="canvas"]) > p.text-gray-500,
+.fi-page div.space-y-4:has(> .grid > div > div > [x-ref="canvas"]) > .flex p.text-gray-500 {
+    color: var(--elive-muted);
+}
+
+/* Event badge type modal: preserve error rings and keyboard focus visibility. */
+.elive-badge-type-name .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
+    --tw-ring-color: var(--elive-blue);
+}
+.dark .elive-badge-type-name .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
+    --tw-ring-color: #38bdf8;
+}
+
+/* Compact event badge type configuration table. */
+.fi-ta-ctn:has(.elive-add-badge-type) .fi-ta-header-toolbar {
+    gap: .625rem;
+    padding-block: .625rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.fi-ta-row:has(.elive-badge-type-cell) .fi-ta-cell { padding-block: 0; }
+.fi-ta-row:has(.elive-badge-type-cell) .fi-ta-text { padding-block: .5rem; }
+.fi-btn.elive-add-badge-type:not(:disabled) { background: var(--elive-blue); color: #fff; }
+.fi-btn.elive-add-badge-type:not(:disabled):hover { background: #00638f; }
+.fi-btn.elive-add-badge-type .fi-icon { color: #fff; }
+
+/* Badge type list controls: retain visible keyboard focus in both themes. */
+.fi-ta-ctn:has(.elive-add-badge-type) .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
+    --tw-ring-color: var(--elive-blue);
+}
+.dark .fi-ta-ctn:has(.elive-add-badge-type) .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
+    --tw-ring-color: #38bdf8;
+}
+.fi-ta-ctn:has(.elive-add-badge-type) .fi-checkbox-input:focus-visible,
+.fi-ta-ctn:has(.elive-add-badge-type) .elive-badge-type-actions:focus-visible {
+    outline: 2px solid var(--elive-blue);
+    outline-offset: 2px;
+}
+.fi-ta-ctn:has(.elive-add-badge-type) .elive-badge-type-actions:hover { color: var(--elive-blue); }
+.dark .fi-ta-ctn:has(.elive-add-badge-type) .elive-badge-type-actions:hover { color: #38bdf8; }
+
+/* Compact event configuration tables, without affecting operational lists. */
+.fi-ta-ctn:has(.elive-configuration-add) .fi-ta-header-toolbar {
+    gap: .625rem;
+    padding-block: .625rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+.fi-ta-row:has(.elive-configuration-cell) .fi-ta-cell { padding-block: 0; }
+.fi-ta-row:has(.elive-configuration-cell) .fi-ta-text { padding-block: .5rem; }
+.fi-btn.elive-configuration-add:not(:disabled) { background: var(--elive-blue); color: #fff; }
+.fi-btn.elive-configuration-add:not(:disabled):hover { background: #00638f; }
+.fi-btn.elive-configuration-add .fi-icon { color: #fff; }
+.fi-ta-ctn:has(.elive-configuration-add) .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
+    --tw-ring-color: var(--elive-blue);
+}
+.dark .fi-ta-ctn:has(.elive-configuration-add) .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
+    --tw-ring-color: #38bdf8;
+}
+
+/* Participant type form: branded focus without overriding validation errors. */
+.elive-participant-type-field .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
+    --tw-ring-color: var(--elive-blue);
+}
+.dark .elive-participant-type-field .fi-input-wrp:not(.fi-invalid):not(:has([aria-invalid="true"])):focus-within {
+    --tw-ring-color: #38bdf8;
+}
+
+/* Keep configuration search compact on mobile, readable on desktop. */
+@media (min-width: 768px) {
+    .fi-ta-ctn:has(.elive-configuration-add) .fi-ta-search-field {
+        width: 17rem;
+        max-width: 100%;
+    }
 }

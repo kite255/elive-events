@@ -71,6 +71,11 @@ class BadgeGenerationService
             'qrToken',
         ]);
 
+        // Keep administrative generation consistent with public registration restrictions.
+        if (! app(RegistrationCommunicationEligibility::class)->allows($attendee)) {
+            throw new RuntimeException('Registration must be approved and required payment completed before badge generation.');
+        }
+
         $this->updateBadgeState(
             $attendee,
             [
@@ -287,6 +292,19 @@ class BadgeGenerationService
             |--------------------------------------------------------------------------
             */
 
+            // Never publish badges containing participant photographs to a public disk.
+            if (data_get($layout, 'render_mode') === 'custom_v1'
+                && data_get($layout, 'participant_photo.enabled')
+                && ! config('badges.private_generation')) {
+                throw new RuntimeException('Participant photo badges require private badge storage.');
+            }
+            $logoSvg = $this->renderLogoSvg($layout, $width, $height);
+            $photo = BadgeParticipantPhotoRenderer::render($attendee, $layout, $width, $height);
+            $photoSvg = '';
+            if ($photo !== null) {
+                $encoded = base64_encode($photo['bytes']);
+                $photoSvg = "<image x=\"{$photo['x']}\" y=\"{$photo['y']}\" width=\"{$photo['width']}\" height=\"{$photo['height']}\" xlink:href=\"data:image/png;base64,{$encoded}\" />";
+            }
             $svg = <<<SVG
 <svg
     width="{$width}"
@@ -296,6 +314,10 @@ class BadgeGenerationService
     xmlns:xlink="http://www.w3.org/1999/xlink"
 >
 {$backgroundSvg}
+
+{$logoSvg}
+
+{$photoSvg}
 
 {$elementsSvg}
 
@@ -310,18 +332,14 @@ SVG;
             */
 
             $svgSaved =
-                Storage::disk(
-                    'public'
-                )->put(
+                Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->put(
                     $svgPath,
                     $svg
                 );
 
             if (
                 ! $svgSaved
-                || ! Storage::disk(
-                    'public'
-                )->exists(
+                || ! Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->exists(
                     $svgPath
                 )
             ) {
@@ -409,6 +427,8 @@ SVG;
 
                 printHeightMm:
                     $printHeightMm,
+
+                preserveAspectRatio: data_get($layout, 'render_mode') === 'custom_v1',
             );
 
             /*
@@ -435,6 +455,8 @@ SVG;
 
                     'badge_generated_at' =>
                         now(),
+                    'badge_print_width_mm' => $printWidthMm,
+                    'badge_print_height_mm' => $printHeightMm,
                 ]
             );
 
@@ -534,6 +556,36 @@ SVG;
     |--------------------------------------------------------------------------
     */
 
+    /**
+     * Render the selected template in memory. No badge state, storage, QR token,
+     * or automatic communications are changed by a preview.
+     */
+    public function previewPng(BadgeTemplate $template, Attendee $attendee): string
+    {
+        if ($attendee->exists && (! $template->event_id || (int) $template->event_id !== (int) $attendee->event_id)) {
+            throw new RuntimeException('Attendee is outside the template event.');
+        }
+
+        $layout = $this->resolveLayout($template);
+        $width = (int) data_get($layout, 'canvas.width', $template->width ?: 1638);
+        $height = (int) data_get($layout, 'canvas.height', $template->height ?: 2048);
+
+        if ($width < 100 || $height < 100 || $width > 5000 || $height > 5000 || $width * $height > 16000000) {
+            throw new RuntimeException('Preview canvas dimensions are invalid.');
+        }
+
+        return $this->generatePngBadge(
+            attendee: $attendee,
+            layout: $layout,
+            pngPath: '',
+            width: $width,
+            height: $height,
+            backgroundImagePath: $template->backgroundImagePath(),
+            backgroundColor: $template->background_color ?: '#FFFFFF',
+            preview: true,
+        );
+    }
+
     protected function generatePngBadge(
         Attendee $attendee,
         array $layout,
@@ -541,7 +593,8 @@ SVG;
         int $width,
         int $height,
         ?string $backgroundImagePath,
-        string $backgroundColor
+        string $backgroundColor,
+        bool $preview = false
     ): string {
         if (
             ! class_exists(
@@ -665,6 +718,18 @@ SVG;
             | Category
             |--------------------------------------------------------------------------
             */
+
+            $this->compositeLogo($canvas, $layout, $width, $height);
+            $photo = BadgeParticipantPhotoRenderer::render($attendee, $layout, $width, $height);
+            if ($photo !== null) {
+                $tile = new Imagick();
+                try {
+                    $tile->readImageBlob($photo['bytes']);
+                    $canvas->compositeImage($tile, Imagick::COMPOSITE_OVER, $photo['x'], $photo['y']);
+                } finally {
+                    $tile->clear();
+                }
+            }
 
             $enabledElements =
                 data_get(
@@ -812,6 +877,21 @@ SVG;
             |--------------------------------------------------------------------------
             */
 
+            foreach ($this->customAdditionalTextFields($attendee, $layout) as [$value, $config]) {
+                $this->drawTextOnImage(
+                    image: $canvas,
+                    value: $value,
+                    config: $config,
+                    defaultX: (int) ($width / 2),
+                    defaultY: 0,
+                    defaultFontSize: 14,
+                    defaultMinFontSize: 8,
+                    defaultWidth: max(100, $width - 40),
+                    defaultWeight: '400',
+                    defaultColor: '#FFFFFF',
+                );
+            }
+
             $qrConfig =
                 data_get(
                     $layout,
@@ -831,31 +911,34 @@ SVG;
                     true
                 )
             ) {
-                $qrPath =
-                    sprintf(
-                        'events/%s/qr-codes/attendee-%s.svg',
-                        $attendee->event_id,
-                        $attendee->id
-                    );
+                if ($preview) {
+                    // Deliberately not a check-in URL or a real attendee token.
+                    $qrSvg = (string) QrCode::format('svg')->size(500)->margin(0)
+                        ->generate('eLive Events - SAMPLE PREVIEW ONLY - NOT VALID FOR CHECK-IN');
+                } else {
+                    $qrPath =
+                        sprintf(
+                            'events/%s/qr-codes/attendee-%s.svg',
+                            $attendee->event_id,
+                            $attendee->id
+                        );
 
-                if (
-                    ! Storage::disk(
-                        'public'
-                    )->exists(
-                        $qrPath
-                    )
-                ) {
-                    throw new RuntimeException(
-                        'The attendee QR code could not be found for PNG generation.'
-                    );
+                    if (
+                        ! Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->exists(
+                            $qrPath
+                        )
+                    ) {
+                        throw new RuntimeException(
+                            'The attendee QR code could not be found for PNG generation.'
+                        );
+                    }
+
+                    $qrSvg =
+                        Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->get(
+                            $qrPath
+                        );
+
                 }
-
-                $qrSvg =
-                    Storage::disk(
-                        'public'
-                    )->get(
-                        $qrPath
-                    );
 
                 /*
                 |--------------------------------------------------------------------------
@@ -1052,6 +1135,10 @@ SVG;
                 );
             }
 
+            if ($preview) {
+                return $png;
+            }
+
             /*
             |--------------------------------------------------------------------------
             | Save PNG
@@ -1059,18 +1146,14 @@ SVG;
             */
 
             $saved =
-                Storage::disk(
-                    'public'
-                )->put(
+                Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->put(
                     $pngPath,
                     $png
                 );
 
             if (
                 ! $saved
-                || ! Storage::disk(
-                    'public'
-                )->exists(
+                || ! Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->exists(
                     $pngPath
                 )
             ) {
@@ -1080,9 +1163,7 @@ SVG;
             }
 
             $sizeBytes =
-                Storage::disk(
-                    'public'
-                )->size(
+                Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->size(
                     $pngPath
                 );
 
@@ -1293,10 +1374,7 @@ SVG;
                 $defaultFontFamily;
         }
 
-        $fontPath =
-            $this->resolveImagickFontPath(
-                $preferredFontFamily
-            );
+        $fontPath = $this->resolveImagickFontPath($preferredFontFamily, (int) data_get($config, 'font_weight', $defaultWeight));
 
         $fontWeight =
             (int) data_get(
@@ -1348,7 +1426,7 @@ SVG;
                     $minimumFontSize,
 
                 maxWidth:
-                    $maxWidth,
+                    ($config['designer_category_pill'] ?? false) ? max(100, $maxWidth - 40) : $maxWidth,
             );
 
         /*
@@ -1375,15 +1453,47 @@ SVG;
             $fontWeight
         );
 
-        $draw->setTextAlignment(
-            Imagick::ALIGN_CENTER
-        );
+        $draw->setTextAlignment(match (data_get($config, 'align', 'center')) {
+            'left' => Imagick::ALIGN_LEFT,
+            'right' => Imagick::ALIGN_RIGHT,
+            default => Imagick::ALIGN_CENTER,
+        });
 
         $draw->setFillColor(
             new ImagickPixel(
                 $color
             )
         );
+
+        if (array_key_exists('designer_center_y', $config)) {
+            $metrics = $image->queryFontMetrics($draw, $value);
+            $centerY = (int) $config['designer_center_y'];
+            $y = $centerY + ((float) $metrics['ascender'] + (float) $metrics['descender']) / 2;
+
+            if (($config['designer_category_pill'] ?? false)
+                && preg_match('/^#[0-9a-f]{6}$/i', (string) ($config['background'] ?? ''))) {
+                $textWidth = (float) $metrics['textWidth'];
+                $pillWidth = $textWidth + 40;
+                $pillHeight = $fontSize + 16;
+                $left = match (data_get($config, 'align', 'center')) {
+                    'left' => $x,
+                    'right' => $x - $pillWidth,
+                    default => $x - $pillWidth / 2,
+                };
+                $pill = new ImagickDraw();
+                $pill->setFillColor(new ImagickPixel($config['background']));
+                $pill->setStrokeWidth(0);
+                $pill->roundRectangle($left, $centerY - $pillHeight / 2, $left + $pillWidth,
+                    $centerY + $pillHeight / 2, $pillHeight / 2, $pillHeight / 2);
+                $image->drawImage($pill);
+                $pill->clear();
+                $x += match (data_get($config, 'align', 'center')) {
+                    'left' => 20,
+                    'right' => -20,
+                    default => 0,
+                };
+            }
+        }
 
         $image->annotateImage(
             $draw,
@@ -1403,9 +1513,20 @@ SVG;
     */
 
     protected function resolveImagickFontPath(
-        string $preferredFontFamily
+        string $preferredFontFamily,
+        int $weight = 400
     ): string {
+        $creatoWeight = match (true) {
+            $weight >= 900 => 'Black',
+            $weight >= 800 => 'ExtraBold',
+            $weight >= 700 => 'Bold',
+            $weight >= 600 => 'Bold',
+            $weight >= 500 => 'Medium',
+            default => 'Regular',
+        };
         $fontMap = [
+            'creato display' => public_path('fonts/creato-display/CreatoDisplay-'.$creatoWeight.'.otf'),
+            'dejavu sans' => '/usr/share/fonts/truetype/dejavu/DejaVuSans'.($weight >= 600 ? '-Bold' : '').'.ttf',
             'bebas neue' =>
                 public_path(
                     'fonts/bebas-neue/BebasNeue-Regular.ttf'
@@ -1559,12 +1680,11 @@ SVG;
         string $pngPath,
         string $pdfPath,
         float $printWidthMm,
-        float $printHeightMm
+        float $printHeightMm,
+        bool $preserveAspectRatio = false
     ): string {
         if (
-            ! Storage::disk(
-                'public'
-            )->exists(
+            ! Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->exists(
                 $pngPath
             )
         ) {
@@ -1592,11 +1712,25 @@ SVG;
 
         try {
             $pngContent =
-                Storage::disk(
-                    'public'
-                )->get(
+                Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->get(
                     $pngPath
                 );
+
+            $imageWidth = $widthPoints;
+            $imageHeight = $heightPoints;
+            $imageLeft = 0;
+            $imageTop = 0;
+            if ($preserveAspectRatio) {
+                $dimensions = getimagesizefromstring($pngContent);
+                if (! $dimensions || $dimensions[0] <= 0 || $dimensions[1] <= 0) {
+                    throw new RuntimeException('Cannot determine badge artwork dimensions.');
+                }
+                $scale = min($widthPoints / $dimensions[0], $heightPoints / $dimensions[1]);
+                $imageWidth = $dimensions[0] * $scale;
+                $imageHeight = $dimensions[1] * $scale;
+                $imageLeft = ($widthPoints - $imageWidth) / 2;
+                $imageTop = ($heightPoints - $imageHeight) / 2;
+            }
 
             $dataUri =
                 'data:image/png;base64,'
@@ -1638,8 +1772,11 @@ body {
 
 .badge img {
     display: block;
-    width: {$widthPoints}pt;
-    height: {$heightPoints}pt;
+    position: absolute;
+    left: {$imageLeft}pt;
+    top: {$imageTop}pt;
+    width: {$imageWidth}pt;
+    height: {$imageHeight}pt;
     margin: 0;
     padding: 0;
     border: 0;
@@ -1684,18 +1821,14 @@ HTML;
             }
 
             $saved =
-                Storage::disk(
-                    'public'
-                )->put(
+                Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->put(
                     $pdfPath,
                     $pdfOutput
                 );
 
             if (
                 ! $saved
-                || ! Storage::disk(
-                    'public'
-                )->exists(
+                || ! Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->exists(
                     $pdfPath
                 )
             ) {
@@ -1717,9 +1850,7 @@ HTML;
                         $printHeightMm,
 
                     'size_bytes' =>
-                        Storage::disk(
-                            'public'
-                        )->size(
+                        Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->size(
                             $pdfPath
                         ),
                 ]
@@ -1920,6 +2051,69 @@ SVG;
     |--------------------------------------------------------------------------
     */
 
+    private function logoPlacement(array $layout, int $width, int $height): ?array
+    {
+        if (data_get($layout, 'render_mode') !== 'custom_v1' || ! data_get($layout, 'logo.enabled')) {
+            return null;
+        }
+
+        $path = data_get($layout, 'logo.path');
+        if (! is_string($path) || ! str_starts_with($path, 'badge-template-logos/') || str_contains($path, '..') || ! Storage::disk('public')->exists($path)) {
+            return null;
+        }
+
+        $x = max(0, (int) data_get($layout, 'logo.x', 20));
+        $y = max(0, (int) data_get($layout, 'logo.y', 20));
+        $w = min($width - $x, (int) data_get($layout, 'logo.width', 80));
+        $h = min($height - $y, (int) data_get($layout, 'logo.height', 80));
+        if ($w < 1 || $h < 1) {
+            return null;
+        }
+
+        return [$path, $x, $y, $w, $h];
+    }
+
+    private function renderLogoSvg(array $layout, int $width, int $height): string
+    {
+        $placement = $this->logoPlacement($layout, $width, $height);
+        if (! $placement) {
+            return '';
+        }
+        [$path, $x, $y, $w, $h] = $placement;
+        $mime = Storage::disk('public')->mimeType($path);
+        if (! in_array($mime, ['image/png', 'image/jpeg', 'image/webp'], true)) {
+            return '';
+        }
+        $encoded = base64_encode(Storage::disk('public')->get($path));
+
+        return "<image x=\"{$x}\" y=\"{$y}\" width=\"{$w}\" height=\"{$h}\" preserveAspectRatio=\"xMidYMid meet\" xlink:href=\"data:{$mime};base64,{$encoded}\" />";
+    }
+
+    private function compositeLogo(Imagick $canvas, array $layout, int $width, int $height): void
+    {
+        $placement = $this->logoPlacement($layout, $width, $height);
+        if (! $placement) {
+            return;
+        }
+        [$path, $x, $y, $w, $h] = $placement;
+        if (! in_array(Storage::disk('public')->mimeType($path), ['image/png', 'image/jpeg', 'image/webp'], true)) {
+            return;
+        }
+        $logo = new Imagick();
+        try {
+            $logo->readImage(Storage::disk('public')->path($path));
+            $logo->setIteratorIndex(0);
+            $logo->resizeImage($w, $h, Imagick::FILTER_LANCZOS, 1, true);
+            $logo->setImagePage(0, 0, 0, 0);
+            $canvas->compositeImage($logo, Imagick::COMPOSITE_OVER,
+                $x + (int) floor(($w - $logo->getImageWidth()) / 2),
+                $y + (int) floor(($h - $logo->getImageHeight()) / 2));
+        } finally {
+            $logo->clear();
+            $logo->destroy();
+        }
+    }
+
     protected function renderDesignedElements(
         Attendee $attendee,
         array $layout,
@@ -2058,6 +2252,20 @@ SVG;
                 );
         }
 
+        foreach ($this->customAdditionalTextFields($attendee, $layout) as [$value, $config]) {
+            $svg .= $this->renderTextElement(
+                value: $value,
+                config: $config,
+                defaultX: (int) ($width / 2),
+                defaultY: 0,
+                defaultFontSize: 14,
+                defaultMinFontSize: 8,
+                defaultWidth: max(100, $width - 40),
+                defaultWeight: '400',
+                defaultColor: '#FFFFFF',
+            );
+        }
+
         return $svg;
     }
 
@@ -2066,6 +2274,42 @@ SVG;
     | SVG Text
     |--------------------------------------------------------------------------
     */
+
+    private function customAdditionalTextFields(Attendee $attendee, array $layout): array
+    {
+        if (data_get($layout, 'render_mode') !== 'custom_v1') {
+            return [];
+        }
+
+        $enabled = (array) data_get($layout, 'enabled_elements', []);
+        $fields = [];
+        foreach ([
+            'organization' => $attendee->organization_name,
+            'position' => $attendee->position,
+            'badge_number' => $attendee->badge_number,
+            'badge_type' => $attendee->badgeType?->name,
+        ] as $key => $value) {
+            $config = (array) data_get($layout, $key, []);
+            if (! in_array($key, $enabled, true) || ! ($config['visible'] ?? true) || blank($value)) {
+                continue;
+            }
+
+            $config['uppercase'] ??= false;
+            $fields[] = [(string) $value, $config];
+        }
+
+        foreach (BadgeCustomTextConfig::validate(
+            data_get($layout, 'custom_texts', []),
+            (int) data_get($layout, 'canvas.width'),
+            (int) data_get($layout, 'canvas.height'),
+        ) as $config) {
+            $config['designer_center_y'] = $config['y'];
+            $config['y'] += (int) round($config['font_size'] * 0.35);
+            $fields[] = [$config['text'], $config];
+        }
+
+        return $fields;
+    }
 
     protected function renderTextElement(
         string $value,
@@ -2241,8 +2485,48 @@ SVG;
             . "'Liberation Sans Narrow', "
             . 'Arial, sans-serif';
 
-        return <<<SVG
+        $pillSvg = '';
+        if (array_key_exists('designer_center_y', $config)) {
+            $centerY = (int) $config['designer_center_y'];
+            $y = $centerY + $fontSize * 0.35;
+            if (($config['designer_category_pill'] ?? false)
+                && preg_match('/^#[0-9a-f]{6}$/i', (string) ($config['background'] ?? ''))) {
+                // Use the same installed font metrics as the PNG renderer.
+                if (class_exists(Imagick::class)) {
+                    $measureImage = new Imagick();
+                    $measureImage->newImage(1, 1, new ImagickPixel('transparent'));
+                    $measure = new ImagickDraw();
+                    $measure->setFont($this->resolveImagickFontPath($fontFamily, (int) $fontWeight));
+                    $measure->setFontWeight((int) $fontWeight);
+                    $fontSize = $this->fitImagickFontSize($measureImage, $value,
+                        $this->resolveImagickFontPath($fontFamily, (int) $fontWeight),
+                        (int) $fontWeight, $fontSize, $minFontSize, max(100, $maxWidth - 40));
+                    $measure->setFontSize($fontSize);
+                    $metrics = $measureImage->queryFontMetrics($measure, $value);
+                    $textWidth = (float) $metrics['textWidth'];
+                    $y = $centerY + ((float) $metrics['ascender'] + (float) $metrics['descender']) / 2;
+                    $measure->clear();
+                    $measureImage->clear();
+                } else {
+                    $textWidth = min($maxWidth, mb_strlen($value) * $fontSize * 0.6);
+                }
+                $pillWidth = $textWidth + 40;
+                $pillHeight = $fontSize + 16;
+                $left = match ($align) {
+                    'left' => $x,
+                    'right' => $x - $pillWidth,
+                    default => $x - $pillWidth / 2,
+                };
+                $top = $centerY - $pillHeight / 2;
+                $radius = $pillHeight / 2;
+                $background = e($config['background']);
+                $pillSvg = "<rect x=\"{$left}\" y=\"{$top}\" width=\"{$pillWidth}\" height=\"{$pillHeight}\" rx=\"{$radius}\" fill=\"{$background}\" />";
+                $x += match ($align) { 'left' => 20, 'right' => -20, default => 0 };
+            }
+        }
 
+        return <<<SVG
+    {$pillSvg}
     <text
         x="{$x}"
         y="{$y}"
@@ -2409,9 +2693,7 @@ SVG;
                     $checkInUrl
                 );
 
-        Storage::disk(
-            'public'
-        )->put(
+        Storage::disk(config('badges.private_generation') ? 'badges' : 'public')->put(
             $qrPath,
             $qrSvgContent
         );
@@ -2501,6 +2783,52 @@ SVG;
     protected function resolveLayout(
         BadgeTemplate $template
     ): array {
+        if (data_get($template->design_config, 'render_mode') === 'custom_v1') {
+            $layout = $template->design_config;
+            $width = (int) data_get($layout, 'canvas.width', $template->width);
+            $height = (int) data_get($layout, 'canvas.height', $template->height);
+            if ($width < 100 || $height < 100 || $width > 5000 || $height > 5000 || $width * $height > 16000000) {
+                throw new RuntimeException('Custom badge canvas dimensions are invalid.');
+            }
+
+            data_set($layout, 'canvas.width', $width);
+            data_set($layout, 'canvas.height', $height);
+            foreach (['print_width_mm' => self::DEFAULT_PRINT_WIDTH_MM, 'print_height_mm' => self::DEFAULT_PRINT_HEIGHT_MM] as $key => $default) {
+                $dimension = data_get($layout, 'canvas.'.$key, $default);
+                if (! is_numeric($dimension) || ! is_finite((float) $dimension) || (float) $dimension < 20 || (float) $dimension > 200) {
+                    throw new RuntimeException('Custom badge print dimensions must be between 20 and 200 mm.');
+                }
+                data_set($layout, 'canvas.'.$key, (float) $dimension);
+            }
+
+            // Designer text positions are centres; renderers expect baselines.
+            foreach (['name', 'category', 'organization', 'position', 'badge_number', 'badge_type'] as $key) {
+                $config = (array) data_get($layout, $key, []);
+                $fontSize = max(1, (int) ($config['font_size'] ?? 14));
+                $config['designer_center_y'] = (int) ($config['y'] ?? 0);
+                $config['y'] = $config['designer_center_y'] + (int) round($fontSize * 0.35);
+                if ($key === 'category') {
+                    $config['designer_category_pill'] = true;
+                }
+                $config['width'] = max(100, (int) ($config['width'] ?? ($width - 40)));
+                $config['min_font_size'] = min($fontSize, (int) ($config['min_font_size'] ?? max(1, (int) round($fontSize * 0.6))));
+                data_set($layout, $key, $config);
+            }
+
+            // Designer QR coordinates are top-left; renderer X is centre.
+            $size = max(20, (int) data_get($layout, 'qr_code.size', 120));
+            data_set($layout, 'qr_code.x', (int) data_get($layout, 'qr_code.x', 0) + (int) round($size / 2));
+            data_set($layout, 'qr_code.size', $size);
+            data_set($layout, 'qr_code.padding', (int) data_get($layout, 'qr_code.padding', max(4, (int) round($size * 0.10))));
+            data_set($layout, 'qr_code.visible', in_array('qr_code', (array) data_get($layout, 'enabled_elements', []), true)
+                && (bool) data_get($layout, 'qr_code.visible', true));
+
+            if (data_get($layout, 'logo.enabled') && filled($template->logo_path)) {
+                data_set($layout, 'logo.path', $template->logo_path);
+            }
+            return $layout;
+        }
+
         $layout =
             $template
                 ->getDesignConfigWithDefaults();

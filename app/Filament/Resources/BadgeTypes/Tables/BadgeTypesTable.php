@@ -6,7 +6,6 @@ use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Tables\Columns\IconColumn;
-use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -16,12 +15,10 @@ class BadgeTypesTable
     public static function configure(Table $table): Table
     {
         return $table
+            ->emptyStateHeading('No badge types')
+            ->emptyStateDescription('Add a badge type for an event.')
+            ->emptyStateIcon('heroicon-o-identification')
             ->columns([
-                ImageColumn::make('background_path')
-                    ->label('Background')
-                    ->disk('public')
-                    ->square(),
-
                 TextColumn::make('event.name')
                     ->label('Event')
                     ->searchable()
@@ -32,16 +29,6 @@ class BadgeTypesTable
                     ->searchable()
                     ->sortable()
                     ->weight('bold'),
-
-                TextColumn::make('width')
-                    ->label('Width')
-                    ->numeric()
-                    ->sortable(),
-
-                TextColumn::make('height')
-                    ->label('Height')
-                    ->numeric()
-                    ->sortable(),
 
                 TextColumn::make('attendees_count')
                     ->label('Attendees')

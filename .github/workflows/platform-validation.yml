@@ -1,0 +1,133 @@
+name: Platform validation
+
+on:
+  push:
+    branches: [feature/platform-ui-redesign, test/badge-designer-browser, feature/badge-custom-text, feature/badge-participant-photo]
+  pull_request:
+    branches: [feature/platform-ui-redesign, recovery/badge-designer-local]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platform-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    name: Build and Laravel regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      APP_ENV: testing
+      APP_DEBUG: 'false'
+      TZ: Africa/Dar_es_Salaam
+      APP_TIMEZONE: Africa/Dar_es_Salaam
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ':memory:'
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_sqlite, sqlite3, intl, gd, zip, bcmath, imagick, redis, pcntl, exif
+          coverage: none
+          tools: composer:v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install rendering dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin poppler-utils zbar-tools
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare test environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+      - name: Validate PHP syntax
+        run: find app routes config database tests -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Compile frontend assets
+        run: |
+          npm ci
+          npm run build
+      - name: Run Badge Designer frontend regression tests
+        run: node --test tests/Frontend/BadgeDesignerState.test.cjs
+      - name: Compile Blade templates
+        run: php artisan view:cache
+      - name: Run Laravel regression tests
+        run: |
+          php artisan view:clear
+          php artisan test --compact
+
+  postgres:
+    name: PostgreSQL migrations and targeted regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: elive_events_test
+          POSTGRES_USER: elive_test
+          POSTGRES_PASSWORD: ci_test_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U elive_test -d elive_events_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      APP_ENV: testing
+      APP_DEBUG: 'false'
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: elive_events_test
+      DB_USERNAME: elive_test
+      DB_PASSWORD: ci_test_password
+      DB_URL: ''
+      CACHE_STORE: array
+      SESSION_DRIVER: array
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      TZ: Africa/Dar_es_Salaam
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, pdo_pgsql, pgsql, intl, gd, zip, bcmath, imagick, pcntl, exif
+          coverage: none
+          tools: composer:v2
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare isolated test environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan migrate --force
+      - name: Verify PostgreSQL test configuration and run tests
+        run: |
+          php artisan tinker --execute='if (DB::connection()->getDriverName() !== "pgsql" || DB::connection()->getDatabaseName() !== "elive_events_test") { throw new RuntimeException("Expected isolated PostgreSQL database"); }'
+          php artisan test --compact --filter='FinanceVisibilityTest|EventFinanceClearanceTest|PayoutRequestSettlementGuardTest|BadgeTypeIntegrityTest'
+      - name: Run concurrency test in its dedicated database
+        env:
+          DB_DATABASE: elive_events_concurrency_test
+        run: |
+          PGPASSWORD="$DB_PASSWORD" psql -h "$DB_HOST" -U "$DB_USERNAME" -d postgres -v ON_ERROR_STOP=1 -c 'CREATE DATABASE elive_events_concurrency_test'
+          php artisan migrate --force
+          php artisan test --compact --filter='PostgreSqlConcurrentPayoutTest|BadgeTypePostgresConcurrencyTest'

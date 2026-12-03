@@ -9,6 +9,9 @@ use App\Models\CommunicationCampaignRecipient;
 use App\Models\CommunicationLog;
 use App\Models\CommunicationTemplate;
 use App\Models\Event;
+use App\Models\TicketOrder;
+use App\Models\User;
+use App\Services\Tickets\TicketAccessMessageFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -16,6 +19,7 @@ use RuntimeException;
 
 class CommunicationCampaignService
 {
+    public const PAID_TICKET_BUYERS = 'paid_ticket_buyers';
     /*
     |--------------------------------------------------------------------------
     | Audience Preview
@@ -34,8 +38,46 @@ class CommunicationCampaignService
         Event $event,
         string $audience = 'all',
         ?int $categoryId = null,
-        string $channel = CommunicationTemplate::CHANNEL_SMS
+        string $channel = CommunicationTemplate::CHANNEL_SMS,
+        ?string $message = null
     ): array {
+        $event = Event::query()->findOrFail($event->getKey());
+        $this->authorizeCampaignEvent($event);
+        $this->validateAudience($event, $audience, $categoryId);
+
+        if ($audience === self::PAID_TICKET_BUYERS) {
+            $total = $valid = $aboveThree = $segments = $maxSegments = 0;
+            $countSegments = $channel === CommunicationTemplate::CHANNEL_SMS && filled($message);
+            $factory = app(TicketAccessMessageFactory::class);
+            $sms = $countSegments ? app(SmsService::class) : null;
+            $orders = $this->ticketBuyerQuery($event)->when($countSegments, fn (Builder $query) => $query->with('items.ticketType'));
+
+            foreach ($orders->lazyById(500) as $order) {
+                $total++;
+                if ($this->ticketBuyerRecipient($order, $channel) === null) {
+                    continue;
+                }
+
+                $valid++;
+                if ($sms) {
+                    $order->setRelation('event', $event);
+                    $count = $sms->segmentCount($factory->renderForOrder((string) $message, $order));
+                    $segments += $count;
+                    $maxSegments = max($maxSegments, $count);
+                    $aboveThree += (int) ($count > 3);
+                }
+            }
+
+            return [
+                'total' => $total,
+                'valid' => $valid,
+                'invalid' => $total - $valid,
+                'sms_segments' => $segments,
+                'max_sms_segments' => $maxSegments,
+                'above_three_sms_segments' => $aboveThree,
+            ];
+        }
+
         $query =
             $this->audienceQuery(
                 $event,
@@ -136,7 +178,10 @@ class CommunicationCampaignService
         string $audience = 'all',
         ?int $categoryId = null,
         ?CommunicationTemplate $template = null,
-        ?int $createdBy = null
+        ?int $createdBy = null,
+        ?string $emailPosterPath = null,
+        ?string $emailActionUrl = null,
+        ?string $emailActionLabel = null
     ): CommunicationCampaign {
         $subject =
             trim(
@@ -158,7 +203,10 @@ class CommunicationCampaignService
             audience: $audience,
             categoryId: $categoryId,
             template: $template,
-            createdBy: $createdBy
+            createdBy: $createdBy,
+            emailPosterPath: $emailPosterPath,
+            emailActionUrl: $emailActionUrl,
+            emailActionLabel: $emailActionLabel
         );
     }
 
@@ -177,8 +225,28 @@ class CommunicationCampaignService
         string $audience = 'all',
         ?int $categoryId = null,
         ?CommunicationTemplate $template = null,
-        ?int $createdBy = null
+        ?int $createdBy = null,
+        ?string $emailPosterPath = null,
+        ?string $emailActionUrl = null,
+        ?string $emailActionLabel = null
     ): CommunicationCampaign {
+        $event = Event::query()->findOrFail($event->getKey());
+        $this->authorizeCampaignEvent($event, $createdBy);
+        $this->validateAudience($event, $audience, $categoryId);
+        $artwork = app(CampaignArtworkService::class);
+        if ($emailPosterPath !== null && ! $artwork->validPoster($event->id, $emailPosterPath)) {
+            throw new RuntimeException('Invalid or unrelated campaign poster.');
+        }
+        if ($emailActionUrl !== null && ! $artwork->validActionUrl($emailActionUrl)) {
+            throw new RuntimeException('Invalid campaign action URL.');
+        }
+        if ($emailActionLabel !== null && mb_strlen($emailActionLabel) > 80) {
+            throw new RuntimeException('Campaign action label is too long.');
+        }
+        if ($template) {
+            $template = CommunicationTemplate::query()->findOrFail($template->getKey());
+        }
+
         $name =
             trim(
                 $name
@@ -253,6 +321,10 @@ class CommunicationCampaignService
             );
         }
 
+        if ($audience === self::PAID_TICKET_BUYERS && ! in_array($channel, ['sms', 'email'], true)) {
+            throw new RuntimeException('Choose SMS or email for paid ticket buyers.');
+        }
+
         return DB::transaction(
             function () use (
                 $event,
@@ -263,8 +335,60 @@ class CommunicationCampaignService
                 $audience,
                 $categoryId,
                 $template,
-                $createdBy
+                $createdBy,
+                $emailPosterPath,
+                $emailActionUrl,
+                $emailActionLabel
             ): CommunicationCampaign {
+                $ticketBuyerCampaign = $audience === self::PAID_TICKET_BUYERS;
+
+                $event = Event::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
+                $this->authorizeCampaignEvent($event, $createdBy);
+                $this->validateAudience($event, $audience, $categoryId);
+
+                $duplicates = CommunicationCampaign::query()
+                    ->where('event_id', $event->id)
+                    ->where('type', 'manual_campaign')
+                    ->where('channel', $channel)
+                    ->where('recipient_filter->audience', $audience)
+                    ->where('name', $name)
+                    ->where('message', $message)
+                    ->where('subject', $subject)
+                    ->where(function (Builder $query): void {
+                        $query->whereNotIn('status', [CommunicationCampaign::STATUS_CANCELLED, CommunicationCampaign::STATUS_FAILED])
+                            ->orWhere('sent_count', '>', 0)
+                            ->orWhere('delivered_count', '>', 0);
+                    });
+
+                // Preserve the existing ticket buyer protection. For attendees,
+                // allow a deliberate follow-up after the earlier campaign finishes
+                // and the short duplicate-submission window expires.
+                if (! $ticketBuyerCampaign) {
+                    $cooldown = max(1, (int) config('messaging.campaign_duplicate_cooldown_seconds', 60));
+                    $duplicates->where(function (Builder $query) use ($cooldown): void {
+                        $query->whereIn('status', [
+                            CommunicationCampaign::STATUS_SCHEDULED,
+                            CommunicationCampaign::STATUS_QUEUED,
+                            CommunicationCampaign::STATUS_PROCESSING,
+                        ])->orWhere('created_at', '>=', now()->subSeconds($cooldown));
+                    });
+                }
+
+                foreach ($duplicates->latest('id')->lazy() as $duplicate) {
+                    if ($duplicate->categoryId() !== $categoryId) {
+                        continue;
+                    }
+
+                    if ($channel === CommunicationTemplate::CHANNEL_EMAIL
+                        && (data_get($duplicate->recipient_filter, 'email_poster_path') !== $emailPosterPath
+                            || data_get($duplicate->recipient_filter, 'email_action_url') !== $emailActionUrl
+                            || data_get($duplicate->recipient_filter, 'email_action_label') !== $emailActionLabel)) {
+                        continue;
+                    }
+
+                    return $duplicate;
+                }
+
                 /*
                 |--------------------------------------------------------------------------
                 | Create Campaign
@@ -309,6 +433,9 @@ class CommunicationCampaignService
 
                             'category_id' =>
                                 $categoryId,
+                            'email_poster_path' => $channel === CommunicationTemplate::CHANNEL_EMAIL ? $emailPosterPath : null,
+                            'email_action_url' => $channel === CommunicationTemplate::CHANNEL_EMAIL ? $emailActionUrl : null,
+                            'email_action_label' => $channel === CommunicationTemplate::CHANNEL_EMAIL ? $emailActionLabel : null,
                         ],
 
                         'total_recipients' =>
@@ -340,16 +467,15 @@ class CommunicationCampaignService
                 |--------------------------------------------------------------------------
                 */
 
-                $this->audienceQuery(
-                    $event,
-                    $audience,
-                    $categoryId
-                )
-                    ->with([
+                $query = $ticketBuyerCampaign
+                    ? $this->ticketBuyerQuery($event)
+                    : $this->audienceQuery($event, $audience, $categoryId)->with([
                         'event.organization',
                         'category:id,name',
                         'badgeType:id,name',
-                    ])
+                    ]);
+
+                $query
                     ->orderBy(
                         'id'
                     )
@@ -366,8 +492,10 @@ class CommunicationCampaignService
                             &$queuedCount,
                             &$failedCount
                         ): void {
-                            foreach ($attendees as $attendee) {
+                            foreach ($attendees as $member) {
                                 $totalRecipients++;
+                                $order = $member instanceof TicketOrder ? $member : null;
+                                $attendee = $order ? null : $member;
 
                                 /*
                                 |--------------------------------------------------------------------------
@@ -376,18 +504,12 @@ class CommunicationCampaignService
                                 */
 
                                 $renderedMessage =
-                                    $this->renderMessage(
-                                        $message,
-                                        $attendee
-                                    );
+                                    $order ? $message : $this->renderMessage($message, $attendee);
 
                                 $renderedSubject =
                                     $channel
                                     === CommunicationTemplate::CHANNEL_EMAIL
-                                        ? $this->renderNullableMessage(
-                                            $subject,
-                                            $attendee
-                                        )
+                                        ? ($order ? $subject : $this->renderNullableMessage($subject, $attendee))
                                         : null;
 
                                 /*
@@ -397,27 +519,23 @@ class CommunicationCampaignService
                                 */
 
                                 $recipient =
-                                    $this->recipientForChannel(
-                                        $attendee,
-                                        $channel
-                                    );
+                                    $order
+                                        ? $this->ticketBuyerRecipient($order, $channel)
+                                        : $this->recipientForChannel($attendee, $channel);
 
                                 if (blank($recipient)) {
                                     CommunicationCampaignRecipient::create([
                                         'communication_campaign_id' =>
                                             $campaign->id,
 
-                                        'attendee_id' =>
-                                            $attendee->id,
+                                        'attendee_id' => $attendee?->id,
+                                        'ticket_order_id' => $order?->id,
 
                                         'status' =>
                                             CommunicationCampaignRecipient::STATUS_SKIPPED,
 
                                         'recipient' =>
-                                            $this->rawRecipientForChannel(
-                                                $attendee,
-                                                $channel
-                                            ),
+                                            $order ? null : $this->rawRecipientForChannel($attendee, $channel),
 
                                         'rendered_subject' =>
                                             $renderedSubject,
@@ -457,8 +575,9 @@ class CommunicationCampaignService
                                         'event_id' =>
                                             $campaign->event_id,
 
-                                        'attendee_id' =>
-                                            $attendee->id,
+                                        'attendee_id' => $attendee?->id,
+                                        'ticket_order_id' => $order?->id,
+                                        'purpose' => $order ? CommunicationLog::PURPOSE_TICKET_BUYER_CAMPAIGN : null,
 
                                         'communication_campaign_id' =>
                                             $campaign->id,
@@ -492,8 +611,8 @@ class CommunicationCampaignService
                                     'communication_campaign_id' =>
                                         $campaign->id,
 
-                                    'attendee_id' =>
-                                        $attendee->id,
+                                    'attendee_id' => $attendee?->id,
+                                    'ticket_order_id' => $order?->id,
 
                                     'communication_log_id' =>
                                         $log->id,
@@ -582,7 +701,7 @@ class CommunicationCampaignService
                             : now(),
                 ]);
 
-                return $campaign->fresh();
+                return $campaign->refresh();
             }
         );
     }
@@ -593,11 +712,72 @@ class CommunicationCampaignService
     |--------------------------------------------------------------------------
     */
 
+    private function authorizeCampaignEvent(Event $event, ?int $createdBy = null): void
+    {
+        $authenticated = auth()->user();
+        if ($authenticated !== null && (! $authenticated instanceof User
+            || ($createdBy !== null && (int) $authenticated->getKey() !== $createdBy)
+            || ! $authenticated->canManageEventCommunication($event))) {
+            throw new RuntimeException('You are not allowed to manage communications for this event.');
+        }
+
+        if ($createdBy !== null) {
+            $actor = User::query()->find($createdBy);
+            if (! $actor || ! $actor->canManageEventCommunication($event)) {
+                throw new RuntimeException('You are not allowed to manage communications for this event.');
+            }
+        }
+    }
+
+    private function validateAudience(Event $event, string $audience, ?int $categoryId): void
+    {
+        if (! in_array($audience, ['all', 'registered', 'confirmed', 'approved', 'pending_approval', 'waitlisted', 'checked_in', 'not_checked_in', self::PAID_TICKET_BUYERS], true)) {
+            throw new RuntimeException('Unsupported campaign audience.');
+        }
+
+        if ($categoryId !== null && ($audience === self::PAID_TICKET_BUYERS
+            || ! $event->attendeeCategories()->whereKey($categoryId)->exists())) {
+            throw new RuntimeException('The selected category does not belong to this campaign audience.');
+        }
+    }
+
+    private function ticketBuyerQuery(Event $event): Builder
+    {
+        return TicketOrder::query()
+            ->where('event_id', $event->id)
+            ->where('status', TicketOrder::STATUS_PAID)
+            ->whereNotNull('public_token')
+            ->where('public_token', '!=', '');
+    }
+
+    public function ticketBuyerRecipient(TicketOrder $order, string $channel): ?string
+    {
+        if (! $order->isPaid() || blank($order->public_token)) {
+            return null;
+        }
+
+        if ($channel === CommunicationTemplate::CHANNEL_EMAIL) {
+            $email = strtolower(trim((string) $order->buyer_email));
+
+            return filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : null;
+        }
+
+        $phones = app(PhoneNumberService::class);
+        if ($channel === CommunicationTemplate::CHANNEL_SMS && $phones->isValid($order->buyer_phone)) {
+            return $phones->normalize($order->buyer_phone);
+        }
+
+        return null;
+    }
+
     public function audienceQuery(
         Event $event,
         string $audience = 'all',
         ?int $categoryId = null
     ): Builder {
+        $this->authorizeCampaignEvent($event);
+        $this->validateAudience($event, $audience, $categoryId);
+
         return Attendee::query()
             ->where(
                 'event_id',

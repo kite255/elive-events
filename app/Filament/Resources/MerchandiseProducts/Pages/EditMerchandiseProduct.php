@@ -9,9 +9,40 @@ class EditMerchandiseProduct extends EditRecord
 {
     protected static string $resource = MerchandiseProductResource::class;
 
+    #[\Livewire\Attributes\Locked]
+    public ?int $workspaceEventId = null;
+
+    public function mount(int|string $record): void
+    {
+        if (request()->has('event_id')) {
+            $id = request()->query('event_id');
+            abort_unless(is_scalar($id) && ctype_digit((string) $id), 404);
+            $this->workspaceEventId = (int) $id;
+            abort_unless(MerchandiseProductResource::getEloquentQuery()->whereKey($record)->where('event_id', $this->workspaceEventId)->exists(), 404);
+        }
+
+        parent::mount($record);
+    }
+
+    public function getBreadcrumbs(): array
+    {
+        return $this->workspaceEventId === null
+            ? parent::getBreadcrumbs()
+            : [MerchandiseProductResource::getUrl('index', ['event_id' => $this->workspaceEventId]) => 'Shop products', 'Edit'];
+    }
+
+    protected function getRedirectUrl(): string
+    {
+        return $this->workspaceEventId === null
+            ? parent::getRedirectUrl()
+            : MerchandiseProductResource::getUrl('index', ['event_id' => $this->workspaceEventId]);
+    }
+
     protected function mutateFormDataBeforeSave(array $data): array
     {
-        abort_unless(\App\Models\Event::query()->find($data['event_id'])?->canBeManagedBy(auth()->user()) === true, 403);
+        $event = MerchandiseProductResource::accessibleEvents()->whereKey($this->record->event_id)->firstOrFail();
+        abort_unless(MerchandiseProductResource::canManageMerchandiseFor($event) && ($this->workspaceEventId === null || (int) $event->id === $this->workspaceEventId), 403);
+        $data['event_id'] = $event->id;
 
         if (filled($data['event_merchandise_id'] ?? null)) {
             abort_unless(

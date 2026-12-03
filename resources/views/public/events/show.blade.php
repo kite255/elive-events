@@ -346,6 +346,7 @@
         file_exists(public_path('build/manifest.json'))
         || file_exists(public_path('hot'))
     )
+        @include('partials.platform-brand-palette')
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @endif
 
@@ -2089,7 +2090,7 @@
                 aria-label="eLive Events home"
             >
                 <img
-                    src="{{ asset('eLive-Logo.png') }}"
+                    src="{{ asset(config('brand.logo')) }}"
                     alt="eLive Events"
                 >
             </a>

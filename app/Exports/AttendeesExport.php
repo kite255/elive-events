@@ -18,9 +18,9 @@ class AttendeesExport implements FromQuery, WithHeadings, WithMapping
 
     public function query(): Builder
     {
-        return Attendee::query()
+        return \App\Filament\Resources\Attendees\AttendeeResource::getEloquentQuery()
             ->with(['event', 'category', 'badgeType'])
-            ->when($this->eventId, function (Builder $query) {
+            ->when($this->eventId !== null, function (Builder $query) {
                 $query->where('event_id', $this->eventId);
             })
             ->when($this->status === 'checked_in', function (Builder $query) {

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\Attendee;
-use App\Models\Payment;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
 
@@ -26,21 +25,7 @@ class PublicAttendeeController extends Controller
 
         // Public registration badges must not be released before required payment.
         if ($event && in_array($attendee->registration_source, ['public', 'public_form', 'public_registration'], true)) {
-            $settings = $event->paymentSetting;
-            $requiresPayment = $settings?->payments_enabled
-                && (float) $settings->registration_fee > 0;
-
-            $paid = ! $requiresPayment || Payment::query()
-                ->where('event_id', $event->id)
-                ->where('attendee_id', $attendee->id)
-                ->whereNull('ticket_order_id')
-                ->whereNull('ticket_upgrade_id')
-                ->whereNull('donation_id')
-                ->whereNull('merchandise_order_id')
-                ->where('status', Payment::STATUS_COMPLETED)
-                ->exists();
-
-            if (! $attendee->isApproved() || ! $paid) {
+            if (! app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee)) {
                 return redirect()->route('public.registration.success', [
                     'event' => $event->slug,
                     'attendee' => $attendee->public_token,
@@ -53,6 +38,59 @@ class PublicAttendeeController extends Controller
             'event' => $event,
             'branding' => $this->branding($event),
         ]);
+    }
+
+    public function badge(string $token, \Illuminate\Http\Request $request): \Symfony\Component\HttpFoundation\StreamedResponse
+    {
+        $attendee = Attendee::query()->where('public_token', $token)->firstOrFail();
+        abort_unless(app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee), 403);
+
+        $format = $request->query('format', 'preview');
+        $path = match ($format) {
+            'png' => $attendee->badgePngPath(),
+            'pdf' => $attendee->badgePdfPath(),
+            'original' => $this->originalBadgePath($attendee),
+            'preview' => $attendee->badgePngExists() ? $attendee->badgePngPath() : $attendee->badgeSvgPath(),
+            default => abort(404),
+        };
+
+        abort_unless($path && str_starts_with($path, 'events/'.$attendee->event_id.'/badges/')
+            && ! str_contains($path, '..') && \App\Services\BadgeStorage::exists($path), 404);
+        $disk = \App\Services\BadgeStorage::diskFor($path);
+
+        $mime = match (strtolower(pathinfo($path, PATHINFO_EXTENSION))) {
+            'png' => 'image/png',
+            'svg' => 'image/svg+xml',
+            'pdf' => 'application/pdf',
+            default => abort(404),
+        };
+
+        return $disk->response($path, basename($path), [
+            'Content-Type' => $mime,
+            'Cache-Control' => 'private, no-store',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; img-src data:; sandbox",
+        ]);
+    }
+
+    private function originalBadgePath(Attendee $attendee): ?string
+    {
+        // New badges persist the PNG as badge_path. Recover the SVG master
+        // using only the already ownership-validated filename. Keep legacy
+        // PNG/PDF-only records downloadable when no SVG exists.
+        $primary = $attendee->badgeSvgPath();
+        if ($primary === null) {
+            return null;
+        }
+
+        $svg = 'events/'.$attendee->event_id.'/badges/svg/'.pathinfo($primary, PATHINFO_FILENAME).'.svg';
+
+        if (\App\Services\BadgeStorage::belongsToAttendee($svg, (int) $attendee->event_id, (int) $attendee->id)
+            && \App\Services\BadgeStorage::exists($svg)) {
+            return $svg;
+        }
+
+        return $primary;
     }
 
     protected function branding($event): array

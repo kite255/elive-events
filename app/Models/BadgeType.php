@@ -30,6 +30,39 @@ class BadgeType extends Model
         ];
     }
 
+    public function save(array $options = [])
+    {
+        return $this->getConnection()->transaction(function () use ($options) {
+            // Serialize ordinary model saves for the same event, including default switches.
+            Event::query()->whereKey($this->event_id)->lockForUpdate()->firstOrFail();
+
+            if ($this->is_default && (! $this->exists || $this->isDirty('is_default') || $this->isDirty('event_id'))) {
+                static::query()->where('event_id', $this->event_id)
+                    ->where('is_default', true)
+                    ->when($this->exists, fn ($query) => $query->where('id', '!=', $this->getKey()))
+                    ->update(['is_default' => false]);
+            }
+
+            return parent::save($options);
+        });
+    }
+
+    protected static function booted(): void
+    {
+        static::deleting(function (BadgeType $badgeType): void {
+            if ($badgeType->attendees()->exists() || $badgeType->templates()->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages([
+                    'badge_type' => 'This badge type is in use. Deactivate it instead of deleting it.',
+                ]);
+            }
+        });
+    }
+
+    public function templates(): HasMany
+    {
+        return $this->hasMany(BadgeTemplate::class);
+    }
+
     public function event(): BelongsTo
     {
         return $this->belongsTo(Event::class);

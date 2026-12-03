@@ -981,7 +981,7 @@
         <div class="elive-container" style="max-width: 980px; margin: 0 auto;">
             <header class="elive-platform-header">
                 <a class="elive-platform-brand" href="{{ url('/') }}">
-                    <img src="{{ asset('eLive-Logo.png') }}" alt="" width="32" height="32">
+                    <img src="{{ asset(config('brand.logo')) }}" alt="" width="32" height="32">
                     <span>eLive Events</span>
                 </a>
                 <span class="elive-platform-label">Event registration</span>
@@ -1234,6 +1234,12 @@
                                     ?? $event->registrationSectionLabels();
 
                                 $availableCategories = collect($categories ?? []);
+                                $categoryPricing = config('registration.category_pricing_enabled')
+                                    && $event->paymentsAreEnabled()
+                                    && $event->paymentSetting?->registration_pricing_mode === 'category';
+                                if ($categoryPricing) {
+                                    $standardFields['category'] = ['show' => true, 'required' => true];
+                                }
                                 $availableBadgeTypes = collect($badgeTypes ?? []);
 
                                 $isChurchLikeEvent = in_array(
@@ -1443,7 +1449,7 @@
                                                                 value="{{ $category->id }}"
                                                                 @selected((string) old('category_id') === (string) $category->id)
                                                             >
-                                                                {{ $category->name }}
+                                                                {{ $category->name }}@if ($categoryPricing) — {{ ($categoryQuote = app(\App\Services\RegistrationPricingService::class)->quote($event, $category, true))['amount'] === '0.00' ? 'Complimentary' : $categoryQuote['currency'].' '.number_format((float) $categoryQuote['amount'], 2) }}@endif
                                                             </option>
                                                         @endforeach
                                                     </select>
@@ -1881,7 +1887,7 @@
                                                         @endif
                                                     </span>
 
-                                                    @if (filled($day->venue_name))
+                                                    @if (filled($day->effectiveVenue()))
                                                         <span style="
                                                             display:block;
                                                             margin-top:4px;
@@ -1889,7 +1895,7 @@
                                                             font-size:12px;
                                                             font-weight:700;
                                                         ">
-                                                            {{ $day->venue_name }}
+                                                            {{ $day->effectiveVenue() }}
                                                         </span>
                                                     @endif
                                                 </span>
@@ -2121,9 +2127,9 @@
                                                                         </span>
                                                                     @endif
 
-                                                                    @if (filled($session->venue_name))
+                                                                    @if (filled($session->effectiveVenue()))
                                                                         <span class="elive-session-meta">
-                                                                            {{ $session->venue_name }}
+                                                                            {{ $session->effectiveVenue() }}
                                                                         </span>
                                                                     @endif
 
@@ -2641,6 +2647,40 @@
                                                 {{ $event->payment_instructions }}
                                             </div>
                                         @endif
+                                    </div>
+                                </div>
+                            @endif
+
+                            @if ($categoryPricing)
+                                <div style="margin-top:22px;padding:16px;border:1px solid #dbe4ec;border-radius:14px;background:#f8fafc;">
+                                    <div style="font-weight:800;">Registration fee</div>
+                                    <div id="category-registration-price" aria-live="polite" style="font-size:22px;font-weight:900;color:var(--elive-primary);margin-top:4px;">Select a participant type</div>
+                                    <div style="font-size:13px;color:var(--elive-muted);margin-top:6px;">Payment, if required, follows registration and any required approval. Merchandise charges are separate.</div>
+                                </div>
+                                <script>
+                                    (() => {
+                                        const select = document.getElementById('registration-category-id');
+                                        const output = document.getElementById('category-registration-price');
+                                        const prices = {};
+                                        @foreach ($availableCategories as $category)
+                                            @php($priceQuote = app(\App\Services\RegistrationPricingService::class)->quote($event, $category, true))
+                                            prices[@json($category->id)] = @json($priceQuote['amount'] === '0.00' ? 'Complimentary' : $priceQuote['currency'].' '.number_format((float) $priceQuote['amount'], 2));
+                                        @endforeach
+                                        const update = () => { output.textContent = prices[select?.value] ?? 'Select a participant type'; };
+                                        select?.addEventListener('change', update);
+                                        update();
+                                    })();
+                                </script>
+                            @endif
+
+                            @if ($event->paymentsAreEnabled() && ($event->paymentSetting?->registration_pricing_mode ?? 'fixed') === 'fixed' && (float) $event->registrationFee() > 0)
+                                <div style="margin-top:22px;padding:16px;border:1px solid #dbe4ec;border-radius:14px;background:#f8fafc;">
+                                    <div style="font-weight:800;">Registration fee</div>
+                                    <div style="font-size:22px;font-weight:900;color:var(--elive-primary);margin-top:4px;">
+                                        {{ $event->paymentCurrency() }} {{ number_format((float) $event->registrationFee(), 2) }}
+                                    </div>
+                                    <div style="font-size:13px;color:var(--elive-muted);margin-top:6px;">
+                                        Payment is requested after registration and any required approval. Merchandise charges are separate.
                                     </div>
                                 </div>
                             @endif

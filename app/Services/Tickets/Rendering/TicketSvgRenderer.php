@@ -10,6 +10,8 @@ use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 final class TicketSvgRenderer
 {
+    public const MAX_SVG_BYTES = 20971520;
+
     private const QR_SOURCE_SIZE = 800;
 
     private const QR_MARGIN = 4;
@@ -58,7 +60,10 @@ final class TicketSvgRenderer
         ];
 
         $background = $this->assets->dataUri(
-            $page->background_image_path
+            $page->background_image_path,
+            $context->template,
+            $page,
+            true,
         );
 
         if ($background) {
@@ -70,10 +75,17 @@ final class TicketSvgRenderer
             );
         }
 
+        $size = array_sum(array_map('strlen', $parts));
         foreach ($definition['elements'] as $element) {
-            $rendered = $this->renderElement($element, $context);
+            $rendered = $this->renderElement($element, $context, $page);
 
             if ($rendered !== '') {
+                $size += strlen($rendered);
+                if ($size + 6 > self::MAX_SVG_BYTES) {
+                    throw \Illuminate\Validation\ValidationException::withMessages([
+                        'elements' => ['Rendered ticket page exceeds the 20 MiB output limit.'],
+                    ]);
+                }
                 $parts[] = $rendered;
             }
         }
@@ -95,12 +107,13 @@ final class TicketSvgRenderer
 
     private function renderElement(
         array $element,
-        TicketRenderContext $context
+        TicketRenderContext $context,
+        TicketTemplatePage $page,
     ): string {
         return match ($element['type'] ?? null) {
             'text' => $this->renderText($element, $context),
             'qr' => $this->renderQr($element, $context),
-            'image', 'logo', 'sponsor_logo' => $this->renderImage($element),
+            'image', 'logo', 'sponsor_logo' => $this->renderImage($element, $context, $page),
             'shape' => $this->renderShape($element),
             'line' => $this->renderLine($element),
             default => '',
@@ -184,12 +197,14 @@ final class TicketSvgRenderer
         );
     }
 
-    private function renderImage(array $element): string
+    private function renderImage(array $element, TicketRenderContext $context, TicketTemplatePage $page): string
     {
         $uri = $this->assets->dataUri(
             is_string($element['asset_path'] ?? null)
                 ? $element['asset_path']
-                : null
+                : null,
+            $context->template,
+            $page,
         );
 
         if (! $uri) {

@@ -7,6 +7,8 @@ use App\Models\CommunicationCampaignRecipient;
 use App\Models\CommunicationLog;
 use App\Models\EventCommunication;
 use App\Services\SmsService;
+use App\Services\CommunicationCampaignService;
+use App\Services\Tickets\TicketAccessMessageFactory;
 use App\Services\WhatsAppService;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -96,12 +98,86 @@ class SendAutomaticCommunicationJob implements ShouldQueue
             return;
         }
 
-        $this->incrementRecipientAttempts(
-            $communicationLog
-        );
+        if (! in_array($communicationLog->status, [CommunicationLog::STATUS_PENDING, CommunicationLog::STATUS_QUEUED], true)) {
+            return;
+        }
 
+        if ($communicationLog->communication_campaign_id !== null) {
+            $campaign = $communicationLog->campaign;
+            $recipient = $communicationLog->campaignRecipient;
+            $attendee = $communicationLog->attendee;
+
+            $invalid = ! $campaign || $campaign->isCancelled()
+                || (int) $campaign->event_id !== (int) $communicationLog->event_id
+                || $campaign->channel !== $communicationLog->channel
+                || ! $recipient
+                || (int) $recipient->communication_campaign_id !== (int) $campaign->id
+                || $recipient->attendee_id != $communicationLog->attendee_id
+                || $recipient->ticket_order_id != $communicationLog->ticket_order_id;
+
+            if (! $invalid && $communicationLog->purpose !== CommunicationLog::PURPOSE_TICKET_BUYER_CAMPAIGN) {
+                $currentContact = $attendee
+                    ? match ($communicationLog->channel) {
+                        CommunicationLog::CHANNEL_EMAIL => strtolower(trim((string) $attendee->email)),
+                        CommunicationLog::CHANNEL_SMS, CommunicationLog::CHANNEL_WHATSAPP =>
+                            app(\App\Services\PhoneNumberService::class)->normalize($attendee->phone),
+                        default => null,
+                    }
+                    : null;
+                $invalid = ! $attendee
+                    || (int) $attendee->event_id !== (int) $campaign->event_id
+                    || in_array($attendee->status, ['rejected', 'cancelled'], true)
+                    || blank($currentContact)
+                    || $currentContact !== $communicationLog->recipient;
+            }
+
+            if ($invalid) {
+                // Do not synchronize a mismatched recipient or campaign.
+                $communicationLog->forceFill([
+                    'status' => CommunicationLog::STATUS_FAILED,
+                    'error' => 'Campaign or recipient is no longer eligible for delivery.',
+                    'failed_at' => now(),
+                ])->save();
+                if ($campaign && $recipient
+                    && (int) $campaign->event_id === (int) $communicationLog->event_id
+                    && (int) $recipient->communication_campaign_id === (int) $campaign->id
+                    && $recipient->attendee_id == $communicationLog->attendee_id
+                    && $recipient->ticket_order_id == $communicationLog->ticket_order_id) {
+                    $communicationLog->syncCampaignRecipient();
+                    $this->syncCampaignLifecycle($communicationLog);
+                }
+                return;
+            }
+        }
+
+        $order = null;
+        if ($communicationLog->purpose === CommunicationLog::PURPOSE_TICKET_BUYER_CAMPAIGN) {
+            $order = $communicationLog->ticketOrder;
+            if (! $order
+                || (int) $order->event_id !== (int) $communicationLog->event_id
+                || app(CommunicationCampaignService::class)->ticketBuyerRecipient($order, $communicationLog->channel) !== $communicationLog->recipient
+            ) {
+                $communicationLog->markFailed('Ticket order or buyer contact is no longer eligible for this campaign.');
+                $this->syncCampaignLifecycle($communicationLog);
+
+                return;
+            }
+        }
+
+        // Claim atomically before any provider submission. A second worker
+        // must not send the same log while the first is processing it.
+        $claimed = CommunicationLog::query()->whereKey($communicationLog->id)
+            ->whereIn('status', [CommunicationLog::STATUS_PENDING, CommunicationLog::STATUS_QUEUED])
+            ->update(['status' => CommunicationLog::STATUS_SENDING, 'error' => null, 'failed_at' => null]);
+        if ($claimed !== 1) {
+            return;
+        }
+        $communicationLog->refresh();
+
+        $providerAttempted = false;
         try {
-            $communicationLog->markSending();
+            $communicationLog->syncCampaignRecipient();
+            $this->incrementRecipientAttempts($communicationLog);
 
             $this->markCampaignProcessing(
                 $communicationLog
@@ -111,22 +187,63 @@ class SendAutomaticCommunicationJob implements ShouldQueue
                 $communicationLog
             );
 
+            $deliveryLog = $communicationLog;
+            if ($order) {
+                $renderer = app(TicketAccessMessageFactory::class);
+                $deliveryLog = clone $communicationLog;
+                $deliveryLog->message = $renderer->renderForOrder((string) $communicationLog->message, $order);
+                if ($communicationLog->subject !== null) {
+                    $deliveryLog->subject = str_replace(
+                        ["\r", "\n"],
+                        ' ',
+                        $renderer->renderForOrder($communicationLog->subject, $order),
+                    );
+                }
+            }
+
+            // Recheck eligibility after claiming the log, before provider submission.
+            if ($communicationLog->communication_campaign_id === null
+                && in_array($communicationLog->purpose, ['registration_confirmed', CommunicationLog::PURPOSE_BADGE_RESEND], true)) {
+                $attendee = $communicationLog->attendee()->first();
+                if (! $attendee || (int) $attendee->event_id !== (int) $communicationLog->event_id
+                    || ! app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee)) {
+                    $communicationLog->markFailed('Registration is no longer eligible for confirmation or badge delivery.');
+                    return;
+                }
+            }
+
+            if ($communicationLog->purpose === CommunicationLog::PURPOSE_BADGE_RESEND) {
+                $attendee = $communicationLog->attendee()->first();
+                $currentRecipient = $attendee ? match ($communicationLog->channel) {
+                    CommunicationLog::CHANNEL_EMAIL => strtolower(trim((string) $attendee->email)),
+                    CommunicationLog::CHANNEL_SMS, CommunicationLog::CHANNEL_WHATSAPP => app(SmsService::class)->normalizeRecipient((string) $attendee->phone),
+                    default => null,
+                } : null;
+
+                if (! $attendee || ! $attendee->badgeSvgExists() || blank($currentRecipient)
+                    || $currentRecipient !== $communicationLog->recipient) {
+                    $communicationLog->markFailed('Badge unavailable or recipient contact changed before delivery.');
+                    return;
+                }
+            }
+
+            $providerAttempted = true;
             $providerMessageId = match (
                 $communicationLog->channel
             ) {
                 CommunicationLog::CHANNEL_SMS =>
                     $this->sendSms(
-                        $communicationLog
+                        $deliveryLog
                     ),
 
                 CommunicationLog::CHANNEL_EMAIL =>
                     $this->sendEmail(
-                        $communicationLog
+                        $deliveryLog
                     ),
 
                 CommunicationLog::CHANNEL_WHATSAPP =>
                     $this->sendWhatsApp(
-                        $communicationLog
+                        $deliveryLog
                     ),
 
                 default =>
@@ -136,9 +253,21 @@ class SendAutomaticCommunicationJob implements ShouldQueue
                     ),
             };
 
-            $communicationLog->markSent(
-                $providerMessageId
-            );
+            // A delivery receipt may have arrived before the worker persisted
+            // the provider response. Never downgrade delivered to sent.
+            $updated = CommunicationLog::query()->whereKey($communicationLog->id)
+                ->where('status', CommunicationLog::STATUS_SENDING)
+                ->update([
+                    'status' => CommunicationLog::STATUS_SENT,
+                    'provider_message_id' => $providerMessageId,
+                    'sent_at' => now(),
+                    'error' => null,
+                    'failed_at' => null,
+                ]);
+            $communicationLog->refresh();
+            if ($updated === 1) {
+                $communicationLog->syncCampaignRecipient();
+            }
 
             $this->syncCampaignLifecycle(
                 $communicationLog
@@ -177,6 +306,24 @@ class SendAutomaticCommunicationJob implements ShouldQueue
             report(
                 $exception
             );
+
+            $communicationLog->refresh();
+            if ($communicationLog->isSent()) {
+                return;
+            }
+
+            // Once delivery has been attempted, a timeout or persistence error
+            // does not establish that the provider rejected the message.
+            // Preserve sending for investigation instead of automatic resends.
+            if ($providerAttempted) {
+                CommunicationLog::query()->whereKey($communicationLog->id)
+                    ->where('status', CommunicationLog::STATUS_SENDING)
+                    ->update(['error' => 'Delivery outcome uncertain; reconcile before retrying.']);
+                Log::warning('Communication delivery outcome requires reconciliation.', [
+                    'communication_log_id' => $communicationLog->id,
+                ]);
+                return;
+            }
 
             $isFinalAttempt =
                 $this->attempts()
@@ -773,18 +920,10 @@ class SendAutomaticCommunicationJob implements ShouldQueue
 
             try {
                 if (
-                    Storage::disk(
-                        'public'
-                    )->exists(
-                        $normalizedBadgePath
-                    )
+                    \App\Services\BadgeStorage::exists($normalizedBadgePath)
                 ) {
                     $badgeAbsolutePath =
-                        Storage::disk(
-                            'public'
-                        )->path(
-                            $normalizedBadgePath
-                        );
+                        \App\Services\BadgeStorage::diskFor($normalizedBadgePath)->path($normalizedBadgePath);
 
                     $extension =
                         pathinfo(
@@ -946,6 +1085,19 @@ class SendAutomaticCommunicationJob implements ShouldQueue
         |--------------------------------------------------------------------------
         */
 
+        $campaignArtwork = $communicationLog->campaign?->recipient_filter ?? [];
+        $thankYouCampaign = $communicationLog->purpose === CommunicationLog::PURPOSE_TICKET_BUYER_CAMPAIGN
+            && str_contains(strtolower((string) ($communicationLog->campaign?->name ?? '')), 'thank you and spotify release');
+        $posterPath = $campaignArtwork['email_poster_path'] ?? null;
+        $artwork = app(\App\Services\CampaignArtworkService::class);
+        $posterUrl = $artwork->posterUrl((int) $communicationLog->event_id, $posterPath);
+        $campaignActionUrl = $campaignArtwork['email_action_url'] ?? null;
+        if (! $artwork->validActionUrl($campaignActionUrl)) {
+            $campaignActionUrl = null;
+        }
+        $campaignActionLabel = $campaignArtwork['email_action_label'] ?? null;
+        $spotifyAction = is_string($campaignActionUrl) && str_starts_with($campaignActionUrl, 'https://open.spotify.com/');
+
         $emailLabel =
             str_contains(
                 strtolower($subject),
@@ -969,6 +1121,10 @@ class SendAutomaticCommunicationJob implements ShouldQueue
                 'event' =>
                     $event,
 
+                'ticketCampaignUrl' => $communicationLog->purpose === CommunicationLog::PURPOSE_TICKET_BUYER_CAMPAIGN
+                    ? route('public.ticket-orders.show', ['token' => $communicationLog->ticketOrder->public_token])
+                    : null,
+
                 'emailLabel' =>
                     $emailLabel,
 
@@ -978,11 +1134,12 @@ class SendAutomaticCommunicationJob implements ShouldQueue
                 'alertMessage' =>
                     null,
 
-                'actionUrl' =>
-                    null,
-
-                'actionLabel' =>
-                    null,
+                'campaignPosterUrl' => $posterUrl,
+                'thankYouCampaign' => $thankYouCampaign,
+                'actionUrl' => $campaignActionUrl,
+                'actionLabel' => $campaignActionLabel,
+                'actionButtonColor' => $spotifyAction ? '#1DB954' : '#007AB2',
+                'actionPlayIcon' => $spotifyAction,
 
                 'actionIntro' =>
                     null,
@@ -1344,10 +1501,20 @@ class SendAutomaticCommunicationJob implements ShouldQueue
             return;
         }
 
-        $communicationLog->markFailed(
-            $exception?->getMessage()
-                ?: 'Automatic communication job failed.'
-        );
+        // Late callbacks must not overwrite successful or uncertain delivery.
+        $updated = CommunicationLog::query()->whereKey($communicationLog->id)
+            ->whereIn('status', [CommunicationLog::STATUS_PENDING, CommunicationLog::STATUS_QUEUED])
+            ->whereNull('sent_at')->whereNull('delivered_at')->whereNull('provider_message_id')
+            ->update([
+                'status' => CommunicationLog::STATUS_FAILED,
+                'failed_at' => now(),
+                'error' => $exception?->getMessage() ?: 'Automatic communication job failed.',
+            ]);
+        if ($updated !== 1) {
+            return;
+        }
+        $communicationLog->refresh();
+        $communicationLog->syncCampaignRecipient();
 
         $this->syncCampaignLifecycle(
             $communicationLog

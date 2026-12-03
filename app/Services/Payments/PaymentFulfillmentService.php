@@ -11,7 +11,9 @@ use App\Services\Tickets\TicketAccessDeliveryService;
 use App\Services\Tickets\TicketAvailabilityService;
 use App\Services\Tickets\TicketIssuanceService;
 use App\Services\Tickets\TicketUpgradeFulfillmentService;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 use Throwable;
 
@@ -30,88 +32,88 @@ class PaymentFulfillmentService
 
     public function fulfill(Payment $payment): Payment
     {
-        $payment = DB::transaction(function () use ($payment): Payment {
-            $lockedPayment = Payment::query()
-                ->with([
-                    'attendee.event.paymentSetting',
-                    'ticketOrder',
-                    'ticketUpgrade',
-                    'donation',
-                ])
-                ->lockForUpdate()
-                ->findOrFail($payment->getKey());
-
-            if ($lockedPayment->status !== Payment::STATUS_COMPLETED) {
-                throw new RuntimeException('Payment must be completed before fulfillment.');
-            }
-
-            if ($lockedPayment->fulfilled_at) {
-                return $lockedPayment;
-            }
-
-            return $lockedPayment;
-        });
-
-        if ($payment->fulfilled_at) {
-            return $payment->fresh();
-        }
-
         try {
-            if ($payment->merchandise_order_id) {
-                $this->fulfillMerchandisePayment($payment);
-                $this->markPaymentFulfilled($payment);
-                try {
-                    app(\App\Services\MerchandisePurchaseNotificationService::class)
-                        ->queueForPayment($payment->fresh());
-                } catch (\Throwable $notificationException) {
-                    report($notificationException);
+            // Keep the payment claim and database-only fulfillment in the same
+            // transaction. A second worker must wait for the committed marker.
+            $relation = DB::transaction(function () use ($payment): ?string {
+                $lockedPayment = Payment::query()->lockForUpdate()->findOrFail($payment->getKey());
+                if ($lockedPayment->status !== Payment::STATUS_COMPLETED) {
+                    throw new RuntimeException('Payment must be completed before fulfillment.');
                 }
-                return $payment->fresh(['merchandiseOrder']);
+                if ($lockedPayment->fulfilled_at) {
+                    return null;
+                }
+
+                if ($lockedPayment->merchandise_order_id) {
+                    $this->fulfillMerchandisePayment($lockedPayment);
+                    $relation = 'merchandiseOrder';
+                } elseif ($lockedPayment->ticket_upgrade_id) {
+                    \App\Models\TicketUpgrade::query()->lockForUpdate()->findOrFail($lockedPayment->ticket_upgrade_id);
+                    $this->assertNoPreviouslyFulfilledPayment($lockedPayment, 'ticket_upgrade_id');
+                    $this->ticketUpgradeFulfillmentService->fulfill($lockedPayment);
+                    $relation = 'ticketUpgrade';
+                } elseif ($lockedPayment->donation_id) {
+                    $this->fulfillDonationPayment($lockedPayment);
+                    $relation = 'donation';
+                } elseif ($lockedPayment->ticket_order_id) {
+                    $this->fulfillTicketPayment($lockedPayment);
+                    $relation = 'ticketOrder';
+                } elseif ($lockedPayment->attendee_id) {
+                    // Registration includes file generation and messaging; retain
+                    // its existing separate workflow until those effects are audited.
+                    return 'attendee';
+                } else {
+                    throw new RuntimeException('Payment has no fulfillment target.');
+                }
+
+                $lockedPayment->forceFill(['fulfilled_at' => now()])->save();
+
+                return $relation;
+            });
+
+            if ($relation === null) {
+                return $payment->fresh();
             }
 
-            if ($payment->ticket_upgrade_id) {
-                $upgrade = $this->ticketUpgradeFulfillmentService->fulfill($payment);
-
-                $this->markPaymentFulfilled($payment);
-
-                $this->ticketAccessDeliveryService->queueUpgradeCompleted($upgrade);
-
-                return $payment->fresh(['ticketUpgrade']);
+            $payment = $payment->fresh([$relation]);
+            if ($relation === 'attendee') {
+                return $this->fulfillRegistrationWithLock($payment);
             }
 
-            if ($payment->donation_id) {
-                $this->fulfillDonationPayment($payment);
-                $this->markPaymentFulfilled($payment);
-
-                return $payment->fresh(['donation']);
-            }
-
-            if ($payment->ticket_order_id) {
-                $this->fulfillTicketPayment($payment);
-                $this->markPaymentFulfilled($payment);
-                $this->queueTicketAccessLink($payment);
-
-                try {
+            // Notification failures must not undo committed financial changes.
+            try {
+                if ($relation === 'merchandiseOrder') {
+                    app(\App\Services\MerchandisePurchaseNotificationService::class)->queueForPayment($payment);
+                } elseif ($relation === 'ticketUpgrade') {
+                    $this->ticketAccessDeliveryService->queueUpgradeCompleted($payment->ticketUpgrade);
+                } elseif ($relation === 'ticketOrder') {
+                    $this->queueTicketAccessLink($payment);
                     app(\App\Services\Tickets\OrganizerTicketSaleNotificationService::class)
                         ->queueForPaidOrder((int) $payment->ticket_order_id);
-                } catch (\Throwable $notificationException) {
-                    report($notificationException);
                 }
-
-                return $payment->fresh(['ticketOrder']);
+            } catch (Throwable $notificationException) {
+                report($notificationException);
             }
 
-            if ($payment->attendee_id) {
-                $this->fulfillAttendeePayment($payment);
-                $this->markPaymentFulfilled($payment);
-
-                return $payment->fresh(['attendee']);
-            }
-
-            throw new RuntimeException('Payment has no attendee, ticket order, ticket upgrade, or donation to fulfill.');
+            return $payment;
         } catch (Throwable $exception) {
             report($exception);
             throw $exception;
+        }
+    }
+
+    // Caller holds the shared fulfillment target row lock. Do not lock
+    // competing payment rows: another worker may already hold one.
+    private function assertNoPreviouslyFulfilledPayment(Payment $payment, string $target): void
+    {
+        $previous = Payment::query()
+            ->where($target, $payment->{$target})
+            ->where('id', '!=', $payment->id)
+            ->whereNotNull('fulfilled_at')
+            ->exists();
+
+        if ($previous) {
+            throw new RuntimeException('Another payment already fulfilled this target. Payment requires manual reconciliation.');
         }
     }
 
@@ -126,6 +128,8 @@ class PaymentFulfillmentService
                 || strtoupper((string) $payment->currency) !== 'TZS') {
                 throw new RuntimeException('Merchandise payment does not match the order.');
             }
+
+            $this->assertNoPreviouslyFulfilledPayment($payment, 'merchandise_order_id');
 
             // A completed gateway payment is not proof that the reservation
             // still owns stock. Late payments must be reviewed or refunded.
@@ -151,6 +155,10 @@ class PaymentFulfillmentService
                 ->lockForUpdate()
                 ->findOrFail($payment->donation_id);
 
+            if ((int) $donation->event_id !== (int) $payment->event_id) {
+                throw new RuntimeException('Donation does not belong to the payment event.');
+            }
+
             if ((string) $donation->currency !== (string) $payment->currency) {
                 throw new RuntimeException('Donation payment currency does not match the donation currency.');
             }
@@ -158,6 +166,8 @@ class PaymentFulfillmentService
             if (bccomp((string) $donation->amount, (string) $payment->amount, 2) !== 0) {
                 throw new RuntimeException('Donation payment amount does not match the donation amount.');
             }
+
+            $this->assertNoPreviouslyFulfilledPayment($payment, 'donation_id');
 
             if ($donation->status === \App\Models\Donation::STATUS_COMPLETED) {
                 return;
@@ -180,6 +190,13 @@ class PaymentFulfillmentService
             if ((int) $lockedOrder->event_id !== (int) $payment->event_id) {
                 throw new RuntimeException('Ticket order does not belong to the payment event.');
             }
+
+            if (bccomp((string) $lockedOrder->total, (string) $payment->amount, 2) !== 0
+                || strtoupper((string) $lockedOrder->currency) !== strtoupper((string) $payment->currency)) {
+                throw new RuntimeException('Ticket payment amount or currency does not match the order.');
+            }
+
+            $this->assertNoPreviouslyFulfilledPayment($payment, 'ticket_order_id');
 
             if ($lockedOrder->isCancelled()) {
                 throw new RuntimeException('Cancelled ticket order cannot be fulfilled.');
@@ -271,6 +288,51 @@ class PaymentFulfillmentService
         $this->ticketAccessDeliveryService->queueAutomatic($order);
     }
 
+    // File generation and communication dispatch must remain outside the
+    // database transaction. Serialize registration fulfillment by attendee
+    // (not payment ID), including distinct completed payment attempts.
+    private function fulfillRegistrationWithLock(Payment $payment): Payment
+    {
+        $lock = Cache::lock('payment:registration-fulfillment:' . $payment->attendee_id, 300);
+
+        if (! $lock->get()) {
+            throw new RuntimeException('Registration fulfillment is already in progress.');
+        }
+
+        try {
+            $payment = Payment::query()->findOrFail($payment->id);
+
+            if (! $payment->isCompleted()) {
+                throw new RuntimeException('Payment must be completed before fulfillment.');
+            }
+
+            if ($payment->isFulfilled()) {
+                return $payment;
+            }
+
+            $previous = Payment::query()
+                ->where('attendee_id', $payment->attendee_id)
+                ->where('id', '!=', $payment->id)
+                ->whereNull('ticket_order_id')
+                ->whereNull('ticket_upgrade_id')
+                ->whereNull('donation_id')
+                ->whereNull('merchandise_order_id')
+                ->whereNotNull('fulfilled_at')
+                ->exists();
+
+            if ($previous) {
+                throw new RuntimeException('Another payment already fulfilled this registration. Payment requires manual reconciliation.');
+            }
+
+            $this->fulfillAttendeePayment($payment);
+            $this->markPaymentFulfilled($payment);
+
+            return $payment->fresh(['attendee']);
+        } finally {
+            $lock->release();
+        }
+    }
+
     private function fulfillAttendeePayment(Payment $payment): void
     {
         $payment->loadMissing(['attendee.event.paymentSetting']);
@@ -288,11 +350,23 @@ class PaymentFulfillmentService
             throw new RuntimeException('Payment attendee event is missing.');
         }
 
-        $settings = $event->paymentSetting;
+        if ((int) $event->id !== (int) $payment->event_id) {
+            throw new RuntimeException('Attendee does not belong to the payment event.');
+        }
 
+        if ((int) $event->organization_id !== (int) $payment->organization_id) {
+            throw new RuntimeException('Attendee event does not belong to the payment organization.');
+        }
+
+        if (! $attendee->isApproved()) {
+            throw new RuntimeException('Registration is no longer eligible for fulfillment. Payment requires manual reconciliation.');
+        }
+
+        // A verified registration payment must repair missing automatic badges,
+        // regardless of whether earlier badge release was permitted.
         if (
             $event->registration_auto_generate_badge
-            && (! $settings || $settings->payment_required_before_badge)
+            && ! $attendee->badgeSvgExists()
         ) {
             $this->badgeGenerationService->generateForAttendee($attendee);
             $attendee->refresh();

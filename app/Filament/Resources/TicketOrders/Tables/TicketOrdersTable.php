@@ -29,6 +29,7 @@ class TicketOrdersTable
                     ->copyable(),
 
                 TextColumn::make('event.name')
+                    ->visible(fn ($livewire): bool => ($livewire->workspaceEventId ?? null) === null)
                     ->label('Event')
                     ->searchable()
                     ->sortable()
@@ -114,9 +115,11 @@ class TicketOrdersTable
             ])
             ->filters([
                 SelectFilter::make('event_id')
+                    ->visible(fn ($livewire): bool => ($livewire->workspaceEventId ?? null) === null)
                     ->label('Event')
-                    ->options(
+                    ->options(fn ($livewire) =>
                         Event::query()
+                            ->when(($livewire->workspaceEventId ?? null) !== null, fn ($query) => $query->whereKey($livewire->workspaceEventId))
                             ->accessibleBy(auth()->user())
                             ->orderBy('name')
                             ->pluck('name', 'id')
@@ -157,7 +160,8 @@ class TicketOrdersTable
                             ->options(fn (TicketOrder $record): array => app(ManualTicketResendService::class)->availableChannels($record))
                             ->required(),
                     ])
-                    ->action(function (TicketOrder $record, array $data): void {
+                    ->action(function (TicketOrder $record, array $data, $livewire): void {
+                        abort_unless(($livewire->workspaceEventId ?? null) === null || (int) $record->event_id === $livewire->workspaceEventId, 403);
                         $user = auth()->user();
 
                         if (! $user) {
@@ -186,7 +190,7 @@ class TicketOrdersTable
                     }),
 
                 EditAction::make()
-                    ->visible(fn (): bool => ! auth()->user()?->isTicketOrganizer()),
+                    ->visible(fn (TicketOrder $record): bool => \App\Filament\Resources\TicketOrders\TicketOrderResource::canEdit($record)),
             ]);
     }
 }
