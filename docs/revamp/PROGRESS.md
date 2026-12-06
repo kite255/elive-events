@@ -138,3 +138,115 @@ Documentation-only initial phase. No business logic, migrations, deployments or 
 - Finance validation run 47193034299 at 9bfd794 completed frontend build, PHP lint, finance guards, PostgreSQL migrations and payout concurrency successfully. Full Laravel suite: 995 passed, 3 failed, 7 skipped (4727 assertions). The three failures report missing pdfinfo and zbarimg binaries in the finance CI runner.
 - Commit ea28ce4 adds poppler-utils and zbar-tools to the existing rendering dependency installation and verifies both commands. No application or migration changes; no tests disabled. Full regression rerun pending verification.
 - Phase 4 remains open. PR #219 staging integration requires successful combined checks and staging acceptance; no merge or deployment performed in this checkpoint. Rollback by reverting the CI dependency commit.
+
+### 2026-12-03 — Staging integration completed (PR #219)
+- Finance validation run 47196007073 at 77ec1b9 passed both jobs: 998 Laravel tests passed, 7 skipped, zero failures (4767 assertions, 46.87 seconds). All three previously failing badge PDF/QR tests passed. Platform validation run 47195997743 passed frontend, Blade, Laravel, PostgreSQL and concurrency jobs at the same head.
+- PR #219 merged with history preserved into staging at 35aa8fad840a56fb4ea03734899383fa205281dd. Pre-merge comparison: 1052 commits ahead, zero behind; 417 changed files. Previous staging reference: 86185e69706b9e866abeabff571b164de460954d. No main merge or production deployment.
+- Phase 4 remains open. Coolify deployment, staging database backup and migration verification, private badge storage/delivery, queue runtime, responsive browser acceptance, physical print/real-device QR and safe payment sandbox validation remain unverified. Verify deployed revision before accepting staging. Continue communications authorization and contextual workspace review after staging acceptance.
+
+### 2026-12-04 — Phase 4 sidebar navigation checkpoint
+- bfac377 and 1054911 implement nested route highlighting and scoped record context with regression coverage. Platform run 47199201208 passed 1003 tests, 7 skipped, 4884 assertions.
+- QR page context and permission-aware return links implemented in 4b966fd, 8194617, 6c2bdeb; mismatched record coverage 1855aff. Platform run 47205229580 passed 1004 tests, 7 skipped, 4885 assertions (36.68s); frontend 15, PostgreSQL 15/39, concurrency 2/15. No migrations or new dependencies.
+- Dedicated HTTP QR-page context/editor return and read-only officer return tests added in 0531163 and ec4b0bf. Run 47206189075 in progress when checked; results not yet accepted. Changes are on feature/platform-ui-redesign; staging remains 35aa8fa, production unchanged. Rollback by reverting sidebar/QR commits in reverse order.
+- Next: verify combined CI, correct any failures, integrate into staging only after approval and successful checks; verify deployed revision and desktop/mobile, collapsed/expanded, dark/light and scoped navigation manually. Phase 4 remains open; continue communications record authorization and scoped actions after sidebar acceptance.
+
+### 2026-12-06 — Phase 4 security and performance checkpoint
+
+- Upgraded Laravel from 12.70.2 to 12.75.0, Filament
+  from 5.11.0 to 5.12.5 and Livewire from 4.4.8
+  to 4.4.11.
+- Composer previously reported 55 security advisories.
+  Current installed and locked production dependency
+  audits report no security vulnerability advisories.
+  npm audit reports zero vulnerabilities.
+- Preserved approved workspace designs, contextual
+  navigation, payment scoping and event isolation.
+- Database inventory identified 83 tables, 306 indexes
+  and 52 foreign-key indexing candidates.
+- Local payment investigation identified 17,285
+  transaction records, including 14,035 processing
+  checks for one unresolved historical Pesapal payment.
+- Implemented adaptive reconciliation scheduling,
+  bounded batches, due-time ordering, scheduled
+  payment cache locks and a soft execution budget.
+- Added progressive gateway failure backoff and
+  aging-payment review tracking.
+- Preserved historical transactions, financial snapshots,
+  gateway verification and existing fulfillment rules.
+- Added gate-staff restrictions to manual payment
+  reconciliation and fulfillment retry operations.
+- Corrected local Redis and database queue retry
+  intervals to 360 seconds.
+- Cross-process Redis lock smoke test passed.
+- Targeted payment SQLite regression: 23 passed,
+  90 assertions.
+- Targeted PostgreSQL regression including payout
+  concurrency: 24 passed, 94 assertions.
+- Full isolated SQLite regression: 1026 passed,
+  7 skipped, zero failures, 5009 assertions, 76.18 seconds.
+- Previous frontend build and 15 Badge Designer
+  frontend tests passed after dependency upgrades.
+- Application source whitespace checks passed.
+  Generated Filament assets retain vendor formatting.
+- Pending: application-specific distributed
+  reconciliation concurrency, final infrastructure
+  regression, browser acceptance, CI and staging release.
+- Payment review flag is stored; dedicated administrative
+  review interface remains pending.
+- No production deployment or historical financial
+  record deletion performed.
+- Phase 4 remains open. Continue incremental staging
+  integration followed by database indexing,
+  query optimization and capacity validation.
+
+### 2026-12-06 — Final infrastructure regression
+
+- All seven infrastructure-specific tests skipped by
+  the SQLite regression passed in isolated environments.
+- PostgreSQL badge, certificate and payout concurrency
+  plus Redis certificate worker: 4 passed, 86 assertions.
+- Merchandise concurrency: 3 passed, 24 assertions.
+- Latest certificate benchmark: 10 certificates issued,
+  enqueue 0.031s, worker 2.882s, total 2.913s,
+  worker throughput 3.47 certificates per second.
+- This small-batch benchmark does not establish
+  production capacity.
+- Development branch and remote agree at 1be110c.
+- Staging remains at 35aa8fa. Branch comparison:
+  one staging-only and twelve development-only commits
+  before new local commits.
+- Application-specific scheduled payment concurrency,
+  browser verification and staging integration remain
+  outstanding.
+
+### 2026-12-06 — Distributed reconciliation acceptance
+
+- Application-level scheduled payment reconciliation
+  concurrency passed using real PostgreSQL, shared Redis
+  and independent PHP processes.
+- Initial test failure was caused by stale Eloquent model
+  state. Refreshing the fixture resolved the issue
+  without relaxing the concurrency assertions.
+- Concurrency regression: 1 passed, 37 assertions,
+  duration 1.63 seconds.
+- Verified that an eligible payment cannot be reconciled
+  by a second scheduler process while the first holds
+  its Redis lock.
+- Gateway synchronization was mocked. No real payments
+  or communications were initiated.
+- Full application baseline: 1026 passed, 7 skipped,
+  5009 assertions.
+- All seven previously skipped infrastructure tests
+  passed separately. The new distributed reconciliation
+  test also passed.
+- Security dependency commit: 49078f7.
+- Contextual workspace commit: a091460.
+- Scheduled reconciliation locking does not yet
+  coordinate every webhook and manual status pathway.
+- Browser acceptance, final CI, staging deployment
+  and effective deployed queue configuration remain
+  release gates.
+- Next workstream after staging integration:
+  targeted database indexing, query optimization,
+  representative data benchmarks and capacity testing.
+- No production deployment performed.

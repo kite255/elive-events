@@ -667,10 +667,10 @@ class AttendeesTable
                                 )
                         )
                         ->url(
-                            fn ($record): string =>
+                            fn ($record, $livewire): string =>
                                 AttendeeResource::getUrl(
                                     'qr-code',
-                                    ['record' => $record]
+                                    ['record' => $record] + (($livewire->workspaceEventId ?? null) === null ? [] : ['event_id' => $livewire->workspaceEventId])
                                 )
                         ),
 

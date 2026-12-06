@@ -388,7 +388,7 @@
                 </button>
 
                 <a
-                    href="{{ \App\Filament\Resources\Attendees\AttendeeResource::getUrl('edit', ['record' => $record]) }}"
+                    href="{{ $this->getAttendeeReturnUrl() }}"
                     class="elive-btn elive-btn-light"
                 >
                     Back to Attendee

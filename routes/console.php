@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\Payment;
-use App\Services\Payments\PaymentService;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -17,72 +16,21 @@ Artisan::command('inspire', function () {
 Artisan::command(
     'payments:reconcile',
     function () {
-        $paymentService =
-            app(
-                PaymentService::class
-            );
+        $summary = app(
+            \App\Services\Payments\ScheduledPaymentReconciliation::class
+        )->run();
 
-        $processed = 0;
-        $failed = 0;
-
-        Payment::query()
-            ->whereIn(
-                'status',
-                [
-                    Payment::STATUS_PENDING,
-                    Payment::STATUS_PROCESSING,
-                ]
-            )
-            ->whereNotNull(
-                'provider_tracking_id'
-            )
-            ->where(
-                'provider_tracking_id',
-                '<>',
-                ''
-            )
-            ->chunkById(
-                100,
-                function ($payments) use (
-                    $paymentService,
-                    &$processed,
-                    &$failed
-                ): void {
-                    foreach (
-                        $payments as $payment
-                    ) {
-                        try {
-                            $paymentService
-                                ->syncFromGateway(
-                                    $payment
-                                );
-
-                            $processed++;
-                        } catch (
-                            \Throwable $exception
-                        ) {
-                            $failed++;
-
-                            report(
-                                $exception
-                            );
-                        }
-                    }
-                }
-            );
-
-        $this->info(
-            sprintf(
-                'Payment reconciliation completed. Processed: %d, Failed: %d.',
-                $processed,
-                $failed
-            )
-        );
+        $this->info(sprintf(
+            'Payment reconciliation completed. Processed: %d, Failed: %d, Skipped: %d.',
+            $summary['processed'],
+            $summary['failed'],
+            $summary['skipped']
+        ));
 
         return 0;
     }
 )->purpose(
-    'Synchronize pending and processing payments with their payment gateway'
+    'Synchronize due pending and processing payments with their payment gateway'
 );
 
 /*
@@ -90,8 +38,8 @@ Artisan::command(
 | Scheduled Tasks
 |--------------------------------------------------------------------------
 |
-| Payment reconciliation runs every minute so delayed or missed Pesapal
-| callbacks/IPNs are recovered automatically.
+| Payment reconciliation selects due payments every minute so delayed
+| or missed gateway notifications can be recovered automatically.
 |
 | Ticket-order expiration also runs every minute so expired unpaid
 | reservations release their inventory quickly.

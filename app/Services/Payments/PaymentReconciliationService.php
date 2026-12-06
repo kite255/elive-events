@@ -366,6 +366,12 @@ class PaymentReconciliationService
 
     private function authorize(Payment $payment, User $actor): void
     {
+        if ($actor->is_gate_staff) {
+            throw new RuntimeException(
+                'You are not allowed to manage this payment.'
+            );
+        }
+
         $payment->loadMissing('event');
         $event = $payment->event;
 

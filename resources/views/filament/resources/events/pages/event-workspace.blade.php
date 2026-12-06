@@ -42,9 +42,12 @@
                     @endif
                 </div>
             </div>
-            @if ($settings = $links->get('Event settings'))
-                <x-filament::button tag="a" color="info" icon="heroicon-o-cog-6-tooth" :href="$settings['url']" class="elive-workspace-settings-button">Event settings</x-filament::button>
-            @endif
+            <div class="flex w-full flex-wrap items-end gap-3 sm:w-auto">
+                @livewire(\App\Filament\Widgets\DashboardEventSwitcher::class, ['currentEventId' => $event->id], key('workspace-switcher-'.$event->id))
+                @if ($settings = $links->get('Event settings'))
+                    <x-filament::button tag="a" color="info" icon="heroicon-o-cog-6-tooth" :href="$settings['url']" class="elive-workspace-settings-button">Event settings</x-filament::button>
+                @endif
+            </div>
         </section>
 
         @if ($blockers !== null)

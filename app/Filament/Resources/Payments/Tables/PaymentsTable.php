@@ -2,7 +2,9 @@
 
 namespace App\Filament\Resources\Payments\Tables;
 
-use App\Models\Event;
+use App\Filament\Resources\Events\Pages\EventFinanceWorkspace;
+use App\Filament\Resources\Payments\Pages\ListPayments;
+use App\Filament\Resources\Payments\PaymentResource;
 use App\Models\Organization;
 use App\Models\Payment;
 use App\Models\PaymentGateway;
@@ -133,6 +135,7 @@ class PaymentsTable
             ->filters([
                 SelectFilter::make('event_id')
                     ->label('Event')
+                    ->hidden(fn (ListPayments $livewire): bool => $livewire->workspaceEventId !== null)
                     ->options(
                         fn (): array =>
                             static::eventOptions()
@@ -142,6 +145,7 @@ class PaymentsTable
 
                 SelectFilter::make('organization_id')
                     ->label('Organization')
+                    ->hidden(fn (ListPayments $livewire): bool => $livewire->workspaceEventId !== null)
                     ->options(
                         fn (): array =>
                             static::organizationOptions()
@@ -176,7 +180,7 @@ class PaymentsTable
                     ->label('Payment Method')
                     ->options(
                         fn (): array =>
-                            Payment::query()
+                            PaymentResource::getEloquentQuery()
                                 ->whereNotNull('payment_method')
                                 ->where('payment_method', '!=', '')
                                 ->distinct()
@@ -192,6 +196,10 @@ class PaymentsTable
             ->recordActions([
                 ViewAction::make()
                     ->label('View')
+                    ->url(fn (Payment $record, ListPayments $livewire): string => PaymentResource::getUrl('view', [
+                        'record' => $record,
+                        ...($livewire->workspaceEventId === null ? [] : ['event_id' => $livewire->workspaceEventId]),
+                    ]))
                     ->icon('heroicon-o-eye'),
             ]);
     }
@@ -204,12 +212,7 @@ class PaymentsTable
             return [];
         }
 
-        return Event::query()
-            ->when(
-                ! $user->isSuperAdmin(),
-                fn (Builder $query): Builder =>
-                    $query->accessibleBy($user)
-            )
+        return EventFinanceWorkspace::authorizedEvents($user)
             ->orderBy('name')
             ->pluck('name', 'id')
             ->all();

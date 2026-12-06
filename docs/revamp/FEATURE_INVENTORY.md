@@ -41,3 +41,11 @@ At b5355ed, browser run 46501847731 verified authenticated upload, preview, repl
 | 6 | `EventFinanceReconciliationService`, `PaymentReconciliationService` and `EventPayoutService` implement reconciliation and manual settlements. Refund coverage and staging acceptance need separate review. |
 | 7 | Certificates already have settings, templates, issuance, revocation, verification, delivery and reports. The application tree has no dedicated Photo Frames module. Shared template primitives require review before extending this phase. |
 | 8–9 | Event performance, sales and attendance reports already exist. Organizer/public experience, integrated visual review and release acceptance remain open. |
+
+## 2026-12-04 — Sidebar navigation increment
+| Feature | Status |
+|---|---|
+| Nested route active state | Implemented in EventWorkspaceNavigation; parent links and existing group expansion retained |
+| Attendee QR workspace | Context carried from attendee table, validated at page mount, permission-aware return link; implemented |
+| Event isolation | Existing scoped resource queries and permissions reused; missing and mismatched record context regression passed at 1855aff |
+| Acceptance | Platform run 47205229580 passed 1004 tests, 7 skipped; direct QR page and read-only return tests added subsequently, combined CI pending at this checkpoint; browser/staging acceptance pending |

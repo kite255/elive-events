@@ -12,7 +12,8 @@ final class MerchandiseTestDatabase
         return ($config['database'] ?? '') === 'elive_merchandise_test'
             && empty($config['url'])
             && (($host === '127.0.0.1' && in_array($port, ['5433', '5435'], true))
-                || ($host === 'postgres' && $port === '5432'));
+                || ($host === 'postgres' && $port === '5432')
+                || ($host === 'elive-revamp-test-postgres' && $port === '5432'));
     }
 
     public static function fromEnvironment(): array

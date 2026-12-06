@@ -4,6 +4,7 @@ namespace App\Filament\Resources\Payments\Pages;
 
 use App\Filament\Resources\Payments\PaymentResource;
 use App\Models\Payment;
+use App\Filament\Resources\Payments\Pages\Concerns\HasPaymentWorkspace;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Pages\ViewRecord;
 use Filament\Schemas\Components\Section;
@@ -11,11 +12,14 @@ use Filament\Schemas\Schema;
 
 class ViewPayment extends ViewRecord
 {
+    use HasPaymentWorkspace;
+
     protected static string $resource =
         PaymentResource::class;
 
     public function mount(int|string $record): void
     {
+        $this->loadPaymentWorkspace();
         parent::mount($record);
 
         $this->getRecord()->loadMissing([
@@ -25,6 +29,17 @@ class ViewPayment extends ViewRecord
             'gateway',
             'transactions',
         ]);
+    }
+
+    protected function authorizeAccess(): void
+    {
+        parent::authorizeAccess();
+
+        if ($event = $this->paymentWorkspace()) {
+            $payment = $this->getRecord();
+            abort_unless((int) $payment->event_id === $event->id
+                && (int) $payment->organization_id === $event->organization_id, 404);
+        }
     }
 
     public function getTitle(): string

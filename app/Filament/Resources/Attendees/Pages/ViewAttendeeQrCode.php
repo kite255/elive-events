@@ -21,6 +21,9 @@ class ViewAttendeeQrCode extends Page
     protected string $view =
         'filament.resources.attendees.pages.view-attendee-qr-code';
 
+    #[\Livewire\Attributes\Locked]
+    public ?int $workspaceEventId = null;
+
     public string $qrCodeUrl = '';
 
     public string $checkInUrl = '';
@@ -28,6 +31,11 @@ class ViewAttendeeQrCode extends Page
     public function mount(int|string $record): void
     {
         $this->record = $this->resolveRecord($record);
+        if (request()->has('event_id')) {
+            $id = request()->query('event_id');
+            abort_unless(is_scalar($id) && ctype_digit((string) $id) && (int) $id === (int) $this->record->event_id, 404);
+            $this->workspaceEventId = (int) $id;
+        }
         abort_unless(AttendeeResource::canViewQrCode($this->record) && app(\App\Services\RegistrationCommunicationEligibility::class)->allows($this->record), 403);
 
         /** @var Attendee $attendee */
@@ -50,6 +58,13 @@ class ViewAttendeeQrCode extends Page
 
         $this->checkInUrl =
             'Stored securely inside the QR code.';
+    }
+
+    public function getAttendeeReturnUrl(): string
+    {
+        $record = $this->getRecord();
+        return AttendeeResource::getUrl(AttendeeResource::canEdit($record) ? 'edit' : 'view', ['record' => $record]
+            + ($this->workspaceEventId === null ? [] : ['event_id' => $this->workspaceEventId]));
     }
 
     protected function getHeaderActions(): array

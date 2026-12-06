@@ -48,6 +48,12 @@ class Payment extends Model
         return [
             'amount' => 'decimal:2',
             'initiated_at' => 'datetime',
+            'last_reconciled_at' => 'datetime',
+            'next_reconcile_at' => 'datetime',
+            'reconciliation_attempts' => 'integer',
+            'reconciliation_consecutive_failures' => 'integer',
+            'last_reconciliation_failed_at' => 'datetime',
+            'reconciliation_review_required_at' => 'datetime',
             'paid_at' => 'datetime',
             'fulfilled_at' => 'datetime',
             'failed_at' => 'datetime',

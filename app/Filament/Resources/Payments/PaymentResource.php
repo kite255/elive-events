@@ -5,7 +5,7 @@ namespace App\Filament\Resources\Payments;
 use App\Filament\Resources\Payments\Pages\ListPayments;
 use App\Filament\Resources\Payments\Pages\ViewPayment;
 use App\Filament\Resources\Payments\Tables\PaymentsTable;
-use App\Models\Event;
+use App\Filament\Resources\Events\Pages\EventFinanceWorkspace;
 use App\Models\Payment;
 use App\Models\User;
 use BackedEnum;
@@ -67,104 +67,34 @@ class PaymentResource extends Resource
                 'gateway',
             ]);
 
-        if (! $user instanceof User) {
-            return $query->whereRaw(
-                '1 = 0'
-            );
+        if (! $user instanceof User || $user->is_gate_staff) {
+            return $query->whereRaw('1 = 0');
         }
 
         if ($user->isSuperAdmin()) {
             return $query;
         }
 
-        if ($user->isTicketOrganizer()) {
-            $assignedEventIds =
-                $user->assignedTicketingEventIds();
-
-            if ($assignedEventIds->isEmpty()) {
-                return $query->whereRaw(
-                    '1 = 0'
-                );
-            }
-
-            return $query->whereIn(
-                'event_id',
-                $assignedEventIds
-            );
-        }
-
-        return $query->whereHas(
-            'event',
-            fn (Builder $eventQuery): Builder =>
-                $eventQuery->accessibleBy(
-                    $user
-                )
-        );
+        return $query->whereIn('payments.event_id', EventFinanceWorkspace::authorizedEvents($user)
+            ->whereColumn('events.organization_id', 'payments.organization_id')
+            ->select('events.id'));
     }
-
-    /*
-    |--------------------------------------------------------------------------
-    | Authorization
-    |--------------------------------------------------------------------------
-    */
 
     public static function canViewAny(): bool
     {
         $user = auth()->user();
-
-        if (! $user instanceof User) {
+        if (! $user instanceof User || $user->is_gate_staff) {
             return false;
         }
 
-        if ($user->isSuperAdmin()) {
-            return true;
-        }
-
-        if ($user->isTicketOrganizer()) {
-            return $user
-                ->ticketOrganizerOrganizations()
-                ->exists();
-        }
-
-        return Event::query()
-            ->accessibleBy($user)
-            ->exists();
+        return $user->isSuperAdmin()
+            || ($user->isTicketOrganizer() && $user->ticketOrganizerOrganizations()->exists())
+            || EventFinanceWorkspace::authorizedEvents($user)->exists();
     }
 
-    public static function canView(
-        Model $record
-    ): bool {
-        $user = auth()->user();
-
-        if (
-            ! $user instanceof User
-            || ! $record instanceof Payment
-        ) {
-            return false;
-        }
-
-        if ($user->isSuperAdmin()) {
-            return true;
-        }
-
-        if ($user->isTicketOrganizer()) {
-            if ($record->event_id === null) {
-                return false;
-            }
-
-            return $user
-                ->assignedTicketingEvents()
-                ->where(
-                    'events.id',
-                    $record->event_id
-                )
-                ->exists();
-        }
-
-        return $record
-            ->event
-            ?->isAccessibleBy($user)
-            ?? false;
+    public static function canView(Model $record): bool
+    {
+        return $record instanceof Payment && static::getEloquentQuery()->whereKey($record->getKey())->exists();
     }
 
     public static function canCreate(): bool
