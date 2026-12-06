@@ -250,3 +250,22 @@ Documentation-only initial phase. No business logic, migrations, deployments or 
   targeted database indexing, query optimization,
   representative data benchmarks and capacity testing.
 - No production deployment performed.
+
+## 2026-12-07 — Attendee Infrastructure Regression
+
+- Permanent attendee composite index validated.
+- PostgreSQL migration, rollback and reapplication passed.
+- 60,000 synthetic attendees and 30,000 check-ins preserved.
+- Full SQLite regression: 1026 passed, 8 skipped,
+  5009 assertions.
+- All eight infrastructure-specific tests passed separately.
+- Badge concurrency fixture identifiers corrected using UUIDs.
+- Badge concurrency test passed six consecutive executions.
+- Merchandise concurrency: 3 passed, 24 assertions.
+- Distributed payment reconciliation passed twice.
+- Certificate PostgreSQL, Redis worker and payout
+  concurrency tests passed.
+- Existing database constraints and authorization preserved.
+- Synthetic fixture cleanup remains a test maintenance task.
+- Staging deployment and concurrent application load
+  validation remain pending.
