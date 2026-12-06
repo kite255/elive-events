@@ -269,3 +269,41 @@ Documentation-only initial phase. No business logic, migrations, deployments or 
 - Synthetic fixture cleanup remains a test maintenance task.
 - Staging deployment and concurrent application load
   validation remain pending.
+
+## 2026-12-07 — Attendee Application Regression
+
+- Eager-loaded event payment settings in the attendee
+  resource and event attendee relation manager.
+- Eliminated duplicate private badge existence checks.
+- Preserved legacy public badge storage compatibility.
+- Added four badge storage regression tests.
+- Added permanent attendee relationship query regression.
+- Verified authorized attendee query scoping.
+- Total benchmark queries reduced from 16 to 7.
+- Payment setting queries reduced from 10 to 1.
+- Full regression: 1031 passed, 8 skipped,
+  5027 assertions, 92.20 seconds.
+- No failures reported.
+- No approved interface or navigation changes.
+- Infrastructure tests passed in the previous release;
+  latest application increment requires applicable
+  infrastructure revalidation.
+- Notification security hardening remains next.
+- Concurrent application capacity remains unverified.
+
+### Attendee application infrastructure revalidation
+
+- PostgreSQL badge default concurrency passed.
+- PostgreSQL certificate concurrency passed.
+- Real Redis certificate worker passed.
+- Infrastructure regression: 3 passed, 82 assertions,
+  10.63 seconds.
+- Certificate benchmark: 10 issued, enqueue 0.043s,
+  worker 3.514s, total 3.558s.
+- Worker throughput: 2.85 certificates per second
+  in the small isolated benchmark.
+- Full SQLite regression: 1031 passed, 8 skipped,
+  5027 assertions.
+- Application optimization ready for incremental release.
+- Staging runtime acceptance and concurrent application
+  capacity validation remain pending.

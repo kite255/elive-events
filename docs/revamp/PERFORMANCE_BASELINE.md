@@ -80,3 +80,29 @@ Single-index temporary-table benchmark:
   against the isolated synthetic performance database.
 - Temporary-table results do not establish production
   transaction throughput or concurrent application capacity.
+
+## 2026-12-07 — Attendee Application Optimization
+
+Environment: isolated PostgreSQL performance database.
+
+Sample: 10 attendees across 10 registration events.
+
+| Metric | Baseline | Optimized |
+|---|---:|---:|
+| Total queries | 16 | 7 |
+| Payment setting queries | 10 | 1 |
+| Relationship loading time | 73.871 ms | 12.504 ms |
+| Private badge existence checks | 2 | 1 |
+
+- Total query reduction: 56.25%.
+- Payment setting query reduction: 90%.
+- Private badge existence check reduction: 50%.
+- Event payment settings are eagerly loaded in both
+  attendee management query paths.
+- Private badge storage priority and legacy public
+  storage fallback remain intact.
+- Targeted regression: 28 passed, 192 assertions.
+- Execution time is a single sequential measurement
+  and may be affected by cache warming.
+- Complete Filament rendering and concurrent user
+  capacity have not yet been measured.
