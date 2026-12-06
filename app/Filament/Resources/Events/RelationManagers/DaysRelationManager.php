@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\Events\RelationManagers;
 
+use App\Models\Event;
 use App\Models\EventDay;
 use Filament\Actions\BulkAction;
 use Filament\Actions\BulkActionGroup;
@@ -24,6 +25,7 @@ use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Model;
 
 class DaysRelationManager extends RelationManager
 {
@@ -34,6 +36,14 @@ class DaysRelationManager extends RelationManager
     protected static ?string $modelLabel = 'Event Day';
 
     protected static ?string $pluralModelLabel = 'Event Days';
+
+    public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
+    {
+        return $ownerRecord instanceof Event
+            && $ownerRecord->canBeManagedBy(auth()->user())
+            && ($ownerRecord->isMultiDay() || $ownerRecord->days()->exists())
+            && parent::canViewForRecord($ownerRecord, $pageClass);
+    }
 
     public function form(Schema $schema): Schema
     {

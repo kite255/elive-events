@@ -35,11 +35,22 @@ class EventFinanceWorkspace extends Page
 
     public static function canViewFinance(Event $event, ?User $user): bool
     {
-        return $user instanceof User && ! $user->is_gate_staff
-            && ($user->isSuperAdmin() || ($user->isTicketOrganizer()
-                ? $user->assignedTicketingEvents()->whereKey($event->id)->exists()
-                : $user->canManageOrganization((int) $event->organization_id)))
-            && EventWorkspace::authorizedEvents($user)->whereKey($event->id)->exists();
+        return $user instanceof User && static::authorizedEvents($user)->whereKey($event->id)->exists();
+    }
+
+    public static function authorizedEvents(User $user): \Illuminate\Database\Eloquent\Builder
+    {
+        $events = EventWorkspace::authorizedEvents($user);
+        if ($user->isSuperAdmin() || $user->isTicketOrganizer()) {
+            return $events;
+        }
+
+        $managedOrganizations = $user->activeOrganizations()
+            ->where(fn ($query) => $query->where('organization_user.is_owner', true)
+                ->orWhereIn('organization_user.role', [User::ORGANIZATION_ROLE_OWNER, User::ORGANIZATION_ROLE_ADMIN]))
+            ->select('organizations.id');
+
+        return $events->whereIn('events.organization_id', $managedOrganizations->getQuery());
     }
 
     public function mount(int|string $record): void

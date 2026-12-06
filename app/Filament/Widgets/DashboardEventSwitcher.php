@@ -6,6 +6,7 @@ use App\Filament\Resources\Events\Pages\EventWorkspace;
 use App\Models\User;
 use Filament\Widgets\Widget;
 use Illuminate\Database\Eloquent\Collection;
+use Livewire\Attributes\Locked;
 
 class DashboardEventSwitcher extends Widget
 {
@@ -14,6 +15,9 @@ class DashboardEventSwitcher extends Widget
     protected string $view = 'filament.widgets.dashboard-event-switcher';
 
     protected int|string|array $columnSpan = 'full';
+
+    #[Locked]
+    public ?int $currentEventId = null;
 
     public static function canView(): bool
     {
@@ -27,6 +31,8 @@ class DashboardEventSwitcher extends Widget
         abort_unless(static::canView(), 403);
 
         return EventWorkspace::authorizedEvents(auth()->user())
+            ->when($this->currentEventId !== null, fn ($query) => $query
+                ->orderByRaw('CASE WHEN events.id = ? THEN 0 ELSE 1 END', [$this->currentEventId]))
             ->orderByDesc('starts_at')->orderBy('id')->limit(100)->get(['id', 'name']);
     }
 
