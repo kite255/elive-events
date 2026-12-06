@@ -72,6 +72,7 @@ class AttendeeResource extends Resource
         $query = parent::getEloquentQuery()
             ->with([
                 'event.organization',
+                'event.paymentSetting',
                 'category',
                 'badgeType',
                 'eventDays',

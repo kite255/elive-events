@@ -1084,6 +1084,7 @@ class AttendeesRelationManager extends RelationManager
             ->modifyQueryUsing(
                 fn ($query) => $query->with([
                     'event.organization',
+                    'event.paymentSetting',
                     'category',
                     'badgeType',
                     'eventDays',

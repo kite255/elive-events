@@ -28,6 +28,11 @@ class BadgeStorage
 
     public static function exists(?string $path): bool
     {
-        return filled($path) && self::diskFor($path)->exists($path);
+        if (blank($path)) {
+            return false;
+        }
+
+        return Storage::disk('badges')->exists($path)
+            || Storage::disk('public')->exists($path);
     }
 }
