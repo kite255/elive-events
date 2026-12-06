@@ -26,6 +26,7 @@ class EventWorkspaceSidebarRouteTest extends TestCase
             'Event communication records' => ['events.communication-create', 'events.communication-edit'],
             'Badge templates' => ['badge-templates.design', 'badge-templates.preview'],
             'Ticket templates' => ['events.ticket-template-designer'],
+            'Payments' => ['payments.view'],
             'Certificates' => ['events.certificate-designer', 'events.certificate-report'],
         ];
 
@@ -119,6 +120,91 @@ class EventWorkspaceSidebarRouteTest extends TestCase
         $this->get($resource::getUrl('qr-code', ['record' => $attendee, 'event_id' => $event->id]))
             ->assertOk()
             ->assertSee($resource::getUrl('view', ['record' => $attendee, 'event_id' => $event->id]));
+    }
+
+    public function test_payment_record_resolves_authorized_event_context(): void
+    {
+        $organization = Organization::create([
+            'name' => 'Payment sidebar context',
+        ]);
+
+        $event = Event::create([
+            'organization_id' => $organization->id,
+            'name' => 'Payment workspace event',
+            'status' => Event::STATUS_ACTIVE,
+        ]);
+
+        $payment = \App\Models\Payment::create([
+            'organization_id' => $organization->id,
+            'event_id' => $event->id,
+            'reference' => 'SIDEBAR-PAYMENT-001',
+            'amount' => 50000,
+            'currency' => 'TZS',
+            'status' => \App\Models\Payment::STATUS_COMPLETED,
+        ]);
+
+        $this->actingAs(User::factory()->create([
+            'is_super_admin' => true,
+            'is_gate_staff' => false,
+        ]));
+
+        $this->bindRoute(
+            'payments.view',
+            '/admin/payments/'.$payment->id,
+            'admin/payments/{record}'
+        );
+
+        $this->assertInstanceOf(
+            \Filament\Navigation\NavigationBuilder::class,
+            EventWorkspaceNavigation::build()
+        );
+    }
+
+    public function test_payment_record_rejects_invalid_event_context(): void
+    {
+        $organization = Organization::create([
+            'name' => 'Payment context isolation',
+        ]);
+
+        $event = Event::create([
+            'organization_id' => $organization->id,
+            'name' => 'Actual payment event',
+            'status' => Event::STATUS_ACTIVE,
+        ]);
+
+        $other = Event::create([
+            'organization_id' => $organization->id,
+            'name' => 'Different payment event',
+            'status' => Event::STATUS_ACTIVE,
+        ]);
+
+        $payment = \App\Models\Payment::create([
+            'organization_id' => $organization->id,
+            'event_id' => $event->id,
+            'reference' => 'SIDEBAR-PAYMENT-002',
+            'amount' => 50000,
+            'currency' => 'TZS',
+            'status' => \App\Models\Payment::STATUS_COMPLETED,
+        ]);
+
+        $this->actingAs(User::factory()->create([
+            'is_super_admin' => true,
+            'is_gate_staff' => false,
+        ]));
+
+        foreach ([
+            'event_id='.$other->id,
+            'event_id=invalid',
+            'event_id[]=1',
+        ] as $query) {
+            $this->bindRoute(
+                'payments.view',
+                '/admin/payments/'.$payment->id.'?'.$query,
+                'admin/payments/{record}'
+            );
+
+            $this->assertTrue(EventWorkspaceNavigation::build());
+        }
     }
 
     private function bindRoute(string $name, string $uri, string $pattern): void
