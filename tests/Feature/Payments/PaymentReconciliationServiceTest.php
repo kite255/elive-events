@@ -96,6 +96,73 @@ class PaymentReconciliationServiceTest extends TestCase
         $this->assertFalse($row['can_retry_fulfillment']);
     }
 
+
+    public function test_gate_staff_super_admin_cannot_resync_payment(): void
+    {
+        [$event, $order] = $this->makeOrder();
+
+        $actor = User::factory()->create([
+            'is_super_admin' => true,
+            'is_gate_staff' => true,
+        ]);
+
+        $payment = Payment::query()->create([
+            'organization_id' => $event->organization_id,
+            'event_id' => $event->id,
+            'ticket_order_id' => $order->id,
+            'reference' => 'GATE-SYNC-'.uniqid(),
+            'provider_tracking_id' => 'TRACK-'.uniqid(),
+            'amount' => 10000,
+            'currency' => 'TZS',
+            'status' => Payment::STATUS_PROCESSING,
+        ]);
+
+        $this->mock(
+            \App\Services\Payments\PaymentService::class
+        )->shouldNotReceive('syncFromGateway');
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage(
+            'You are not allowed to manage this payment.'
+        );
+
+        app(PaymentReconciliationService::class)
+            ->resync($payment, $actor);
+    }
+
+    public function test_gate_staff_super_admin_cannot_retry_fulfillment(): void
+    {
+        [$event, $order] = $this->makeOrder();
+
+        $actor = User::factory()->create([
+            'is_super_admin' => true,
+            'is_gate_staff' => true,
+        ]);
+
+        $payment = Payment::query()->create([
+            'organization_id' => $event->organization_id,
+            'event_id' => $event->id,
+            'ticket_order_id' => $order->id,
+            'reference' => 'GATE-FULFILL-'.uniqid(),
+            'amount' => 10000,
+            'currency' => 'TZS',
+            'status' => Payment::STATUS_COMPLETED,
+            'paid_at' => now(),
+        ]);
+
+        $this->mock(
+            \App\Services\Payments\PaymentFulfillmentService::class
+        )->shouldNotReceive('fulfill');
+
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionMessage(
+            'You are not allowed to manage this payment.'
+        );
+
+        app(PaymentReconciliationService::class)
+            ->retryFulfillment($payment, $actor);
+    }
+
     private function makeOrder(): array
     {
         $organization = Organization::query()->create([
