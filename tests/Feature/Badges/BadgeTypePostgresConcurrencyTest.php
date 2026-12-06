@@ -30,8 +30,8 @@ class BadgeTypePostgresConcurrencyTest extends TestCase
 
         try {
             $organization = Organization::create(['name' => 'Badge race '.Str::uuid()]);
-            $event = Event::create(['organization_id' => $organization->id, 'name' => 'Badge race', 'status' => Event::STATUS_ACTIVE]);
-            $outside = Event::create(['organization_id' => $organization->id, 'name' => 'Other event', 'status' => Event::STATUS_ACTIVE]);
+            $event = Event::create(['organization_id' => $organization->id, 'name' => 'Badge race '.Str::uuid(), 'status' => Event::STATUS_ACTIVE]);
+            $outside = Event::create(['organization_id' => $organization->id, 'name' => 'Other event '.Str::uuid(), 'status' => Event::STATUS_ACTIVE]);
             $original = BadgeType::create(['event_id' => $event->id, 'name' => 'Delegate', 'is_default' => true]);
             $a = BadgeType::create(['event_id' => $event->id, 'name' => 'VIP']);
             $b = BadgeType::create(['event_id' => $event->id, 'name' => 'Staff']);
