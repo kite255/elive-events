@@ -124,6 +124,12 @@ class AttendeesRelationManager extends RelationManager
 
     public function table(Table $table): Table
     {
+        $attendeeColumns = array_fill_keys(DbSchema::getColumnListing('attendees'), true);
+
+        $badgeAvailability = new \App\Support\AttendeeBadgeAvailability(
+            app(\App\Services\RegistrationCommunicationEligibility::class),
+        );
+
         return $table
             ->recordTitleAttribute('full_name')
             ->columns([
@@ -267,7 +273,7 @@ class AttendeesRelationManager extends RelationManager
                         'printed' => 'info',
                         default => 'gray',
                     })
-                    ->visible(fn (): bool => DbSchema::hasColumn('attendees', 'badge_status'))
+                    ->visible(fn (): bool => isset($attendeeColumns['badge_status']))
                     ->sortable(),
 
                 IconColumn::make('badge_path')
@@ -280,7 +286,7 @@ class AttendeesRelationManager extends RelationManager
                     ->label('Public Link')
                     ->boolean()
                     ->getStateUsing(fn ($record): bool => filled($record->public_token))
-                    ->visible(fn (): bool => DbSchema::hasColumn('attendees', 'public_token'))
+                    ->visible(fn (): bool => isset($attendeeColumns['public_token']))
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('attendance_status')
@@ -405,7 +411,7 @@ class AttendeesRelationManager extends RelationManager
 
                 SelectFilter::make('badge_status')
                     ->label('Badge Status')
-                    ->visible(fn (): bool => DbSchema::hasColumn('attendees', 'badge_status'))
+                    ->visible(fn (): bool => isset($attendeeColumns['badge_status']))
                     ->options([
                         'pending' => 'Pending',
                         'generating' => 'Generating',
@@ -767,7 +773,7 @@ class AttendeesRelationManager extends RelationManager
                         ->label('View Badge')
                         ->icon('heroicon-o-eye')
                         ->color('info')
-                        ->visible(fn ($record): bool => app(\App\Services\RegistrationCommunicationEligibility::class)->allows($record) && $record->badgeSvgExists())
+                        ->visible(fn ($record): bool => $badgeAvailability->forDisplay($record))
                         ->url(fn ($record): ?string => $record->badgeUrl())
                         ->openUrlInNewTab(),
 
@@ -775,7 +781,7 @@ class AttendeesRelationManager extends RelationManager
                         ->label('Download Badge')
                         ->icon('heroicon-o-arrow-down-tray')
                         ->color('primary')
-                        ->visible(fn ($record): bool => app(\App\Services\RegistrationCommunicationEligibility::class)->allows($record) && $record->badgeSvgExists())
+                        ->visible(fn ($record): bool => $badgeAvailability->forDisplay($record))
                         ->url(fn ($record): ?string => $record->badgeUrl())
                         ->openUrlInNewTab(),
 
@@ -783,7 +789,7 @@ class AttendeesRelationManager extends RelationManager
                         ->label('Mark Printed')
                         ->icon('heroicon-o-printer')
                         ->color('gray')
-                        ->visible(fn ($record): bool => app(\App\Services\RegistrationCommunicationEligibility::class)->allows($record) && $record->badgeSvgExists())
+                        ->visible(fn ($record): bool => $badgeAvailability->forDisplay($record))
                         ->action(function ($record): void {
                             $record = $record->fresh(['event']);
 

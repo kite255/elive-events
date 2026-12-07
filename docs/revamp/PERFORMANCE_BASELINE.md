@@ -132,3 +132,23 @@ Full application regression: 1057 passed, 8 skipped,
 
 No application performance improvement is inferred solely
 from the regression execution time.
+
+## 2026-12-07 — Attendee Display Evaluation Optimization
+
+| Operation | Previous callbacks | Consolidated |
+|---|---:|---:|
+| Global schema visibility | 6 | 1 |
+| Event schema visibility | 3 | 1 |
+| Global badge display evaluation | 6 | 1 |
+| Event badge display evaluation | 3 | 1 |
+
+- Schema checks are consolidated per table configuration.
+- Badge availability is reused per attendee model instance.
+- Dedicated tests verify reuse and evaluator isolation.
+- Actual action authorization remains independent.
+- Callback reductions are conditional source-level
+  expectations, not measured complete-page query counts.
+- Full regression: 1078 passed, 8 skipped, 5257 assertions.
+- PostgreSQL regression: 43 passed, 213 assertions.
+- Actual page latency and concurrent-user capacity
+  remain unverified.

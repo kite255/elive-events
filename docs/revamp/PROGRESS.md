@@ -451,3 +451,75 @@ Documentation-only initial phase. No business logic, migrations, deployments or 
 - Ticket purchasing concurrency.
 - Scanner throughput testing.
 - Progressive application load testing.
+
+## 2026-12-07 — Attendee Table Schema Optimization
+
+### Implementation
+
+- Consolidated display-related attendee schema checks
+  into one column listing per table configuration.
+- Updated the global attendee table and event attendee
+  relation manager.
+- Preserved all existing columns, filters, actions,
+  authorization checks and badge mutation logic.
+- No database migrations or persistent caches introduced.
+
+### Validation
+
+- PHP syntax validation: both modified files passed.
+- Targeted regression: 35 passed, 169 assertions, 8.48s.
+- Full regression: 1073 passed, 8 skipped,
+  5229 assertions, 79.34 seconds.
+- No reported regression failures.
+
+### Remaining validation
+
+- PostgreSQL metadata query benchmark.
+- Complete Filament page performance measurements.
+- Browser acceptance and incremental staging release.
+- Production capacity remains unverified.
+
+### Environment resource policy
+
+- Production uses continuous queue workers and scheduler.
+- Staging uses on-demand workers and scheduler for
+  controlled acceptance testing.
+- Local development uses isolated test infrastructure.
+- Preserve existing queue definitions.
+- Align Redis retry_after with worker and job timeouts.
+- Worker consolidation requires measured resource usage.
+
+## 2026-12-07 — Attendee Badge Display Optimization
+
+### Implementation
+
+- Introduced table-scoped badge availability evaluation
+  using PHP WeakMap.
+- Optimized six global attendee display callbacks.
+- Optimized three event attendee display callbacks.
+- Reused positive and negative display results.
+- Preserved fresh action authorization and eligibility.
+- Preserved confirmation and mutation validation.
+- No persistent security decision caching.
+- No database migration or additional infrastructure.
+- Preserved existing approved interface designs.
+
+### Verified validation
+
+- Five new dedicated regression tests passed.
+- Targeted SQLite regression:
+  40 passed, 197 assertions, 7.80 seconds.
+- Full application regression:
+  1078 passed, 8 skipped, 5257 assertions, 78.10 seconds.
+- Targeted PostgreSQL regression:
+  43 passed, 213 assertions, 16.41 seconds.
+- Zero reported regression failures.
+
+### Remaining acceptance
+
+- Final source review.
+- Livewire display lifecycle browser acceptance.
+- Complete Filament page query profiling.
+- PostgreSQL schema metadata benchmark.
+- Incremental staging integration.
+- Production capacity remains unverified.
