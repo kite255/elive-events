@@ -106,3 +106,29 @@ Sample: 10 attendees across 10 registration events.
   and may be affected by cache warming.
 - Complete Filament rendering and concurrent user
   capacity have not yet been measured.
+
+## 2026-12-07 — Security Increment Infrastructure Revalidation
+
+- Environment: isolated local PostgreSQL and Redis.
+- Badge default concurrency: passed.
+- Certificate PostgreSQL concurrency: passed.
+- Real Redis certificate worker: passed.
+- Infrastructure regression: 3 passed, 82 assertions,
+  8.67 seconds.
+
+| Certificate benchmark | Result |
+|---|---:|
+| Certificates issued | 10 |
+| Enqueue time | 0.068 seconds |
+| Worker time | 3.914 seconds |
+| Total processing time | 3.983 seconds |
+| Worker throughput | 2.55 certificates/second |
+
+This is a small isolated benchmark. It does not establish
+production throughput or concurrent application capacity.
+
+Full application regression: 1057 passed, 8 skipped,
+5167 assertions, 75.51 seconds.
+
+No application performance improvement is inferred solely
+from the regression execution time.

@@ -307,3 +307,57 @@ Documentation-only initial phase. No business logic, migrations, deployments or 
 - Application optimization ready for incremental release.
 - Staging runtime acceptance and concurrent application
   capacity validation remain pending.
+
+## 2026-12-07 — Badge and Communication Security Hardening
+
+### Implementation
+
+- Added dedicated badge delivery and resend conflict exceptions.
+- Revalidated individual and bulk badge-management permissions.
+- Added execution-time registration and payment eligibility checks.
+- Strengthened event workspace scope validation.
+- Preserved existing badge resend duplicate-prevention locks.
+- Prevented unexpected exception details appearing in notifications.
+- Preserved resend modal state and selected delivery channels.
+- Improved badge printing result accuracy.
+- Replaced confirmed raw communication exception persistence
+  paths with controlled failure messages.
+- Added centralized safe communication error presentation.
+- Applied presentation protection to communication tables,
+  tooltips, campaign logs and communication details.
+- Preserved known actionable recipient and eligibility errors.
+- Preserved existing historical communication records.
+- Added donation failure disclosure protection.
+- Preserved approved interface designs and delivery integrations.
+
+### Verified regression results
+
+- Full SQLite regression: 1057 passed, 8 skipped,
+  5167 assertions, 75.51 seconds.
+- Added 26 passing tests relative to the previous baseline.
+- Targeted badge security: 35 passed, 184 assertions.
+- PostgreSQL badge security: 30 passed, 153 assertions.
+- Communication, donation and payment regression:
+  53 passed, 261 assertions.
+- PostgreSQL badge and certificate concurrency and real
+  Redis certificate worker: 3 passed, 82 assertions.
+- No reported failures in the verified suites.
+
+### Remaining release gates and limitations
+
+- All eight infrastructure-specific tests passed separately (140 assertions).
+- PostgreSQL communication regression passed: 24 tests, 89 assertions, 9.77 seconds.
+- Verify serialized Livewire error disclosure protection.
+- Review remaining workspace scope edge cases.
+- Review diagnostic logging and donation delivery concurrency.
+- Complete GitHub CI and Coolify staging runtime acceptance.
+- Validate desktop, mobile, light and dark modes.
+- No production deployment performed.
+- Production concurrent-user capacity remains unverified.
+
+### Next workstream
+
+- Profile actual Filament attendee page rendering.
+- Measure repetitive schema and payment eligibility queries.
+- Optimize measured bottlenecks without weakening security.
+- Continue representative performance and concurrency testing.

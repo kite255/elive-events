@@ -335,7 +335,7 @@ class SendAutomaticCommunicationJob implements ShouldQueue
                         CommunicationLog::STATUS_QUEUED,
 
                     'error' =>
-                        $exception->getMessage(),
+                        'Communication preparation failed. Another attempt will be made automatically.',
 
                     'queued_at' =>
                         now(),
@@ -388,7 +388,7 @@ class SendAutomaticCommunicationJob implements ShouldQueue
             }
 
             $communicationLog->markFailed(
-                $exception->getMessage()
+                'Communication preparation failed after all retry attempts. Contact your administrator.'
             );
 
             $this->syncCampaignLifecycle(
@@ -1508,7 +1508,7 @@ class SendAutomaticCommunicationJob implements ShouldQueue
             ->update([
                 'status' => CommunicationLog::STATUS_FAILED,
                 'failed_at' => now(),
-                'error' => $exception?->getMessage() ?: 'Automatic communication job failed.',
+                'error' => 'Automatic communication job failed. Contact your administrator.',
             ]);
         if ($updated !== 1) {
             return;

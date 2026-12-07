@@ -130,7 +130,7 @@ class BadgeOverview extends Page
         try {
             $delivery->resend($attendee, $channel);
             \Filament\Notifications\Notification::make()->title('Badge delivery requested')->success()->send();
-        } catch (\DomainException $exception) {
+        } catch (\App\Exceptions\BadgeResendConflictException $exception) {
             \Filament\Notifications\Notification::make()->title('Badge resend skipped')->body($exception->getMessage())->warning()->send();
         } catch (\Throwable $exception) {
             report($exception);
@@ -318,7 +318,7 @@ class BadgeOverview extends Page
             try {
                 $delivery->resend($attendee, $channel);
                 $requested++;
-            } catch (\DomainException $exception) {
+            } catch (\App\Exceptions\BadgeResendConflictException $exception) {
                 $skipped++;
             } catch (\Throwable $exception) {
                 report($exception);

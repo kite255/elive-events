@@ -662,7 +662,7 @@ class AutomaticCommunicationService
             );
 
             $log->markFailed(
-                $exception->getMessage()
+                'Unable to queue automatic communication. Contact your administrator.'
             );
 
             return $log->fresh();

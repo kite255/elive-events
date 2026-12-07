@@ -5,7 +5,8 @@ namespace App\Services;
 use App\Jobs\SendAutomaticCommunicationJob;
 use App\Models\Attendee;
 use App\Models\CommunicationLog;
-use RuntimeException;
+use App\Exceptions\BadgeDeliveryException;
+use App\Exceptions\BadgeResendConflictException;
 use Throwable;
 
 class BadgeDeliveryService
@@ -28,16 +29,16 @@ class BadgeDeliveryService
         string $channel
     ): CommunicationLog {
         if (! in_array($channel, [CommunicationLog::CHANNEL_EMAIL, CommunicationLog::CHANNEL_SMS, CommunicationLog::CHANNEL_WHATSAPP], true)) {
-            throw new RuntimeException('Unsupported badge delivery channel.');
+            throw new BadgeDeliveryException('Unsupported badge delivery channel.');
         }
 
         $lock = \Illuminate\Support\Facades\Cache::lock('badge-resend:'.$attendee->id.':'.$channel, 300);
         if (! $lock->get()) {
-            throw new \DomainException('A badge resend request is already being processed.');
+            throw new BadgeResendConflictException('A badge resend request is already being processed.');
         }
 
         try {
-            return $this->resendUnderLock($attendee->fresh() ?? throw new RuntimeException('Attendee no longer exists.'), $channel);
+            return $this->resendUnderLock($attendee->fresh() ?? throw new BadgeDeliveryException('Attendee no longer exists.'), $channel);
         } finally {
             $lock->release();
         }
@@ -53,19 +54,19 @@ class BadgeDeliveryService
         ]);
 
         if (! $attendee->event) {
-            throw new RuntimeException(
+            throw new BadgeDeliveryException(
                 'The attendee does not belong to an event.'
             );
         }
 
         if (! $attendee->isApproved()) {
-            throw new RuntimeException(
+            throw new BadgeDeliveryException(
                 'Badges can only be sent to approved or registered attendees.'
             );
         }
 
         if (! app(RegistrationCommunicationEligibility::class)->allows($attendee)) {
-            throw new RuntimeException('Registration payment must be completed before badge delivery.');
+            throw new BadgeDeliveryException('Registration payment must be completed before badge delivery.');
         }
 
         $recent = CommunicationLog::query()
@@ -79,7 +80,7 @@ class BadgeDeliveryService
             })->exists();
 
         if ($recent) {
-            throw new \DomainException('A badge resend is already pending or was recently requested. Review the delivery log before retrying.');
+            throw new BadgeResendConflictException('A badge resend is already pending or was recently requested. Review the delivery log before retrying.');
         }
 
         if (! $attendee->badgeSvgExists()) {
@@ -96,7 +97,7 @@ class BadgeDeliveryService
         }
 
         if (! $attendee->badgeSvgExists()) {
-            throw new RuntimeException(
+            throw new BadgeDeliveryException(
                 'The attendee badge could not be generated.'
             );
         }
@@ -151,7 +152,7 @@ class BadgeDeliveryService
             report($exception);
 
             $log->markFailed(
-                $exception->getMessage()
+                'Unable to queue badge delivery. Please try again or contact your administrator.'
             );
 
             throw $exception;
@@ -248,8 +249,8 @@ class BadgeDeliveryService
                 ),
 
             default =>
-                throw new RuntimeException(
-                    "Unsupported badge delivery channel: {$channel}."
+                throw new BadgeDeliveryException(
+                    'Unsupported badge delivery channel.'
                 ),
         };
     }
@@ -268,13 +269,13 @@ class BadgeDeliveryService
                 $phone
             )
         ) {
-            throw new RuntimeException(
+            throw new BadgeDeliveryException(
                 'The attendee does not have a valid WhatsApp phone number.'
             );
         }
 
         if (! $this->whatsAppService->isConfigured()) {
-            throw new RuntimeException(
+            throw new BadgeDeliveryException(
                 'WhatsApp Cloud API is not configured.'
             );
         }
@@ -285,7 +286,7 @@ class BadgeDeliveryService
             );
 
         if (blank($template)) {
-            throw new RuntimeException(
+            throw new BadgeDeliveryException(
                 'The WhatsApp badge template is not configured.'
             );
         }
@@ -339,7 +340,7 @@ class BadgeDeliveryService
                 FILTER_VALIDATE_EMAIL
             )
         ) {
-            throw new RuntimeException(
+            throw new BadgeDeliveryException(
                 'The attendee does not have a valid email address.'
             );
         }
@@ -378,7 +379,7 @@ class BadgeDeliveryService
         ?string $publicUrl
     ): array {
         if (blank($publicUrl)) {
-            throw new RuntimeException(
+            throw new BadgeDeliveryException(
                 'A public badge link is required before sending the badge by SMS.'
             );
         }
@@ -394,7 +395,7 @@ class BadgeDeliveryService
                 $phone
             )
         ) {
-            throw new RuntimeException(
+            throw new BadgeDeliveryException(
                 'The attendee does not have a valid SMS phone number.'
             );
         }

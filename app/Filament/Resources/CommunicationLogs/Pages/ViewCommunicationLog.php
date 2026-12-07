@@ -113,6 +113,10 @@ class ViewCommunicationLog extends ViewRecord
 
                         TextEntry::make('error')
                             ->label('Error')
+                            ->formatStateUsing(
+                                fn ($state): ?string =>
+                                    \App\Support\CommunicationErrorPresenter::present($state)
+                            )
                             ->placeholder('—')
                             ->columnSpanFull(),
                     ]),

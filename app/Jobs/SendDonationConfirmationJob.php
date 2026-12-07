@@ -77,7 +77,7 @@ class SendDonationConfirmationJob implements ShouldQueue
 
             $log->markSent($providerMessageId);
         } catch (Throwable $exception) {
-            $log->markFailed($exception->getMessage());
+            $log->markFailed('Donation confirmation delivery failed.');
             throw $exception;
         }
     }
@@ -198,8 +198,7 @@ class SendDonationConfirmationJob implements ShouldQueue
         }
 
         $log->markFailed(
-            $exception?->getMessage()
-            ?: 'Donation confirmation delivery failed.'
+            'Donation confirmation delivery failed.'
         );
 
         if ($exception) {

@@ -174,11 +174,15 @@ class CommunicationLogsTable
 
                 TextColumn::make('error')
                     ->label('Error')
+                    ->formatStateUsing(
+                        fn ($state): ?string =>
+                            \App\Support\CommunicationErrorPresenter::present($state)
+                    )
                     ->placeholder('—')
                     ->limit(35)
                     ->tooltip(
                         fn (CommunicationLog $record): ?string =>
-                            $record->error
+                            \App\Support\CommunicationErrorPresenter::present($record->error)
                     )
                     ->color('danger')
                     ->toggleable(),

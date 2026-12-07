@@ -314,9 +314,7 @@ class BadgePrintStation extends Page
             Notification::make()
                 ->title('Badge generation failed')
                 ->body(
-                    app()->isLocal()
-                        ? $exception->getMessage()
-                        : 'The badge could not be generated.'
+                    'The badge could not be generated.'
                 )
                 ->danger()
                 ->send();
