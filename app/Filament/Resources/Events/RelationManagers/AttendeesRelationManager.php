@@ -35,7 +35,12 @@ class AttendeesRelationManager extends RelationManager
 {
     public static function canViewForRecord(Model $ownerRecord, string $pageClass): bool
     {
-        return $ownerRecord instanceof Event
+        $user = auth()->user();
+
+        return $user instanceof \App\Models\User
+            && ! $user->is_gate_staff
+            && $ownerRecord instanceof Event
+            && $ownerRecord->isAccessibleBy($user)
             && (EventPresetService::usesRegistration($ownerRecord->event_type) || EventPresetService::usesGuestRsvp($ownerRecord->event_type));
     }
 
@@ -660,7 +665,16 @@ class AttendeesRelationManager extends RelationManager
                             'The existing badge and QR code will be reused. The message will be queued for delivery.'
                         )
                         ->modalSubmitActionLabel('Queue Badge')
-                        ->action(function ($record, array $data): void {
+                        ->action(function ($record, array $data, Action $action): void {
+                            $record = $record->fresh(['event']);
+                            abort_unless(
+                                $record !== null
+                                && (int) $record->event_id === (int) $this->getOwnerRecord()->getKey()
+                                && AttendeeResource::canManageBadge($record),
+                                403
+                            );
+                            abort_unless(! (auth()->user()?->isTicketOrganizer() ?? false), 403);
+
                             try {
                                 $log = app(
                                     BadgeDeliveryService::class
@@ -683,9 +697,16 @@ class AttendeesRelationManager extends RelationManager
 
                                 Notification::make()
                                     ->title('Badge resend failed')
-                                    ->body($e->getMessage())
+                                    ->body(
+                                        $e instanceof \App\Exceptions\BadgeDeliveryException
+                                        || $e instanceof \App\Exceptions\BadgeResendConflictException
+                                            ? $e->getMessage()
+                                            : 'Unable to queue badge delivery. Please try again or contact your administrator.'
+                                    )
                                     ->danger()
                                     ->send();
+
+                                $action->halt();
                             }
                         }),
 
@@ -703,6 +724,24 @@ class AttendeesRelationManager extends RelationManager
                         ->modalHeading('Generate Badge')
                         ->modalDescription('This will generate a badge for this attendee. If a badge already exists, it will be replaced.')
                         ->action(function ($record): void {
+                            $record = $record->fresh(['event']);
+                            abort_unless(
+                                $record !== null
+                                && (int) $record->event_id === (int) $this->getOwnerRecord()->getKey()
+                                && AttendeeResource::canManageBadge($record),
+                                403
+                            );
+
+                            if (! app(\App\Services\RegistrationCommunicationEligibility::class)->allows($record)) {
+                                Notification::make()
+                                    ->title('Badge generation unavailable')
+                                    ->body('Registration must be approved and required payment completed before badge generation.')
+                                    ->warning()
+                                    ->send();
+
+                                return;
+                            }
+
                             try {
                                 app(BadgeGenerationService::class)->generateForAttendee(
                                     $record->fresh(['event', 'category', 'badgeType', 'qrToken'])
@@ -714,9 +753,11 @@ class AttendeesRelationManager extends RelationManager
                                     ->success()
                                     ->send();
                             } catch (Throwable $e) {
+                                report($e);
+
                                 Notification::make()
                                     ->title('Badge generation failed')
-                                    ->body($e->getMessage())
+                                    ->body('Unable to generate the badge. Please try again or contact your administrator.')
                                     ->danger()
                                     ->send();
                             }
@@ -744,7 +785,23 @@ class AttendeesRelationManager extends RelationManager
                         ->color('gray')
                         ->visible(fn ($record): bool => app(\App\Services\RegistrationCommunicationEligibility::class)->allows($record) && $record->badgeSvgExists())
                         ->action(function ($record): void {
-                            self::markBadgePrinted($record);
+                            $record = $record->fresh(['event']);
+
+                            abort_unless(
+                                $record !== null
+                                && (int) $record->event_id === (int) $this->getOwnerRecord()->getKey(),
+                                403
+                            );
+
+                            if (! self::markBadgePrinted($record)) {
+                                Notification::make()
+                                    ->title('Badge not marked as printed')
+                                    ->body('An eligible, available badge is required.')
+                                    ->warning()
+                                    ->send();
+
+                                return;
+                            }
 
                             Notification::make()
                                 ->title('Badge marked as printed')
@@ -952,6 +1009,24 @@ class AttendeesRelationManager extends RelationManager
                             Collection $records,
                             array $data
                         ): void {
+                            abort_unless(
+                                ! (auth()->user()?->isTicketOrganizer() ?? false),
+                                403
+                            );
+
+                            $records = $records->map(function ($record) {
+                                $fresh = $record->fresh(['event.paymentSetting']);
+
+                                abort_unless(
+                                    $fresh !== null
+                                    && (int) $fresh->event_id === (int) $this->getOwnerRecord()->getKey()
+                                    && AttendeeResource::canManageBadge($fresh),
+                                    403
+                                );
+
+                                return $fresh;
+                            });
+
                             $queued = 0;
                             $failed = 0;
                             $skipped = 0;
@@ -1007,7 +1082,8 @@ class AttendeesRelationManager extends RelationManager
                                 title: 'Badge resend queued',
                                 body:
                                     "Queued: {$queued}. Failed: {$failed}. Skipped: {$skipped}.",
-                                failed: $failed
+                                failed: $failed,
+                                skipped: $skipped
                             );
                         }),
 
@@ -1019,6 +1095,19 @@ class AttendeesRelationManager extends RelationManager
                         ->modalHeading('Generate Badges')
                         ->modalDescription('This will generate or regenerate badges for all selected registered/confirmed attendees.')
                         ->action(function (Collection $records): void {
+                            $records = $records->map(function ($record) {
+                                $fresh = $record->fresh(['event.paymentSetting']);
+
+                                abort_unless(
+                                    $fresh !== null
+                                    && (int) $fresh->event_id === (int) $this->getOwnerRecord()->getKey()
+                                    && AttendeeResource::canManageBadge($fresh),
+                                    403
+                                );
+
+                                return $fresh;
+                            });
+
                             $generated = 0;
                             $failed = 0;
                             $skipped = 0;
@@ -1030,6 +1119,11 @@ class AttendeesRelationManager extends RelationManager
                                     'checked_in',
                                     'approved',
                                 ], true)) {
+                                    $skipped++;
+                                    continue;
+                                }
+
+                                if (! app(\App\Services\RegistrationCommunicationEligibility::class)->allows($record)) {
                                     $skipped++;
                                     continue;
                                 }
@@ -1049,7 +1143,8 @@ class AttendeesRelationManager extends RelationManager
                             self::sendBulkResultNotification(
                                 title: 'Badge generation completed',
                                 body: "Generated: {$generated}. Failed: {$failed}. Skipped: {$skipped}.",
-                                failed: $failed
+                                failed: $failed,
+                                skipped: $skipped
                             );
                         }),
 
@@ -1059,6 +1154,19 @@ class AttendeesRelationManager extends RelationManager
                         ->color('gray')
                         ->requiresConfirmation()
                         ->action(function (Collection $records): void {
+                            $records = $records->map(function ($record) {
+                                $fresh = $record->fresh(['event.paymentSetting']);
+
+                                abort_unless(
+                                    $fresh !== null
+                                    && (int) $fresh->event_id === (int) $this->getOwnerRecord()->getKey()
+                                    && AttendeeResource::canManageBadge($fresh),
+                                    403
+                                );
+
+                                return $fresh;
+                            });
+
                             $updated = 0;
 
                             foreach ($records as $record) {
@@ -1067,11 +1175,15 @@ class AttendeesRelationManager extends RelationManager
                                 }
                             }
 
-                            Notification::make()
-                                ->title('Badges marked as printed')
-                                ->body($updated . ' attendee badge(s) updated.')
-                                ->success()
-                                ->send();
+                            $skipped = $records->count() - $updated;
+
+                            self::sendBulkResultNotification(
+                                title: $updated > 0
+                                    ? 'Badge printing status updated'
+                                    : 'No badges marked as printed',
+                                body: "Updated: {$updated}. Skipped: {$skipped}.",
+                                skipped: $skipped > 0 ? $skipped : ($updated === 0 ? 1 : 0)
+                            );
                         }),
 
                     DeleteBulkAction::make()
@@ -1096,7 +1208,18 @@ class AttendeesRelationManager extends RelationManager
 
     protected static function markBadgePrinted($record): bool
     {
-        abort_unless($record->event?->canManageBadgesBy(auth()->user()) && app(\App\Services\RegistrationCommunicationEligibility::class)->allows($record) && $record->badgeSvgExists(), 403);
+        $record = $record->fresh(['event']);
+        abort_unless($record !== null && AttendeeResource::canManageBadge($record), 403);
+
+        abort_unless(
+            $record->event?->canManageBadgesBy(auth()->user()),
+            403
+        );
+
+        if (! app(\App\Services\RegistrationCommunicationEligibility::class)->allows($record)
+            || ! $record->badgeSvgExists()) {
+            return false;
+        }
 
         $data = [];
 
@@ -1112,9 +1235,7 @@ class AttendeesRelationManager extends RelationManager
             return false;
         }
 
-        $record->forceFill($data)->save();
-
-        return true;
+        return $record->forceFill($data)->save();
     }
 
     protected static function markBadgeFailed($record): void
@@ -1128,13 +1249,13 @@ class AttendeesRelationManager extends RelationManager
         ])->save();
     }
 
-    protected static function sendBulkResultNotification(string $title, string $body, int $failed = 0): void
+    protected static function sendBulkResultNotification(string $title, string $body, int $failed = 0, int $skipped = 0): void
     {
         $notification = Notification::make()
             ->title($title)
             ->body($body);
 
-        if ($failed > 0) {
+        if ($failed > 0 || $skipped > 0) {
             $notification->warning();
         } else {
             $notification->success();

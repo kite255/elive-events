@@ -307,3 +307,147 @@ Documentation-only initial phase. No business logic, migrations, deployments or 
 - Application optimization ready for incremental release.
 - Staging runtime acceptance and concurrent application
   capacity validation remain pending.
+
+## 2026-12-07 — Badge and Communication Security Hardening
+
+### Implementation
+
+- Added dedicated badge delivery and resend conflict exceptions.
+- Revalidated individual and bulk badge-management permissions.
+- Added execution-time registration and payment eligibility checks.
+- Strengthened event workspace scope validation.
+- Preserved existing badge resend duplicate-prevention locks.
+- Prevented unexpected exception details appearing in notifications.
+- Preserved resend modal state and selected delivery channels.
+- Improved badge printing result accuracy.
+- Replaced confirmed raw communication exception persistence
+  paths with controlled failure messages.
+- Added centralized safe communication error presentation.
+- Applied presentation protection to communication tables,
+  tooltips, campaign logs and communication details.
+- Preserved known actionable recipient and eligibility errors.
+- Preserved existing historical communication records.
+- Added donation failure disclosure protection.
+- Preserved approved interface designs and delivery integrations.
+
+### Verified regression results
+
+- Full SQLite regression: 1057 passed, 8 skipped,
+  5167 assertions, 75.51 seconds.
+- Added 26 passing tests relative to the previous baseline.
+- Targeted badge security: 35 passed, 184 assertions.
+- PostgreSQL badge security: 30 passed, 153 assertions.
+- Communication, donation and payment regression:
+  53 passed, 261 assertions.
+- PostgreSQL badge and certificate concurrency and real
+  Redis certificate worker: 3 passed, 82 assertions.
+- No reported failures in the verified suites.
+
+### Remaining release gates and limitations
+
+- All eight infrastructure-specific tests passed separately (140 assertions).
+- PostgreSQL communication regression passed: 24 tests, 89 assertions, 9.77 seconds.
+- Verify serialized Livewire error disclosure protection.
+- Review remaining workspace scope edge cases.
+- Review diagnostic logging and donation delivery concurrency.
+- Complete GitHub CI and Coolify staging runtime acceptance.
+- Validate desktop, mobile, light and dark modes.
+- No production deployment performed.
+- Production concurrent-user capacity remains unverified.
+
+### Next workstream
+
+- Profile actual Filament attendee page rendering.
+- Measure repetitive schema and payment eligibility queries.
+- Optimize measured bottlenecks without weakening security.
+- Continue representative performance and concurrency testing.
+
+## 2026-12-07 — Donation Delivery Integrity
+
+### Implementation
+
+- Added atomic donation communication worker claims.
+- Prevented repeated execution from submitting claimed messages.
+- Preserved uncertain provider delivery outcomes for reconciliation.
+- Added execution-time donation and recipient eligibility validation.
+- Protected successful delivery records against late failure callbacks.
+- Routed donation SMS retries through the donation-specific worker.
+- Added retry exhaustion callback delegation.
+- Preserved actionable, sanitized donation failure explanations.
+- Added seven donation delivery integrity regression tests.
+- Preserved existing delivery channels and communication templates.
+- No database schema or payment gateway configuration changes.
+
+### Verified results
+
+- Previous security checkpoint: c34d621.
+- SQLite donation and communication regression:
+  50 passed, 234 assertions, 7.79 seconds,
+  before the final two retry exhaustion tests.
+- PostgreSQL targeted regression:
+  24 passed, 86 assertions, 11.24 seconds,
+  before the final two retry exhaustion tests.
+- Latest full SQLite regression:
+  1064 passed, 8 skipped, 5187 assertions,
+  118.28 seconds.
+- No reported regression failures.
+- All eight infrastructure-specific tests passed
+  separately during the preceding security increment.
+
+### Remaining validation
+
+- Final PostgreSQL retry exhaustion regression passed:
+  26 tests, 90 assertions, 10.63 seconds.
+- Final targeted SQLite regression:
+  52 passed, 238 assertions, 6.42 seconds.
+- Final source security review.
+- Independent multiprocess donation delivery validation.
+- Remaining workspace authorization and disclosure edge cases.
+- GitHub CI and Coolify staging acceptance.
+- Production deployment remains unauthorized.
+- Production concurrent-user capacity remains unverified.
+
+## 2026-12-07 — Communication Retry and Workspace Security
+
+### Implementation
+
+- Centralized communication details retry authorization.
+- Centralized campaign bulk SMS retry authorization.
+- Protected recorded provider submission evidence.
+- Sanitized historical communication error labels and modals.
+- Removed raw exception messages from four explicit
+  communication worker diagnostic fields.
+- Added Print Station registration eligibility validation.
+- Added generated badge output verification.
+- Added nine dedicated security regression tests.
+- Preserved existing approved interface designs.
+
+### Verified validation
+
+- Full application regression:
+  1073 passed, 8 skipped, 5229 assertions, 121.75 seconds.
+- Targeted PostgreSQL security regression:
+  39 passed, 152 assertions, 15.45 seconds.
+- Donation and communication PostgreSQL regression:
+  26 passed, 90 assertions, 10.63 seconds.
+- Eight infrastructure-specific tests passed separately
+  during the preceding security increment.
+- No reported regression failures.
+
+### Outstanding acceptance and limitations
+
+- Final individual badge workspace authorization review.
+- Independent multiprocess donation concurrency.
+- Comprehensive diagnostic logging review.
+- GitHub CI and Coolify staging runtime verification.
+- Desktop, mobile, light and dark mode acceptance.
+- Production capacity remains unverified.
+- No production deployment authorized.
+
+### Next workstream
+
+- Actual Filament page performance profiling.
+- Database query and bulk operation optimization.
+- Ticket purchasing concurrency.
+- Scanner throughput testing.
+- Progressive application load testing.

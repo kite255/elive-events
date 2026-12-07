@@ -153,4 +153,105 @@ class BadgeResendConfigurationTest extends TestCase
         $this->assertFalse(CommunicationLog::where('attendee_id', $attendee->id)->exists());
         Queue::assertNothingPushed();
     }
+
+    public function test_unsupported_channel_is_a_safe_business_exception(): void
+    {
+        $attendee = $this->attendeeWithBadgePath();
+
+        $this->expectException(
+            \App\Exceptions\BadgeDeliveryException::class
+        );
+
+        $this->expectExceptionMessage(
+            'Unsupported badge delivery channel.'
+        );
+
+        app(BadgeDeliveryService::class)->resend(
+            $attendee,
+            'invalid-channel'
+        );
+    }
+
+    public function test_duplicate_resend_uses_dedicated_conflict_exception(): void
+    {
+        $attendee = $this->attendeeWithBadgePath();
+
+        Storage::disk('public')->put(
+            $attendee->badge_path,
+            'existing badge'
+        );
+
+        $renderer = \Mockery::mock(BadgeGenerationService::class);
+        $renderer->shouldNotReceive('generateForAttendee');
+
+        $this->app->instance(
+            BadgeGenerationService::class,
+            $renderer
+        );
+
+        $delivery = app(BadgeDeliveryService::class);
+
+        $delivery->resend(
+            $attendee,
+            CommunicationLog::CHANNEL_EMAIL
+        );
+
+        try {
+            $delivery->resend(
+                $attendee,
+                CommunicationLog::CHANNEL_EMAIL
+            );
+
+            $this->fail('Duplicate badge resend was accepted.');
+        } catch (\App\Exceptions\BadgeResendConflictException $exception) {
+            $this->assertInstanceOf(
+                \DomainException::class,
+                $exception
+            );
+        }
+
+        Queue::assertPushed(
+            SendAutomaticCommunicationJob::class,
+            1
+        );
+
+        $this->assertSame(
+            1,
+            CommunicationLog::query()
+                ->where('attendee_id', $attendee->id)
+                ->where('purpose', CommunicationLog::PURPOSE_BADGE_RESEND)
+                ->count()
+        );
+    }
+
+    public function test_unapproved_attendee_cannot_queue_badge_delivery(): void
+    {
+        $attendee = $this->attendeeWithBadgePath();
+
+        $attendee->forceFill([
+            'status' => 'pending_approval',
+        ])->save();
+
+        try {
+            app(BadgeDeliveryService::class)->resend(
+                $attendee,
+                CommunicationLog::CHANNEL_EMAIL
+            );
+
+            $this->fail('Unapproved attendee badge was queued.');
+        } catch (\App\Exceptions\BadgeDeliveryException $exception) {
+            $this->assertSame(
+                'Badges can only be sent to approved or registered attendees.',
+                $exception->getMessage()
+            );
+        }
+
+        Queue::assertNothingPushed();
+
+        $this->assertFalse(
+            CommunicationLog::query()
+                ->where('attendee_id', $attendee->id)
+                ->exists()
+        );
+    }
 }

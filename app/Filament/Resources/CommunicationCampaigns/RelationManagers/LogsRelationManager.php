@@ -155,10 +155,14 @@ class LogsRelationManager extends RelationManager
 
                 TextColumn::make('error')
                     ->label('Error')
+                    ->formatStateUsing(
+                        fn ($state): ?string =>
+                            \App\Support\CommunicationErrorPresenter::present($state)
+                    )
                     ->limit(45)
                     ->tooltip(
                         fn (CommunicationLog $record): ?string =>
-                            $record->error
+                            \App\Support\CommunicationErrorPresenter::present($record->error)
                     )
                     ->placeholder('—')
                     ->color('danger')

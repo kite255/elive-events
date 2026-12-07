@@ -432,7 +432,19 @@ class AttendeesTable
                         ->icon('heroicon-o-arrow-down-tray')
                         ->color('primary')
                         ->visible(fn ($record): bool => self::badgeExists($record))
-                        ->action(function ($record) {
+                        ->action(function ($record, $livewire) {
+                            $record = $record->fresh(['event']);
+
+                            abort_unless(
+                                $record !== null
+                                && AttendeeResource::canManageBadge($record)
+                                && (
+                                    ($livewire->workspaceEventId ?? null) === null
+                                    || (int) $record->event_id === (int) $livewire->workspaceEventId
+                                ),
+                                403
+                            );
+
                             abort_unless(AttendeeResource::canManageBadge($record) && self::badgeExists($record), 403);
                             return response()->download(
                                 \App\Services\BadgeStorage::diskFor($record->badge_path)->path($record->badge_path),
@@ -481,7 +493,20 @@ class AttendeesTable
                             'The existing badge and QR code will be reused. The message will be queued for delivery.'
                         )
                         ->modalSubmitActionLabel('Queue Badge')
-                        ->action(function ($record, array $data): void {
+                        ->action(function ($record, array $data, Action $action, $livewire): void {
+                            $record = $record->fresh(['event']);
+
+                            abort_unless(
+                                $record !== null
+                                && AttendeeResource::canManageBadge($record)
+                                && (
+                                    ($livewire->workspaceEventId ?? null) === null
+                                    || (int) $record->event_id === (int) $livewire->workspaceEventId
+                                ),
+                                403
+                            );
+                            abort_unless(! (auth()->user()?->isTicketOrganizer() ?? false), 403);
+
                             try {
                                 $log = app(
                                     BadgeDeliveryService::class
@@ -504,9 +529,16 @@ class AttendeesTable
 
                                 Notification::make()
                                     ->title('Badge resend failed')
-                                    ->body($e->getMessage())
+                                    ->body(
+                                        $e instanceof \App\Exceptions\BadgeDeliveryException
+                                        || $e instanceof \App\Exceptions\BadgeResendConflictException
+                                            ? $e->getMessage()
+                                            : 'Unable to queue badge delivery. Please try again or contact your administrator.'
+                                    )
                                     ->danger()
                                     ->send();
+
+                                $action->halt();
                             }
                         }),
 
@@ -524,7 +556,29 @@ class AttendeesTable
                         ->modalHeading(fn ($record): string => self::badgeExists($record) ? 'Regenerate badge?' : 'Generate badge?')
                         ->modalDescription('This will generate a badge using the latest saved badge template design.')
                         ->modalSubmitActionLabel('Generate')
-                        ->action(function ($record): void {
+                        ->action(function ($record, $livewire): void {
+                            $record = $record->fresh(['event']);
+
+                            abort_unless(
+                                $record !== null
+                                && AttendeeResource::canManageBadge($record)
+                                && (
+                                    ($livewire->workspaceEventId ?? null) === null
+                                    || (int) $record->event_id === (int) $livewire->workspaceEventId
+                                ),
+                                403
+                            );
+
+                            if (! app(\App\Services\RegistrationCommunicationEligibility::class)->allows($record)) {
+                                Notification::make()
+                                    ->title('Badge generation unavailable')
+                                    ->body('Registration must be approved and required payment completed before badge generation.')
+                                    ->warning()
+                                    ->send();
+
+                                return;
+                            }
+
                             try {
                                 self::generateBadgeForRecord($record);
 
@@ -552,8 +606,28 @@ class AttendeesTable
                         ->visible(fn ($record): bool => self::badgeExists($record))
                         ->requiresConfirmation()
                         ->modalHeading('Mark badge as printed?')
-                        ->action(function ($record): void {
-                            self::markBadgePrinted($record);
+                        ->action(function ($record, $livewire): void {
+                            $record = $record->fresh(['event']);
+
+                            abort_unless(
+                                $record !== null
+                                && AttendeeResource::canManageBadge($record)
+                                && (
+                                    ($livewire->workspaceEventId ?? null) === null
+                                    || (int) $record->event_id === (int) $livewire->workspaceEventId
+                                ),
+                                403
+                            );
+
+                            if (! self::markBadgePrinted($record)) {
+                                Notification::make()
+                                    ->title('Badge not marked as printed')
+                                    ->body('An eligible, available badge is required.')
+                                    ->warning()
+                                    ->send();
+
+                                return;
+                            }
 
                             Notification::make()
                                 ->title('Badge marked as printed')
@@ -871,6 +945,18 @@ class AttendeesTable
                         ->modalHeading('Generate badges?')
                         ->modalDescription('This will generate or regenerate badges for all selected registered/confirmed attendees.')
                         ->action(function (Collection $records, $livewire): void {
+                            $records = $records->map(function ($record) {
+                                $fresh = $record->fresh(['event.paymentSetting']);
+
+                                abort_unless(
+                                    $fresh !== null
+                                    && AttendeeResource::canManageBadge($fresh),
+                                    403
+                                );
+
+                                return $fresh;
+                            });
+
                             abort_unless(($livewire->workspaceEventId ?? null) === null || $records->every(fn ($record) => (int) $record->event_id === $livewire->workspaceEventId), 403);
                             $generated = 0;
                             $failed = 0;
@@ -883,6 +969,11 @@ class AttendeesTable
                                     'checked_in',
                                     'approved',
                                 ], true)) {
+                                    $skipped++;
+                                    continue;
+                                }
+
+                                if (! app(\App\Services\RegistrationCommunicationEligibility::class)->allows($record)) {
                                     $skipped++;
                                     continue;
                                 }
@@ -900,7 +991,8 @@ class AttendeesTable
                             self::sendBulkResultNotification(
                                 title: 'Badge generation completed',
                                 body: "Generated: {$generated}. Failed: {$failed}. Skipped: {$skipped}.",
-                                failed: $failed
+                                failed: $failed,
+                                skipped: $skipped
                             );
                         }),
 
@@ -1111,6 +1203,18 @@ class AttendeesTable
                         ->requiresConfirmation()
                         ->modalHeading('Mark selected badges as printed?')
                         ->action(function (Collection $records, $livewire): void {
+                            $records = $records->map(function ($record) {
+                                $fresh = $record->fresh(['event.paymentSetting']);
+
+                                abort_unless(
+                                    $fresh !== null
+                                    && AttendeeResource::canManageBadge($fresh),
+                                    403
+                                );
+
+                                return $fresh;
+                            });
+
                             abort_unless(($livewire->workspaceEventId ?? null) === null || $records->every(fn ($record) => (int) $record->event_id === $livewire->workspaceEventId), 403);
                             $updated = 0;
 
@@ -1120,11 +1224,15 @@ class AttendeesTable
                                 }
                             }
 
-                            Notification::make()
-                                ->title('Badges marked as printed')
-                                ->body($updated . ' attendee badge(s) updated.')
-                                ->success()
-                                ->send();
+                            $skipped = $records->count() - $updated;
+
+                            self::sendBulkResultNotification(
+                                title: $updated > 0
+                                    ? 'Badge printing status updated'
+                                    : 'No badges marked as printed',
+                                body: "Updated: {$updated}. Skipped: {$skipped}.",
+                                skipped: $skipped > 0 ? $skipped : ($updated === 0 ? 1 : 0)
+                            );
                         }),
 
                     DeleteBulkAction::make()
@@ -1187,6 +1295,9 @@ class AttendeesTable
 
     protected static function markBadgePrinted($record): bool
     {
+        $record = $record->fresh(['event']);
+        abort_unless($record !== null && AttendeeResource::canManageBadge($record), 403);
+
         if (! self::badgeExists($record)) {
             return false;
         }
@@ -1205,18 +1316,16 @@ class AttendeesTable
             return false;
         }
 
-        $record->forceFill($data)->save();
-
-        return true;
+        return $record->forceFill($data)->save();
     }
 
-    protected static function sendBulkResultNotification(string $title, string $body, int $failed = 0): void
+    protected static function sendBulkResultNotification(string $title, string $body, int $failed = 0, int $skipped = 0): void
     {
         $notification = Notification::make()
             ->title($title)
             ->body($body);
 
-        if ($failed > 0) {
+        if ($failed > 0 || $skipped > 0) {
             $notification->warning();
         } else {
             $notification->success();

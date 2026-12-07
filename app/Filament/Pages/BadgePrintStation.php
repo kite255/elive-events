@@ -291,11 +291,27 @@ class BadgePrintStation extends Page
             return;
         }
 
+        if (! app(\App\Services\RegistrationCommunicationEligibility::class)->allows($attendee)) {
+            Notification::make()
+                ->title('Badge generation unavailable')
+                ->body('Registration must be approved and required payment completed before badge generation.')
+                ->warning()
+                ->send();
+
+            return;
+        }
+
         try {
             app(BadgeGenerationService::class)
                 ->generateForAttendee($attendee);
 
             $attendee->refresh();
+
+            if (! $attendee->badgeSvgExists()) {
+                throw new \RuntimeException(
+                    'Generated badge output is unavailable.'
+                );
+            }
 
             Notification::make()
                 ->title('Badge generated')
@@ -314,9 +330,7 @@ class BadgePrintStation extends Page
             Notification::make()
                 ->title('Badge generation failed')
                 ->body(
-                    app()->isLocal()
-                        ? $exception->getMessage()
-                        : 'The badge could not be generated.'
+                    'The badge could not be generated.'
                 )
                 ->danger()
                 ->send();

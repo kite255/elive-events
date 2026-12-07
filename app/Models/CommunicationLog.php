@@ -232,7 +232,10 @@ class CommunicationLog extends Model
     {
         return $this->isFailed()
             && filled($this->recipient)
-            && filled($this->message);
+            && filled($this->message)
+            && blank($this->provider_message_id)
+            && $this->sent_at === null
+            && $this->delivered_at === null;
     }
 
     public function isSms(): bool
@@ -277,7 +280,9 @@ class CommunicationLog extends Model
 
     public function errorLabel(): string
     {
-        return (string) ($this->error ?: '—');
+        return \App\Support\CommunicationErrorPresenter::present(
+            $this->error
+        ) ?? '—';
     }
 
     public function markPending(): void

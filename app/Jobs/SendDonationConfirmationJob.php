@@ -31,34 +31,63 @@ class SendDonationConfirmationJob implements ShouldQueue
         PhoneNumberService $phoneNumberService,
         WhatsAppService $whatsAppService
     ): void {
-        $log = CommunicationLog::query()
-            ->with('donation.campaign')
-            ->find($this->communicationLogId);
+        $claimed = CommunicationLog::query()
+            ->whereKey($this->communicationLogId)
+            ->where('purpose', CommunicationLog::PURPOSE_DONATION_CONFIRMATION)
+            ->whereIn('status', [
+                CommunicationLog::STATUS_PENDING,
+                CommunicationLog::STATUS_QUEUED,
+            ])
+            ->whereNull('sent_at')
+            ->whereNull('delivered_at')
+            ->whereNull('provider_message_id')
+            ->update([
+                'status' => CommunicationLog::STATUS_SENDING,
+                'error' => null,
+                'failed_at' => null,
+            ]);
 
-        if (
-            ! $log
-            || $log->isSent()
-            || $log->purpose !== CommunicationLog::PURPOSE_DONATION_CONFIRMATION
-        ) {
+        if ($claimed !== 1) {
             return;
         }
 
-        $donation = $log->donation;
-
-        if (! $donation || ! $donation->isCompleted()) {
-            return;
-        }
-
-        if (! $this->recipientStillBelongsToDonation(
-            $log,
-            $phoneNumberService
-        )) {
-            return;
-        }
+        $providerAttempted = false;
 
         try {
-            $log->markSending();
+            $log = CommunicationLog::query()
+                ->with('donation.campaign')
+                ->findOrFail($this->communicationLogId);
+
+            $donation = $log->donation;
+
+            if (! $donation
+                || ! $donation->isCompleted()
+                || ! $this->recipientStillBelongsToDonation(
+                    $log,
+                    $phoneNumberService
+                )) {
+                $log->markFailed(
+                    'Donation or recipient is no longer eligible for confirmation.'
+                );
+
+                return;
+            }
+
+            if (! in_array($log->channel, [
+                CommunicationLog::CHANNEL_EMAIL,
+                CommunicationLog::CHANNEL_SMS,
+                CommunicationLog::CHANNEL_WHATSAPP,
+            ], true)) {
+                $log->markFailed(
+                    'Unsupported donation confirmation channel.'
+                );
+
+                return;
+            }
+
             $log->increment('attempt_count');
+
+            $providerAttempted = true;
 
             $providerMessageId = match ($log->channel) {
                 CommunicationLog::CHANNEL_EMAIL => $this->sendEmail($log),
@@ -70,14 +99,48 @@ class SendDonationConfirmationJob implements ShouldQueue
                     $log,
                     $whatsAppService
                 ),
-                default => throw new RuntimeException(
-                    'Unsupported donation confirmation channel.'
-                ),
             };
 
-            $log->markSent($providerMessageId);
+            CommunicationLog::query()
+                ->whereKey($log->id)
+                ->where('status', CommunicationLog::STATUS_SENDING)
+                ->update([
+                    'status' => CommunicationLog::STATUS_SENT,
+                    'provider_message_id' => $providerMessageId,
+                    'sent_at' => now(),
+                    'error' => null,
+                    'failed_at' => null,
+                ]);
         } catch (Throwable $exception) {
-            $log->markFailed($exception->getMessage());
+            if ($providerAttempted) {
+                CommunicationLog::query()
+                    ->whereKey($this->communicationLogId)
+                    ->where('status', CommunicationLog::STATUS_SENDING)
+                    ->update([
+                        'error' => 'Delivery outcome uncertain; reconcile before retrying.',
+                    ]);
+
+                \Illuminate\Support\Facades\Log::warning(
+                    'Donation confirmation requires reconciliation.',
+                    [
+                        'communication_log_id' => $this->communicationLogId,
+                        'exception_type' => $exception::class,
+                    ]
+                );
+
+                return;
+            }
+
+            CommunicationLog::query()
+                ->whereKey($this->communicationLogId)
+                ->where('status', CommunicationLog::STATUS_SENDING)
+                ->update([
+                    'status' => CommunicationLog::STATUS_QUEUED,
+                    'error' => 'Communication preparation failed. Another attempt will be made automatically.',
+                    'queued_at' => now(),
+                    'failed_at' => null,
+                ]);
+
             throw $exception;
         }
     }
@@ -190,20 +253,30 @@ class SendDonationConfirmationJob implements ShouldQueue
 
     public function failed(?Throwable $exception): void
     {
-        $log = CommunicationLog::query()
-            ->find($this->communicationLogId);
+        $updated = CommunicationLog::query()
+            ->whereKey($this->communicationLogId)
+            ->where('purpose', CommunicationLog::PURPOSE_DONATION_CONFIRMATION)
+            ->whereIn('status', [
+                CommunicationLog::STATUS_PENDING,
+                CommunicationLog::STATUS_QUEUED,
+            ])
+            ->whereNull('sent_at')
+            ->whereNull('delivered_at')
+            ->whereNull('provider_message_id')
+            ->update([
+                'status' => CommunicationLog::STATUS_FAILED,
+                'failed_at' => now(),
+                'error' => 'Donation confirmation delivery failed.',
+            ]);
 
-        if (! $log || $log->isSent()) {
-            return;
-        }
-
-        $log->markFailed(
-            $exception?->getMessage()
-            ?: 'Donation confirmation delivery failed.'
-        );
-
-        if ($exception) {
-            report($exception);
+        if ($updated === 1 && $exception) {
+            \Illuminate\Support\Facades\Log::warning(
+                'Donation confirmation job permanently failed.',
+                [
+                    'communication_log_id' => $this->communicationLogId,
+                    'exception_type' => $exception::class,
+                ]
+            );
         }
     }
 }

@@ -4,7 +4,8 @@ namespace App\Filament\Resources\CommunicationCampaigns\Pages;
 
 use App\Filament\Resources\CommunicationCampaigns\CommunicationCampaignResource;
 use App\Filament\Resources\CommunicationLogs\CommunicationLogResource;
-use App\Jobs\RetryCommunicationLogJob;
+use App\Services\CommunicationRetryService;
+use App\Models\User;
 use App\Models\CommunicationCampaign;
 use App\Models\CommunicationLog;
 use Filament\Actions\Action;
@@ -72,14 +73,37 @@ class ViewCommunicationCampaign extends ViewRecord
                 ->modalSubmitActionLabel(
                     'Retry Failed SMS'
                 )
-                ->visible(
-                    fn (): bool =>
-                        $this->record->isSms()
-                        && $this->record->canRetry()
-                )
+                ->visible(function (): bool {
+                    $actor = auth()->user();
+                    $campaign = $this->record->fresh(['event']);
+
+                    return $actor instanceof User
+                        && ! $actor->is_gate_staff
+                        && ! $actor->isTicketOrganizer()
+                        && $campaign !== null
+                        && $campaign->event !== null
+                        && $actor->canManageEventCommunication($campaign->event)
+                        && $campaign->isSms()
+                        && $campaign->canRetry();
+                })
                 ->action(function (): void {
                     /** @var CommunicationCampaign $campaign */
-                    $campaign = $this->record;
+                    $actor = auth()->user();
+                    $campaign = $this->record->fresh(['event']);
+
+                    abort_unless(
+                        $actor instanceof User
+                        && ! $actor->is_gate_staff
+                        && ! $actor->isTicketOrganizer()
+                        && $campaign !== null
+                        && $campaign->event !== null
+                        && $actor->canManageEventCommunication($campaign->event)
+                        && $campaign->isSms()
+                        && ! $campaign->isCancelled(),
+                        403
+                    );
+
+                    $retryService = app(CommunicationRetryService::class);
 
                     $logs = CommunicationLog::query()
                         ->where(
@@ -115,17 +139,9 @@ class ViewCommunicationCampaign extends ViewRecord
                     $queued = 0;
 
                     foreach ($logs as $log) {
-                        if (! $log->canRetry()) {
-                            continue;
+                        if ($retryService->queue($actor, (int) $log->id)) {
+                            $queued++;
                         }
-
-                        $log->prepareForRetry();
-
-                        RetryCommunicationLogJob::dispatch(
-                            $log->id
-                        );
-
-                        $queued++;
                     }
 
                     if ($queued === 0) {
@@ -144,15 +160,21 @@ class ViewCommunicationCampaign extends ViewRecord
 
                     $campaign->refreshCounters();
 
-                    if (! $campaign->isCancelled()) {
-                        $campaign->forceFill([
-                            'status' =>
-                                CommunicationCampaign::STATUS_PROCESSING,
-
-                            'completed_at' =>
-                                null,
-                        ])->save();
-                    }
+                    CommunicationCampaign::query()
+                        ->whereKey($campaign->id)
+                        ->whereNotIn('status', [
+                            CommunicationCampaign::STATUS_CANCELLED,
+                        ])
+                        ->whereHas('logs', fn ($query) =>
+                            $query->whereIn('status', [
+                                CommunicationLog::STATUS_QUEUED,
+                                CommunicationLog::STATUS_SENDING,
+                            ])
+                        )
+                        ->update([
+                            'status' => CommunicationCampaign::STATUS_PROCESSING,
+                            'completed_at' => null,
+                        ]);
 
                     $this->record->refresh();
 

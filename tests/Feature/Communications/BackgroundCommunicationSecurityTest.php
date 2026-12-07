@@ -232,4 +232,144 @@ class BackgroundCommunicationSecurityTest extends TestCase
         $this->assertTrue($log->fresh()->isSending());
     }
 
+
+    public function test_retry_model_preserves_submission_evidence(): void
+    {
+        $campaign = $this->campaign();
+        $log = $campaign->logs()->sole();
+
+        $log->markSent('synthetic-provider-id');
+        $log->markFailed('Synthetic provider failure');
+
+        $before = $log->fresh()->getAttributes();
+
+        $this->assertFalse($log->fresh()->canRetry());
+
+        $log->fresh()->prepareForRetry();
+
+        $this->assertSame(
+            $before,
+            $log->fresh()->getAttributes()
+        );
+
+        Bus::assertNotDispatched(RetryCommunicationLogJob::class);
+    }
+
+    public function test_cancelled_campaign_rejects_retry(): void
+    {
+        $campaign = $this->campaign();
+        $log = $campaign->logs()->sole();
+
+        $log->markFailed('Synthetic failure');
+        $campaign->markAsCancelled();
+
+        $admin = User::factory()->create([
+            'is_super_admin' => true,
+            'is_gate_staff' => false,
+        ]);
+
+        $before = $log->fresh()->getAttributes();
+
+        $this->assertFalse(
+            app(CommunicationRetryService::class)
+                ->queue($admin, $log->id)
+        );
+
+        $this->assertSame(
+            $before,
+            $log->fresh()->getAttributes()
+        );
+
+        Bus::assertNotDispatched(RetryCommunicationLogJob::class);
+    }
+
+    public function test_details_page_requeues_eligible_sms_only_once(): void
+    {
+        $campaign = $this->campaign();
+        $log = $campaign->logs()->sole();
+
+        $log->markFailed('Synthetic failure');
+
+        $this->actingAs(User::factory()->create([
+            'is_super_admin' => true,
+            'is_gate_staff' => false,
+        ]));
+
+        $page = \Livewire\Livewire::test(
+            \App\Filament\Resources\CommunicationLogs\Pages\ViewCommunicationLog::class,
+            ['record' => $log->getRouteKey()]
+        );
+
+        $page->assertActionVisible('retry')
+            ->callAction('retry');
+
+        $this->assertTrue($log->fresh()->isQueued());
+
+        Bus::assertDispatchedTimes(
+            RetryCommunicationLogJob::class,
+            1
+        );
+
+        $page->assertActionHidden('retry');
+    }
+
+    public function test_details_page_cannot_retry_recorded_submission(): void
+    {
+        $campaign = $this->campaign();
+        $log = $campaign->logs()->sole();
+
+        $log->markSent('synthetic-provider-id');
+        $log->markFailed('Synthetic failure');
+
+        $this->actingAs(User::factory()->create([
+            'is_super_admin' => true,
+            'is_gate_staff' => false,
+        ]));
+
+        \Livewire\Livewire::test(
+            \App\Filament\Resources\CommunicationLogs\Pages\ViewCommunicationLog::class,
+            ['record' => $log->getRouteKey()]
+        )->assertActionHidden('retry');
+
+        $this->assertSame(
+            'synthetic-provider-id',
+            $log->fresh()->provider_message_id
+        );
+
+        Bus::assertNotDispatched(RetryCommunicationLogJob::class);
+    }
+
+    public function test_campaign_bulk_retry_queues_each_eligible_sms_once(): void
+    {
+        $campaign = $this->campaign();
+        $log = $campaign->logs()->sole();
+
+        $log->markFailed('Synthetic failure');
+        $campaign->refreshCounters();
+
+        $this->actingAs(User::factory()->create([
+            'is_super_admin' => true,
+            'is_gate_staff' => false,
+        ]));
+
+        $page = \Livewire\Livewire::test(
+            \App\Filament\Resources\CommunicationCampaigns\Pages\ViewCommunicationCampaign::class,
+            ['record' => $campaign->getRouteKey()]
+        );
+
+        $page->assertActionVisible('retry_failed')
+            ->callAction('retry_failed');
+
+        $this->assertTrue($log->fresh()->isQueued());
+
+        Bus::assertDispatchedTimes(
+            RetryCommunicationLogJob::class,
+            1
+        );
+
+        $page->assertActionHidden('retry_failed');
+
+        $this->assertFalse($campaign->fresh()->isCancelled());
+    }
+
 }

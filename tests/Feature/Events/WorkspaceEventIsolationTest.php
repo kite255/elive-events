@@ -301,4 +301,62 @@ class WorkspaceEventIsolationTest extends TestCase
             $this->assertSame(['Eligible attendee records', $expected], $section['rows'][1]);
         }
     }
+
+    public function test_print_station_preserves_ineligible_badge_status(): void
+    {
+        [$a, $b, $first, $second] = $this->records();
+
+        $this->actingAs(User::factory()->create([
+            'is_super_admin' => true,
+            'is_gate_staff' => false,
+        ]));
+
+        $first->update(['status' => 'pending_approval']);
+
+        $before = $first->fresh()->badge_status;
+
+        $this->mock(\App\Services\BadgeGenerationService::class)
+            ->shouldNotReceive('generateForAttendee');
+
+        Livewire::withQueryParams(['event_id' => $a->id])
+            ->test(\App\Filament\Pages\BadgePrintStation::class)
+            ->call('generateBadge', $first->id)
+            ->assertNotified('Badge generation unavailable');
+
+        $this->assertSame(
+            $before,
+            $first->fresh()->badge_status
+        );
+    }
+
+    public function test_print_station_rejects_missing_generated_output(): void
+    {
+        [$a, $b, $first, $second] = $this->records();
+
+        $this->actingAs(User::factory()->create([
+            'is_super_admin' => true,
+            'is_gate_staff' => false,
+        ]));
+
+        $first->update([
+            'status' => 'registered',
+            'registration_source' => 'manual',
+            'badge_path' => null,
+        ]);
+
+        $this->mock(\App\Services\BadgeGenerationService::class)
+            ->shouldReceive('generateForAttendee')
+            ->once()
+            ->andReturnNull();
+
+        Livewire::withQueryParams(['event_id' => $a->id])
+            ->test(\App\Filament\Pages\BadgePrintStation::class)
+            ->call('generateBadge', $first->id)
+            ->assertNotified('Badge generation failed');
+
+        $this->assertFalse(
+            $first->fresh()->badgeSvgExists()
+        );
+    }
+
 }
