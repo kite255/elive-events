@@ -34,6 +34,12 @@ class AttendeesTable
 {
     public static function configure(Table $table): Table
     {
+        $attendeeColumns = array_fill_keys(Schema::getColumnListing('attendees'), true);
+
+        $badgeAvailability = new \App\Support\AttendeeBadgeAvailability(
+            app(\App\Services\RegistrationCommunicationEligibility::class),
+        );
+
         return $table
             ->columns([
                 TextColumn::make('full_name')
@@ -68,7 +74,7 @@ class AttendeesTable
                         'printed' => 'Printed',
                         default => 'Pending',
                     })
-                    ->visible(fn (): bool => Schema::hasColumn('attendees', 'badge_status'))
+                    ->visible(fn (): bool => isset($attendeeColumns['badge_status']))
                     ->sortable(),
 
                 IconColumn::make('badge_path')
@@ -80,7 +86,7 @@ class AttendeesTable
                 TextColumn::make('event_sequence')
                     ->label('Seq.')
                     ->sortable()
-                    ->visible(fn (): bool => Schema::hasColumn('attendees', 'event_sequence'))
+                    ->visible(fn (): bool => isset($attendeeColumns['event_sequence']))
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('event.event_code')
@@ -192,7 +198,7 @@ class AttendeesTable
                     ->label('Public Link')
                     ->boolean()
                     ->getStateUsing(fn ($record): bool => filled($record->public_token))
-                    ->visible(fn (): bool => Schema::hasColumn('attendees', 'public_token'))
+                    ->visible(fn (): bool => isset($attendeeColumns['public_token']))
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('attendance_status')
@@ -239,14 +245,14 @@ class AttendeesTable
                     ->label('Badge Generated')
                     ->dateTime()
                     ->sortable()
-                    ->visible(fn (): bool => Schema::hasColumn('attendees', 'badge_generated_at'))
+                    ->visible(fn (): bool => isset($attendeeColumns['badge_generated_at']))
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('badge_printed_at')
                     ->label('Badge Printed')
                     ->dateTime()
                     ->sortable()
-                    ->visible(fn (): bool => Schema::hasColumn('attendees', 'badge_printed_at'))
+                    ->visible(fn (): bool => isset($attendeeColumns['badge_printed_at']))
                     ->toggleable(isToggledHiddenByDefault: true),
 
                 TextColumn::make('registered_at')
@@ -336,7 +342,7 @@ class AttendeesTable
 
                 SelectFilter::make('badge_status')
                     ->label('Badge Status')
-                    ->visible(fn (): bool => Schema::hasColumn('attendees', 'badge_status'))
+                    ->visible(fn (): bool => isset($attendeeColumns['badge_status']))
                     ->options([
                         'pending' => 'Pending',
                         'generating' => 'Generating',
@@ -407,7 +413,7 @@ class AttendeesTable
                         ->label('View Badge')
                         ->icon('heroicon-o-eye')
                         ->color('info')
-                        ->visible(fn ($record): bool => self::badgeExists($record))
+                        ->visible(fn ($record): bool => $badgeAvailability->forDisplay($record))
                         ->url(fn ($record): string => self::badgeUrl($record))
                         ->openUrlInNewTab(),
 
@@ -415,7 +421,7 @@ class AttendeesTable
                         ->label('Copy Badge Link')
                         ->icon('heroicon-o-link')
                         ->color('primary')
-                        ->visible(fn ($record): bool => self::badgeExists($record))
+                        ->visible(fn ($record): bool => $badgeAvailability->forDisplay($record))
                         ->extraAttributes(fn ($record) => [
                             'x-on:click' => 'navigator.clipboard.writeText(' . Js::from(self::badgeUrl($record)) . ')',
                         ])
@@ -431,7 +437,7 @@ class AttendeesTable
                         ->label('Download Badge')
                         ->icon('heroicon-o-arrow-down-tray')
                         ->color('primary')
-                        ->visible(fn ($record): bool => self::badgeExists($record))
+                        ->visible(fn ($record): bool => $badgeAvailability->forDisplay($record))
                         ->action(function ($record, $livewire) {
                             $record = $record->fresh(['event']);
 
@@ -543,9 +549,9 @@ class AttendeesTable
                         }),
 
                     Action::make('generate_badge')
-                        ->label(fn ($record): string => self::badgeExists($record) ? 'Regenerate Badge' : 'Generate Badge')
+                        ->label(fn ($record): string => $badgeAvailability->forDisplay($record) ? 'Regenerate Badge' : 'Generate Badge')
                         ->icon('heroicon-o-identification')
-                        ->color(fn ($record): string => self::badgeExists($record) ? 'warning' : 'success')
+                        ->color(fn ($record): string => $badgeAvailability->forDisplay($record) ? 'warning' : 'success')
                         ->visible(fn ($record): bool => in_array($record->status, [
                             'registered',
                             'confirmed',
@@ -603,7 +609,7 @@ class AttendeesTable
                         ->label('Mark Printed')
                         ->icon('heroicon-o-printer')
                         ->color('gray')
-                        ->visible(fn ($record): bool => self::badgeExists($record))
+                        ->visible(fn ($record): bool => $badgeAvailability->forDisplay($record))
                         ->requiresConfirmation()
                         ->modalHeading('Mark badge as printed?')
                         ->action(function ($record, $livewire): void {
