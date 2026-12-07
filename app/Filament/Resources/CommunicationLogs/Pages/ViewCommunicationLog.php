@@ -130,40 +130,47 @@ class ViewCommunicationLog extends ViewRecord
                 ->label('Retry Failed Message')
                 ->icon('heroicon-o-arrow-path')
                 ->color('warning')
-                ->visible(
-                    fn (): bool =>
-                        $this->getRecord()->canRetry()
-                )
+                ->visible(function (): bool {
+                    $actor = auth()->user();
+
+                    return $actor instanceof \App\Models\User
+                        && app(\App\Services\CommunicationRetryService::class)
+                            ->canRetry($actor, $this->getRecord());
+                })
                 ->requiresConfirmation()
                 ->modalHeading('Retry failed communication?')
                 ->modalDescription(
                     'The failed communication will be reset and requeued.'
                 )
                 ->modalSubmitActionLabel('Retry')
-                ->action(function (): void {
-                    /** @var CommunicationLog $record */
-                    $record = $this->getRecord();
+                ->action(function (Action $action): void {
+                    $actor = auth()->user();
 
-                    $jobClass =
-                        \App\Jobs\RetryCommunicationLogJob::class;
+                    abort_unless(
+                        $actor instanceof \App\Models\User,
+                        403
+                    );
 
-                    if (! class_exists($jobClass)) {
+                    $queued = app(
+                        \App\Services\CommunicationRetryService::class
+                    )->queue(
+                        $actor,
+                        (int) $this->getRecord()->getKey()
+                    );
+
+                    if (! $queued) {
                         Notification::make()
-                            ->title('Retry job not installed')
-                            ->body(
-                                'Create App\\Jobs\\RetryCommunicationLogJob before enabling automatic retries from this page.'
-                            )
+                            ->title('Communication not requeued')
+                            ->body('This communication is no longer eligible for retry.')
                             ->warning()
                             ->send();
+
+                        $action->halt();
 
                         return;
                     }
 
-                    $record->prepareForRetry();
-
-                    $jobClass::dispatch(
-                        $record->getKey()
-                    );
+                    $this->getRecord()->refresh();
 
                     Notification::make()
                         ->title('Communication requeued')
@@ -172,16 +179,6 @@ class ViewCommunicationLog extends ViewRecord
                         )
                         ->success()
                         ->send();
-
-                    $this->refreshFormData([
-                        'status',
-                        'provider_message_id',
-                        'error',
-                        'queued_at',
-                        'sent_at',
-                        'delivered_at',
-                        'failed_at',
-                    ]);
                 }),
         ];
     }

@@ -379,8 +379,7 @@ class SendAutomaticCommunicationJob implements ShouldQueue
                         'max_attempts' =>
                             $this->tries,
 
-                        'error' =>
-                            $exception->getMessage(),
+                        'exception_type' => $exception::class,
                     ]
                 );
 
@@ -423,8 +422,7 @@ class SendAutomaticCommunicationJob implements ShouldQueue
                     'max_attempts' =>
                         $this->tries,
 
-                    'error' =>
-                        $exception->getMessage(),
+                    'exception_type' => $exception::class,
                 ]
             );
 
@@ -983,8 +981,7 @@ class SendAutomaticCommunicationJob implements ShouldQueue
                         'badge_path' =>
                             $attendee->badge_path,
 
-                        'error' =>
-                            $exception->getMessage(),
+                        'exception_type' => $exception::class,
                     ]
                 );
             }
@@ -1542,8 +1539,8 @@ class SendAutomaticCommunicationJob implements ShouldQueue
                 'recipient' =>
                     $communicationLog->recipient,
 
-                'error' =>
-                    $exception?->getMessage(),
+                'exception_type' =>
+                    $exception ? $exception::class : null,
             ]
         );
     }

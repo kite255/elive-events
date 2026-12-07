@@ -156,7 +156,7 @@ class CommunicationFailureDisclosureTest extends TestCase
             \App\Filament\Resources\CommunicationLogs\Pages\ListCommunicationLogs::class
         )
             ->assertCanSeeTableRecords([$log])
-            ->assertDontSee('synthetic-historical-secret');
+            ->assertDontSee('synthetic-historical-secret', false);
 
         $this->assertSame(
             'SQLSTATE synthetic-historical-secret',
@@ -182,11 +182,56 @@ class CommunicationFailureDisclosureTest extends TestCase
             ->assertSee(
                 \App\Support\CommunicationErrorPresenter::FALLBACK
             )
-            ->assertDontSee('synthetic-historical-secret');
+            ->assertDontSee('synthetic-historical-secret', false);
 
         $this->assertSame(
             'SQLSTATE synthetic-historical-secret',
             $log->fresh()->error
         );
     }
+
+    public function test_historical_error_label_is_sanitized(): void
+    {
+        $log = $this->historicalErrorLog();
+
+        $this->assertSame(
+            \App\Support\CommunicationErrorPresenter::FALLBACK,
+            $log->errorLabel()
+        );
+
+        $this->assertSame(
+            'SQLSTATE synthetic-historical-secret',
+            $log->fresh()->error
+        );
+    }
+
+    public function test_error_modal_does_not_disclose_historical_exception(): void
+    {
+        $log = $this->historicalErrorLog();
+
+        $this->actingAs(
+            \App\Models\User::factory()->create([
+                'is_super_admin' => true,
+                'is_gate_staff' => false,
+            ])
+        );
+
+        \Livewire\Livewire::test(
+            \App\Filament\Resources\CommunicationLogs\Pages\ListCommunicationLogs::class
+        )
+            ->mountAction(
+                \Filament\Actions\Testing\TestAction::make('view_error')
+                    ->table($log)
+            )
+            ->assertSee(
+                \App\Support\CommunicationErrorPresenter::FALLBACK
+            )
+            ->assertDontSee('synthetic-historical-secret', false);
+
+        $this->assertSame(
+            'SQLSTATE synthetic-historical-secret',
+            $log->fresh()->error
+        );
+    }
+
 }

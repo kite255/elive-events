@@ -406,3 +406,48 @@ Documentation-only initial phase. No business logic, migrations, deployments or 
 - GitHub CI and Coolify staging acceptance.
 - Production deployment remains unauthorized.
 - Production concurrent-user capacity remains unverified.
+
+## 2026-12-07 — Communication Retry and Workspace Security
+
+### Implementation
+
+- Centralized communication details retry authorization.
+- Centralized campaign bulk SMS retry authorization.
+- Protected recorded provider submission evidence.
+- Sanitized historical communication error labels and modals.
+- Removed raw exception messages from four explicit
+  communication worker diagnostic fields.
+- Added Print Station registration eligibility validation.
+- Added generated badge output verification.
+- Added nine dedicated security regression tests.
+- Preserved existing approved interface designs.
+
+### Verified validation
+
+- Full application regression:
+  1073 passed, 8 skipped, 5229 assertions, 121.75 seconds.
+- Targeted PostgreSQL security regression:
+  39 passed, 152 assertions, 15.45 seconds.
+- Donation and communication PostgreSQL regression:
+  26 passed, 90 assertions, 10.63 seconds.
+- Eight infrastructure-specific tests passed separately
+  during the preceding security increment.
+- No reported regression failures.
+
+### Outstanding acceptance and limitations
+
+- Final individual badge workspace authorization review.
+- Independent multiprocess donation concurrency.
+- Comprehensive diagnostic logging review.
+- GitHub CI and Coolify staging runtime verification.
+- Desktop, mobile, light and dark mode acceptance.
+- Production capacity remains unverified.
+- No production deployment authorized.
+
+### Next workstream
+
+- Actual Filament page performance profiling.
+- Database query and bulk operation optimization.
+- Ticket purchasing concurrency.
+- Scanner throughput testing.
+- Progressive application load testing.
