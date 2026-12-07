@@ -158,6 +158,187 @@ class DonationConfirmationTest extends TestCase
         Queue::assertNothingPushed();
     }
 
+    private function queuedDonationSms(): CommunicationLog
+    {
+        Queue::fake();
+
+        [, $donation] = $this->makeDonation([
+            'notification_settings' => [
+                'email' => false,
+                'sms' => true,
+                'whatsapp' => false,
+            ],
+        ]);
+
+        return app(DonationConfirmationService::class)
+            ->queue($donation, [CommunicationLog::CHANNEL_SMS])
+            ->sole();
+    }
+
+    private function executeDonationJob(int $logId): void
+    {
+        (new SendDonationConfirmationJob($logId))->handle(
+            app(\App\Services\SmsService::class),
+            app(\App\Services\PhoneNumberService::class),
+            app(\App\Services\WhatsAppService::class)
+        );
+    }
+
+    public function test_second_worker_cannot_submit_claimed_donation_message(): void
+    {
+        $log = $this->queuedDonationSms();
+
+        $this->mock(\App\Services\SmsService::class)
+            ->shouldReceive('send')
+            ->once()
+            ->andReturnUsing(function () use ($log) {
+                $this->assertTrue($log->fresh()->isSending());
+
+                $this->executeDonationJob($log->id);
+
+                return ['provider_message_id' => 'synthetic-provider-id'];
+            });
+
+        $this->executeDonationJob($log->id);
+        $this->executeDonationJob($log->id);
+
+        $this->assertTrue($log->fresh()->isSent());
+        $this->assertSame(
+            'synthetic-provider-id',
+            $log->fresh()->provider_message_id
+        );
+    }
+
+    public function test_uncertain_donation_delivery_is_not_automatically_resent(): void
+    {
+        $log = $this->queuedDonationSms();
+
+        $this->mock(\App\Services\SmsService::class)
+            ->shouldReceive('send')
+            ->once()
+            ->andThrow(new \RuntimeException(
+                'Synthetic provider timeout'
+            ));
+
+        $this->executeDonationJob($log->id);
+
+        $this->assertTrue($log->fresh()->isSending());
+
+        $this->assertSame(
+            'Delivery outcome uncertain; reconcile before retrying.',
+            $log->fresh()->error
+        );
+
+        (new SendDonationConfirmationJob($log->id))
+            ->failed(new \RuntimeException('Late queue failure'));
+
+        $this->executeDonationJob($log->id);
+
+        $this->assertTrue($log->fresh()->isSending());
+        $this->assertFalse($log->fresh()->canRetry());
+    }
+
+    public function test_changed_donor_contact_cannot_receive_old_confirmation(): void
+    {
+        $log = $this->queuedDonationSms();
+
+        $log->donation->update([
+            'donor_phone' => '255700000009',
+        ]);
+
+        $this->mock(\App\Services\SmsService::class)
+            ->shouldNotReceive('send');
+
+        $this->executeDonationJob($log->id);
+
+        $this->assertTrue($log->fresh()->isFailed());
+
+        $this->assertSame(
+            'Donation or recipient is no longer eligible for confirmation.',
+            $log->fresh()->error
+        );
+    }
+
+    public function test_late_donation_failure_preserves_delivered_message(): void
+    {
+        $log = $this->queuedDonationSms();
+
+        $log->markSent('synthetic-provider-id');
+        $log->markDelivered();
+
+        $before = $log->fresh()->getAttributes();
+
+        (new SendDonationConfirmationJob($log->id))
+            ->failed(new \RuntimeException('Late failure'));
+
+        $this->assertSame(
+            $before,
+            $log->fresh()->getAttributes()
+        );
+    }
+
+    public function test_donation_sms_retry_revalidates_donor_contact(): void
+    {
+        $log = $this->queuedDonationSms();
+
+        $log->donation->update([
+            'donor_phone' => '255700000009',
+        ]);
+
+        $sms = $this->mock(\App\Services\SmsService::class);
+        $sms->shouldNotReceive('send');
+
+        (new \App\Jobs\RetryCommunicationLogJob($log->id))
+            ->handle($sms);
+
+        $this->assertTrue($log->fresh()->isFailed());
+
+        $this->assertSame(
+            'Donation or recipient is no longer eligible for confirmation.',
+            $log->fresh()->error
+        );
+    }
+
+    public function test_donation_retry_exhaustion_marks_queued_log_failed(): void
+    {
+        $log = $this->queuedDonationSms();
+
+        (new \App\Jobs\RetryCommunicationLogJob($log->id))
+            ->failed(new \RuntimeException('Synthetic internal secret'));
+
+        $log->refresh();
+
+        $this->assertTrue($log->isFailed());
+
+        $this->assertSame(
+            'Donation confirmation delivery failed.',
+            $log->error
+        );
+
+        $this->assertNotNull($log->failed_at);
+    }
+
+    public function test_donation_retry_exhaustion_preserves_uncertain_delivery(): void
+    {
+        $log = $this->queuedDonationSms();
+
+        $log->markSending();
+
+        $log->update([
+            'error' => 'Delivery outcome uncertain; reconcile before retrying.',
+        ]);
+
+        $before = $log->fresh()->getAttributes();
+
+        (new \App\Jobs\RetryCommunicationLogJob($log->id))
+            ->failed(new \RuntimeException('Late retry failure'));
+
+        $this->assertSame(
+            $before,
+            $log->fresh()->getAttributes()
+        );
+    }
+
     private function makeDonation(
         array $campaignOverrides = [],
         array $donationOverrides = []

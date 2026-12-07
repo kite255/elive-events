@@ -32,10 +32,46 @@ class RetryCommunicationLogJob implements ShouldQueue
             return;
         }
 
+        if ($log->purpose === CommunicationLog::PURPOSE_DONATION_CONFIRMATION) {
+            $delivery = new SendDonationConfirmationJob($log->id);
+
+            if ($this->job !== null) {
+                $delivery->setJob($this->job);
+            }
+
+            $delivery->handle(
+                $smsService,
+                app(\App\Services\PhoneNumberService::class),
+                app(\App\Services\WhatsAppService::class)
+            );
+
+            return;
+        }
+
         $delivery = new SendAutomaticCommunicationJob($log->id);
         if ($this->job !== null) {
             $delivery->setJob($this->job);
         }
         $delivery->handle();
+    }
+
+    public function failed(?\Throwable $exception): void
+    {
+        $log = CommunicationLog::query()
+            ->find($this->communicationLogId);
+
+        if (! $log || ! $log->isSms()) {
+            return;
+        }
+
+        if ($log->purpose === CommunicationLog::PURPOSE_DONATION_CONFIRMATION) {
+            (new SendDonationConfirmationJob($log->id))
+                ->failed($exception);
+
+            return;
+        }
+
+        (new SendAutomaticCommunicationJob($log->id))
+            ->failed($exception);
     }
 }

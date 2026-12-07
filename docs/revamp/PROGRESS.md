@@ -361,3 +361,48 @@ Documentation-only initial phase. No business logic, migrations, deployments or 
 - Measure repetitive schema and payment eligibility queries.
 - Optimize measured bottlenecks without weakening security.
 - Continue representative performance and concurrency testing.
+
+## 2026-12-07 — Donation Delivery Integrity
+
+### Implementation
+
+- Added atomic donation communication worker claims.
+- Prevented repeated execution from submitting claimed messages.
+- Preserved uncertain provider delivery outcomes for reconciliation.
+- Added execution-time donation and recipient eligibility validation.
+- Protected successful delivery records against late failure callbacks.
+- Routed donation SMS retries through the donation-specific worker.
+- Added retry exhaustion callback delegation.
+- Preserved actionable, sanitized donation failure explanations.
+- Added seven donation delivery integrity regression tests.
+- Preserved existing delivery channels and communication templates.
+- No database schema or payment gateway configuration changes.
+
+### Verified results
+
+- Previous security checkpoint: c34d621.
+- SQLite donation and communication regression:
+  50 passed, 234 assertions, 7.79 seconds,
+  before the final two retry exhaustion tests.
+- PostgreSQL targeted regression:
+  24 passed, 86 assertions, 11.24 seconds,
+  before the final two retry exhaustion tests.
+- Latest full SQLite regression:
+  1064 passed, 8 skipped, 5187 assertions,
+  118.28 seconds.
+- No reported regression failures.
+- All eight infrastructure-specific tests passed
+  separately during the preceding security increment.
+
+### Remaining validation
+
+- Final PostgreSQL retry exhaustion regression passed:
+  26 tests, 90 assertions, 10.63 seconds.
+- Final targeted SQLite regression:
+  52 passed, 238 assertions, 6.42 seconds.
+- Final source security review.
+- Independent multiprocess donation delivery validation.
+- Remaining workspace authorization and disclosure edge cases.
+- GitHub CI and Coolify staging acceptance.
+- Production deployment remains unauthorized.
+- Production concurrent-user capacity remains unverified.

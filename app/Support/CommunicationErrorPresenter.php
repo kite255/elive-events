@@ -22,6 +22,8 @@ final class CommunicationErrorPresenter
         'Communication preparation failed after all retry attempts. Contact your administrator.',
         'Automatic communication job failed. Contact your administrator.',
         'Donation confirmation delivery failed.',
+        'Donation or recipient is no longer eligible for confirmation.',
+        'Unsupported donation confirmation channel.',
         'Unable to queue automatic communication. Contact your administrator.',
     ];
 
